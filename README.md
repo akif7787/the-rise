@@ -1,52 +1,65 @@
 # The Rise
 
-A responsive, Bangladesh-first editorial magazine concept about people doing meaningful work. Built with plain HTML, CSS, and vanilla JavaScript.
+The Rise is a static HTML/CSS/JavaScript website with Supabase Auth, PostgreSQL and Storage, plus Vercel server functions for public submissions, private evidence links and email.
 
-## Open the website
+## Files and data flow
 
-Double-click **index.html** in this folder. No installation, build step, or development server is required. Internet access is needed for Google Fonts and the direct Unsplash photographs; the layout, text, system-font fallbacks, and local interactions work without a server.
+- `supabase-bridge.js` reads public records and validates Newsroom membership.
+- `newsroom-store.js` holds the browser cache and stages Newsroom changes.
+- `site-bootstrap.js` loads current cloud content before running page renderers.
+- `script.js` renders public pages; changed content refreshes on return to the tab, reconnection and every 60 seconds while visible.
+- `newsroom.js` submits each editing action to one database transaction. Success messages and form resets occur only after the transaction succeeds. Failed transactions keep the previous cache and form input.
+- `public-forms.js` sends article, nomination, advertising, recruitment, contact and newsletter forms to `api/submit.js`. Public form submissions are not treated as saved until the server confirms them.
+- `api/submission-files.js` gives authorised reviewers private image links valid for five minutes.
+- `api/send-email.js` verifies sender roles, batches newsletter mail in groups of 100, rate limits requests and protects retry delivery with idempotency keys.
 
-## Files
+Public content comes from the database once a table has loaded successfully. Deleted cloud records are removed from the cache; same-ID edits replace old content. Missing article/story/author IDs show an unavailable page instead of unrelated content. A failed initial cloud read displays a warning and uses the available cache.
 
-- `index.html` — all ten homepage sections, accessible navigation, story cards, and the shared dialog.
-- `styles.css` — responsive layout, editorial typography, category colours, mobile navigation, focus states, and reduced-motion support.
-- `script.js` — category and title filtering, mobile menu, search panel, story previews, nomination guidance, newsletter demo, and date display in Bangladesh time.
-- `README.md` — opening instructions and content notes.
+## Production setup / deployment order
 
-## Homepage sections
+The source changes alone do not apply SQL or configure the hosting account. This checkout does not contain a Supabase administrative credential or a verified Vercel deployment session.
 
-1. **Top bar and masthead:** date, oversized The Rise. wordmark, Subscribe link, navigation, and expandable search.
-2. **Hero:** the magazine mission and a layered Featured Person of the Week card.
-3. **Editor’s Pick:** an illustrated hackathon winner feature.
-4. **Freshly Published:** six sample stories in a staggered grid with category, author, read time, and date.
-5. **Featured Categories:** Research, Hackathon, Awards, Innovation, and Leadership photo tiles filter the story grid. Selecting the active tile again clears that category.
-6. **Most Read This Week:** five numbered editorial selections and a large photo feature. The ranking is illustrative, not analytics.
-7. **How to Get Featured:** nomination, evidence review, and publication. The button opens guidance and an optional email draft.
-8. **The People Who Write The Rise:** four sample contributors with roles and illustrative portraits.
-9. **Newsletter:** browser email validation and the requested “Thanks! You are on the list.” success message, with no reload.
-10. **Footer:** Explore, About, Follow, contact email, editorial standards, copyright, and a large wordmark.
+1. Back up the existing Supabase database. For an existing project, run **only** `migrations/20261205_reliable_newsroom.sql` in that project's SQL editor. For a new project, first run `supabase-schema.sql`, then the migration. The migration is rerunnable.
+2. Configure the server environment in Vercel using `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` is required for public submissions, shared request limits and private image signing. Never put this credential in frontend code. `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are needed for email. Forms can be saved without email; the user is told if notification delivery is unavailable.
+3. Deploy this full checkout to Vercel with no framework/build step and the repository root as the output directory. Server routes under `api/` must be deployed with the static files. Do not deploy only the HTML/JavaScript files.
+4. Coordinate the migration and deployment in one maintenance window: the migration disables the old direct public inserts, and the updated Newsroom requires the transaction RPC. An old frontend and the new policies are not a supported combination.
+5. Verify with a staging account: submit a form with a small image; open the review; publish; open the resulting URL in a fresh browser; edit; delete; restore; pause/resume a campaign; sign out. Verify actual email delivery separately with a controlled test recipient.
 
-## Interactions
+Creating a Team entry grants a role to an email; it does not create an Auth account or set its password. Invite the same email through Supabase Auth. There is no local password/passcode login. At least one Admin must remain.
 
-Category and search filters combine. Search matches story titles live; “View all stories” resets both filters. No-result searches show a clear reset option. Navigation scrolls within the page, the mobile menu closes after selection, and Escape closes search/menu panels. Story links open readable sample previews in a native modal dialog; Escape or the close button dismisses it. Keyboard focus returns to the opening control. Reduced-motion preferences disable smooth scrolling and transitions.
+### Database migration
 
-## Sample content and service limits
+The migration:
 
-**All achievers, contributor identities, achievements, awards, teams, stories, and affiliations are fictional sample content.** Any resemblance to real people is coincidental. No real person is claimed to have received an award or published the described paper. Labels appear on the homepage and within story previews. Research excellence badges and first-, second-, and third-place results are illustrative. Card read times describe sample full-length features; dialogs contain shorter previews.
+- moves the old public recycle bin into a private `newsroom_settings` table;
+- restricts publishing to Admin/Editor and campaign/team changes to Admin;
+- adds `newsroom_apply_changes`, an RLS-enforced transaction for related writes;
+- adds a last-admin removal/demotion safeguard;
+- adds private submission attachments and a storage bucket;
+- adds a shared server request limiter;
+- moves the existing `akif` profile into `authors` without replacing an edited profile or restoring a tombstoned profile.
 
-Unsplash photographs are illustrative stock images, not portraits documenting the named fictional people. They remain direct remote image URLs, with no local asset folders. Google Fonts supplies Playfair Display and Inter with local system fallbacks.
+Moderator accounts can review/reject submissions and manage the permitted private queues; they cannot directly publish or delete public stories. The database enforces this, not just the UI.
 
-The newsletter is a front-end demonstration: **no email is stored, transmitted, or actually subscribed**, despite the requested success wording. Nomination guidance does not collect data; the optional mailto link opens an email draft only. `hello@therise.media` is the supplied concept contact address and has not been verified. Social links lead to the platforms’ homepages, not claimed official accounts. No analytics or backend is included.
+## Uploads and privacy
 
-## Design direction
+Public submissions accept up to four JPG, PNG, GIF or WebP images, with a combined limit of 2 MB. The server validates file signatures, stores evidence in a private bucket, and saves its paths with the submission. Reviewers must intentionally upload a chosen publication image to the public media bucket; private proof files are never automatically exposed on a story.
 
-Oriel-inspired serif masthead, fine rules, white space, and split editorial feature; CULT.MAGAZINE-inspired bold hero scale; FASHORA-inspired portrait emphasis and oversized branding; GLOBALY-inspired layered cards and category discovery; NEWSIAN-inspired rounded cards and contributor groupings; Global.News-inspired story hierarchy and numbered reading list. The palette uses white, near-black, deep navy, warm amber, and red reserved for Subscribe buttons.
+Admin publication images may be up to 8 MB; campaign MP4/WebM videos may be up to 20 MB. Failed media uploads do not fall back to unreliable base64 data stored in localStorage. The recycle bin and campaign history are not publicly readable. A submission retry reuses its request ID. Uploaded evidence is retained when a database response is ambiguous, so a retry cannot delete a successfully saved file; expired unreferenced uploads can be cleaned up administratively.
 
-## Verification
+## Development and validation
 
-- Confirmed all four deliverables exist directly in the requested folder, with no generated subfolder. The pre-existing `PROMPT.md` was preserved.
-- JavaScript syntax check passed. Local stylesheet/script references, unique IDs, internal anchor destinations, six story cards, and image alternative text passed structural checks.
-- Seventy simulated-DOM assertions passed for category counts, category toggling, combined live search, no-result recovery, menu behaviour, newsletter feedback, every story trigger, modal focus return, nomination guidance, editorial standards, and the date display. These are logic checks, not a substitute for a browser test.
-- Visual responsiveness and the real browser console could not be verified: native computer-use permission was unavailable and the in-app browser blocks local `file:` URLs. No server was started to work around that restriction.
-- Remote image availability could not be checked because this environment’s network lookup was restricted. Images and fonts require an internet connection when opening the site.
-- Nothing was installed, and no development server or build step was used.
+```sh
+npm ci
+npm test
+npm run test:database
+npm run test:browser
+```
+
+`npm test` uses mocked HTTP calls and sends no emails. Database tests use an isolated in-memory PostgreSQL runtime (PGlite), including RLS policies and transaction rollback. Browser tests use isolated Playwright contexts and intercept every network request; they do not write to the live project. On macOS they use installed Google Chrome. Otherwise install Playwright Chromium or set `CHROME_PATH`.
+
+A static HTTP server is sufficient for layout previews, but `/api` forms need Vercel or `vercel dev`. Opening a file directly is not a full application test.
+
+The dashboard labels analytics as the latest 500 recorded events. Unique visitors and actual impressions are not measured. Browser-local ad counters are labelled as such, rather than presented as global reach.
+
+Third-party fonts, images and advertising delivery are not exercised by the isolated tests. Production credentials, the live migration state, storage upload permissions and actual email delivery must be checked after deployment.

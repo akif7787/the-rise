@@ -1,0 +1,821 @@
+"use strict";
+
+/* The Rise BD Newsroom — Unified Local Store, Publishing & Analytics */
+(function () {
+  var STORAGE_KEY = 'rise_newsroom_v1';
+  var SESSION_VISITED_KEY = 'rise_session_visited_v1';
+
+  function todayIso() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (e) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
+
+  function formatDisplayDate(iso) {
+    try {
+      return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Dhaka' }).format(iso ? new Date(iso) : new Date());
+    } catch (e) {
+      return new Date().toDateString();
+    }
+  }
+
+  function defaultState() {
+    return {
+      articlesQueue: [],
+      nominationsQueue: [],
+      adsQueue: [],
+      subscribers: [],
+      publishedArticles: [],
+      publishedStories: [],
+      deletedArticleIds: [],
+      deletedStoryIds: [],
+      featuredSpotlightId: 'nasir',
+      customAuthors: {},
+      deletedAuthorIds: [],
+      adPlacements: {},
+      adCampaigns: [],
+      tickerItems: [],
+      auditLog: [],
+      riseSelectIds: [],
+      partnershipConfig: {
+        stats: [
+          { val: 'Bangladesh-First', lbl: 'Youth, Researchers & Builders' },
+          { val: '100% Verified', lbl: 'Human-Checked Editorial Context' },
+          { val: 'Web + Social', lbl: 'Website, Facebook, LinkedIn & IG' },
+          { val: 'Direct Desk', lbl: 'Fast Email & WhatsApp Booking' }
+        ],
+        collabs: null
+      },
+      socialLinks: {
+        facebook: 'https://www.facebook.com/',
+        linkedin: 'https://www.linkedin.com/',
+        instagram: 'https://www.instagram.com/',
+        youtube: 'https://www.youtube.com/',
+        x: 'https://x.com/'
+      },
+      popup: null,
+      customSections: [],
+      campaigns: [],
+      team: [],
+      analytics: {
+        totalVisits: 0,
+        totalImpressions: 0,
+        uniqueVisitors: 0,
+        daily: {},
+        pageViews: {},
+        articleReads: {},
+        storyReads: {}
+      },
+      recycleBin: [],
+      jobCirculars: [],
+      ambassadorCirculars: [],
+      cloudLoaded: {}
+    };
+  }
+
+  var draft = null;
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+  function load() {
+    if (draft) return clone(draft);
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      var parsed = JSON.parse(raw);
+      var def = defaultState();
+      return {
+        articlesQueue: Array.isArray(parsed.articlesQueue) ? parsed.articlesQueue : [],
+        nominationsQueue: Array.isArray(parsed.nominationsQueue) ? parsed.nominationsQueue : [],
+        adsQueue: Array.isArray(parsed.adsQueue) ? parsed.adsQueue : [],
+        subscribers: Array.isArray(parsed.subscribers) ? parsed.subscribers : [],
+        publishedArticles: Array.isArray(parsed.publishedArticles) ? parsed.publishedArticles : [],
+        publishedStories: Array.isArray(parsed.publishedStories) ? parsed.publishedStories : [],
+        deletedArticleIds: Array.isArray(parsed.deletedArticleIds) ? parsed.deletedArticleIds : [],
+        deletedStoryIds: Array.isArray(parsed.deletedStoryIds) ? parsed.deletedStoryIds : [],
+        featuredSpotlightId: parsed.featuredSpotlightId || '',
+        customAuthors: parsed.customAuthors && typeof parsed.customAuthors === 'object' ? parsed.customAuthors : {},
+        deletedAuthorIds: Array.isArray(parsed.deletedAuthorIds) ? parsed.deletedAuthorIds : [],
+        adPlacements: parsed.adPlacements && typeof parsed.adPlacements === 'object' ? parsed.adPlacements : {},
+        adCampaigns: Array.isArray(parsed.adCampaigns) ? parsed.adCampaigns : [],
+        tickerItems: Array.isArray(parsed.tickerItems) ? parsed.tickerItems : [],
+        auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : [],
+        riseSelectIds: Array.isArray(parsed.riseSelectIds) ? parsed.riseSelectIds : [],
+        partnershipConfig: parsed.partnershipConfig && typeof parsed.partnershipConfig === 'object' ? parsed.partnershipConfig : def.partnershipConfig,
+        socialLinks: parsed.socialLinks && typeof parsed.socialLinks === 'object' ? Object.assign(def.socialLinks, parsed.socialLinks) : def.socialLinks,
+        popup: parsed.popup || null,
+        customSections: Array.isArray(parsed.customSections) ? parsed.customSections : [],
+        campaigns: Array.isArray(parsed.campaigns) ? parsed.campaigns : [],
+        team: Array.isArray(parsed.team) ? parsed.team.map(function (t) { var clean = Object.assign({}, t); delete clean.password; return clean; }) : [],
+        analytics: Object.assign(def.analytics, parsed.analytics || {}),
+        recycleBin: Array.isArray(parsed.recycleBin) ? parsed.recycleBin : [],
+        jobCirculars: Array.isArray(parsed.jobCirculars) ? parsed.jobCirculars : [],
+        ambassadorCirculars: Array.isArray(parsed.ambassadorCirculars) ? parsed.ambassadorCirculars : [],
+        cloudLoaded: parsed.cloudLoaded || {}
+      };
+    } catch (e) {
+      return defaultState();
+    }
+  }
+
+  var syncChannel = null;
+  try {
+    if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('rise_newsroom_sync');
+  } catch (e) {}
+
+  function save(state) {
+    if (draft) { draft = clone(state); return true; }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (syncChannel) syncChannel.postMessage({ type: 'state_updated', ts: Date.now() });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function slugify(str) {
+    return String(str || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || ('item-' + Date.now());
+  }
+
+  function topicToBadge(topic) {
+    var t = String(topic || '').toLowerCase();
+    if (t.indexOf('ai') !== -1 || t.indexOf('tech') !== -1) return 'tech';
+    if (t.indexOf('science') !== -1 || t.indexOf('climate') !== -1) return 'science';
+    if (t.indexOf('startup') !== -1 || t.indexOf('business') !== -1) return 'business';
+    if (t.indexOf('education') !== -1) return 'education';
+    return 'policy';
+  }
+
+  function submitArticle(payload) {
+    var state = load();
+    var id = payload.id || crypto.randomUUID();
+    var entry = {
+      id: id,
+      status: 'pending',
+      submittedAt: new Date().toISOString(),
+      author: payload.author || 'Anonymous',
+      email: payload.email || '',
+      whatsapp: payload.whatsapp || '',
+      affiliation: payload.affiliation || 'Contributor · Bangladesh',
+      topic: payload.topic || 'Policy & Society',
+      city: payload.city || 'Dhaka',
+      headline: payload.headline || 'Untitled Article',
+      dek: payload.summary || '',
+      bodyText: payload.bodyText || '',
+      sources: payload.sources || '',
+      imageNames: payload.imageNames || 'None attached'
+    };
+    state.articlesQueue.unshift(entry);
+    save(state);
+    return entry;
+  }
+
+  function submitNomination(payload) {
+    var state = load();
+    var id = payload.id || crypto.randomUUID();
+    var entry = {
+      id: id,
+      status: 'pending',
+      submittedAt: new Date().toISOString(),
+      name: payload.name || 'Unnamed Achiever',
+      email: payload.email || '',
+      whatsapp: payload.whatsapp || '',
+      address: payload.address || 'Bangladesh',
+      category: payload.category || 'Research',
+      achievement: payload.achievement || 'Community Recognition',
+      headline: payload.headline || payload.name,
+      bodyText: payload.bodyText || '',
+      proofLink: payload.proofLink || '',
+      photoNames: payload.photoNames || 'None',
+      proofNames: payload.proofNames || 'None'
+    };
+    state.nominationsQueue.unshift(entry);
+    save(state);
+    return entry;
+  }
+
+  function submitAd(payload) {
+    var state = load();
+    var entry = {
+      id: 'ad-' + Date.now(),
+      status: 'new',
+      submittedAt: new Date().toISOString(),
+      name: payload.name || '',
+      company: payload.company || '',
+      slot: payload.slot || 'General Sponsorship',
+      message: payload.message || ''
+    };
+    state.adsQueue.unshift(entry);
+    save(state);
+    return entry;
+  }
+
+  function addSubscriber(email, source, topics) {
+    var clean = String(email || '').trim().toLowerCase();
+    if (!clean) return null;
+    var chosen = Array.isArray(topics) && topics.length ? topics : ['Latest Stories'];
+    var state = load();
+    var existing = state.subscribers.find(function (s) { return s.email === clean; });
+    if (existing) {
+      existing.topics = chosen;
+    } else {
+      state.subscribers.unshift({
+        id: 'sub-' + Date.now(),
+        email: clean,
+        source: source || window.location.pathname,
+        topics: chosen,
+        subscribedAt: new Date().toISOString()
+      });
+    }
+    save(state);
+    return clean;
+  }
+
+  function acceptArticle(id) {
+    var state = load();
+    var item = state.articlesQueue.find(function (a) { return a.id === id; });
+    if (!item) return false;
+    item.status = 'published';
+    item.reviewedAt = new Date().toISOString();
+
+    var paragraphs = String(item.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    if (!paragraphs.length) paragraphs = [item.dek || item.headline];
+    var wordCount = String(item.bodyText || '').trim().split(/\s+/).filter(Boolean).length;
+    var readMins = Math.max(2, Math.ceil(wordCount / 180));
+
+    var published = {
+      id: item.id,
+      topic: item.topic || 'Policy & Society',
+      badgeClass: topicToBadge(item.topic),
+      headline: item.headline,
+      dek: item.dek || paragraphs[0],
+      author: item.author,
+      affiliation: item.affiliation || (item.city ? item.city + ', Bangladesh' : 'Bangladesh'),
+      date: formatDisplayDate(),
+      readTime: readMins + ' min read',
+      image: item.image || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
+      imageCaption: 'Published via The Rise BD Newsroom.',
+      body: paragraphs,
+      sources: item.sources ? [{ label: 'Author Reference / Source', url: item.sources }] : []
+    };
+    if (!state.publishedArticles.some(function (p) { return p.id === published.id; })) {
+      state.publishedArticles.unshift(published);
+    }
+    save(state);
+    return true;
+  }
+
+  function rejectArticle(id) {
+    var state = load();
+    var item = state.articlesQueue.find(function (a) { return a.id === id; });
+    if (!item) return false;
+    item.status = 'rejected';
+    item.reviewedAt = new Date().toISOString();
+    save(state);
+    return true;
+  }
+
+  function acceptNomination(id) {
+    var state = load();
+    var item = state.nominationsQueue.find(function (n) { return n.id === id; });
+    if (!item) return false;
+    item.status = 'published';
+    item.reviewedAt = new Date().toISOString();
+
+    var paragraphs = String(item.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    if (!paragraphs.length) paragraphs = [item.achievement + ' — featured in The Rise BD.'];
+
+    var published = {
+      id: item.id,
+      name: item.name,
+      category: item.category || 'Research',
+      cats: (item.category || 'Research') + ' Awards',
+      achievement: item.achievement,
+      localImage: item.localImage || 'nasir%20.jpg',
+      sample: false,
+      alt: item.name + ' — ' + item.achievement,
+      summary: item.achievement + ' (' + item.address + ').',
+      headline: item.headline || (item.name + ': ' + item.achievement),
+      featuredDate: formatDisplayDate(),
+      journey: [
+        ['Background', item.name + ' from ' + item.address + '.'],
+        ['Achievement', item.achievement],
+        ['Verification', item.proofLink ? 'Verified via submitted documentation & reference link.' : 'Verified by The Rise BD Newsroom editors.']
+      ],
+      body: paragraphs,
+      sources: item.proofLink ? [{ label: 'Verification Reference', url: item.proofLink }] : []
+    };
+    if (!state.publishedStories.some(function (s) { return s.id === published.id; })) {
+      state.publishedStories.unshift(published);
+    }
+    save(state);
+    return true;
+  }
+
+  function rejectNomination(id) {
+    var state = load();
+    var item = state.nominationsQueue.find(function (n) { return n.id === id; });
+    if (!item) return false;
+    item.status = 'rejected';
+    item.reviewedAt = new Date().toISOString();
+    save(state);
+    return true;
+  }
+
+  function updateAdStatus(id, status) {
+    var state = load();
+    var item = state.adsQueue.find(function (a) { return a.id === id; });
+    if (!item) return false;
+    item.status = status;
+    save(state);
+    return true;
+  }
+
+  function deleteSubscriber(id) {
+    var state = load();
+    state.subscribers = state.subscribers.filter(function (s) { return s.id !== id; });
+    save(state);
+    return true;
+  }
+
+  function publishArticleDirect(payload) {
+    var state = load();
+    var id = payload.id || crypto.randomUUID();
+    var bodyArr = [];
+    if (payload.bodyHtml && String(payload.bodyHtml).trim()) {
+      bodyArr = [String(payload.bodyHtml).trim()];
+    } else {
+      bodyArr = String(payload.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    }
+    if (!bodyArr.length) bodyArr = [payload.dek || payload.headline];
+    var plainWords = String(payload.bodyText || payload.bodyHtml || '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    var readMins = Math.max(2, Math.ceil(plainWords / 180));
+    var art = {
+      id: id,
+      topic: payload.topic || 'Policy & Society',
+      badgeClass: topicToBadge(payload.topic),
+      headline: payload.headline,
+      dek: payload.dek || '',
+      authorId: payload.authorId || '',
+      author: payload.author || 'The Rise Editorial',
+      affiliation: payload.affiliation || 'The Rise BD Newsroom · Dhaka',
+      date: payload.date || formatDisplayDate(),
+      readTime: payload.readTime || (readMins + ' min read'),
+      image: payload.image || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
+      imageCaption: payload.imageCaption || 'Published from The Rise BD Newsroom.',
+      body: bodyArr,
+      sources: payload.sources ? [{ label: 'Source / Reference', url: payload.sources }] : []
+    };
+    state.publishedArticles.unshift(art);
+    save(state);
+    return art;
+  }
+
+  function updatePublishedArticle(id, payload) {
+    var state = load();
+    var bodyArr = [];
+    if (payload.bodyHtml && String(payload.bodyHtml).trim()) {
+      bodyArr = [String(payload.bodyHtml).trim()];
+    } else {
+      bodyArr = String(payload.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    }
+    var plainWords = String(payload.bodyText || payload.bodyHtml || '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+    var readMins = Math.max(2, Math.ceil(plainWords / 180));
+    var existing = state.publishedArticles.find(function (x) { return x.id === id; });
+    var updated = Object.assign({}, existing || { id: id }, {
+      id: id,
+      topic: payload.topic || (existing && existing.topic) || 'Policy & Society',
+      badgeClass: topicToBadge(payload.topic || (existing && existing.topic)),
+      headline: payload.headline,
+      dek: payload.dek !== undefined ? payload.dek : ((existing && existing.dek) || ''),
+      authorId: payload.authorId !== undefined ? payload.authorId : ((existing && existing.authorId) || ''),
+      author: payload.author || (existing && existing.author) || 'The Rise Editorial',
+      affiliation: payload.affiliation || (existing && existing.affiliation) || 'The Rise BD Newsroom · Dhaka',
+      date: payload.date || (existing && existing.date) || formatDisplayDate(),
+      readTime: payload.readTime || (readMins + ' min read'),
+      image: payload.image || (existing && existing.image) || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
+      imageCaption: payload.imageCaption || (existing && existing.imageCaption) || 'Published from The Rise BD Newsroom.',
+      body: bodyArr.length ? bodyArr : ((existing && existing.body) || []),
+      sources: payload.sources ? [{ label: 'Source / Reference', url: payload.sources }] : ((existing && existing.sources) || [])
+    });
+    var idx = state.publishedArticles.findIndex(function (x) { return x.id === id; });
+    if (idx !== -1) state.publishedArticles[idx] = updated;
+    else state.publishedArticles.unshift(updated);
+    save(state);
+    return updated;
+  }
+
+  function deletePublishedArticle(id) {
+    var state = load();
+    state.publishedArticles = state.publishedArticles.filter(function (a) { return a.id !== id; });
+    if (state.deletedArticleIds.indexOf(id) === -1) state.deletedArticleIds.push(id);
+    save(state);
+    return true;
+  }
+
+  function publishSpotlightDirect(payload) {
+    var state = load();
+    var id = payload.id || crypto.randomUUID();
+    var paragraphs = String(payload.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    if (!paragraphs.length) paragraphs = [payload.summary || payload.achievement];
+    var story = {
+      id: id,
+      name: payload.name,
+      category: payload.category || 'Research',
+      cats: (payload.category || 'Research') + ' Awards',
+      achievement: payload.achievement,
+      isFeatured: !!payload.setFeatured,
+      localImage: payload.image || 'nasir%20.jpg',
+      sample: false,
+      alt: payload.name + ' — ' + payload.achievement,
+      summary: payload.summary || payload.achievement,
+      headline: payload.headline || (payload.name + ': ' + payload.achievement),
+      featuredDate: formatDisplayDate(),
+      journey: [
+        ['Profile', payload.name + (payload.location ? ' (' + payload.location + ')' : '')],
+        ['Recognition', payload.achievement],
+        ['Published By', 'The Rise BD Newsroom']
+      ],
+      body: paragraphs,
+      sources: payload.sourceLink ? [{ label: 'Reference', url: payload.sourceLink }] : []
+    };
+    state.publishedStories.unshift(story);
+    if (payload.setFeatured) state.featuredSpotlightId = id;
+    save(state);
+    return story;
+  }
+
+  function deletePublishedStory(id) {
+    var state = load();
+    state.publishedStories = state.publishedStories.filter(function (s) { return s.id !== id; });
+    if (state.deletedStoryIds.indexOf(id) === -1) state.deletedStoryIds.push(id);
+    save(state);
+    return true;
+  }
+
+  function setFeaturedSpotlight(id) {
+    var state = load();
+    state.featuredSpotlightId = id;
+    save(state);
+    return true;
+  }
+
+  function saveCustomAuthor(payload) {
+    var state = load();
+    var id = payload.id || slugify(payload.name);
+    state.customAuthors[id] = {
+      id: id,
+      name: payload.name,
+      role: payload.role || 'Contributor · The Rise BD',
+      institution: payload.institution || 'Dhaka, Bangladesh',
+      location: payload.institution || 'Dhaka, Bangladesh',
+      photo: payload.photo || 'akif-profile.jpg',
+      bio: payload.bio || '',
+      email: payload.email || 'hello@therisebd.com',
+      links: payload.website ? [{ label: 'Profile / Website', url: payload.website }] : []
+    };
+    state.deletedAuthorIds = state.deletedAuthorIds.filter(function (x) { return x !== id; });
+    save(state);
+    return state.customAuthors[id];
+  }
+
+  function deleteAuthor(id) {
+    var state = load();
+    delete state.customAuthors[id];
+    if (state.deletedAuthorIds.indexOf(id) === -1) state.deletedAuthorIds.push(id);
+    save(state);
+    return true;
+  }
+
+  function saveAdPlacement(slotKey, payload) {
+    var state = load();
+    state.adPlacements[slotKey] = Object.assign({ updatedAt: new Date().toISOString() }, payload);
+    save(state);
+    return state.adPlacements[slotKey];
+  }
+
+  function deleteAdPlacement(slotKey) {
+    var state = load();
+    delete state.adPlacements[slotKey];
+    save(state);
+    return true;
+  }
+
+  function savePopup(payload) {
+    var state = load();
+    state.popup = Object.assign({ updatedAt: new Date().toISOString() }, payload);
+    save(state);
+    return state.popup;
+  }
+
+  function clearPopup() {
+    var state = load();
+    state.popup = null;
+    save(state);
+    return true;
+  }
+
+  function addCustomSection(payload) {
+    var state = load();
+    var sec = {
+      id: 'sec-' + Date.now(),
+      eyebrow: payload.eyebrow || 'SPECIAL FEATURE',
+      title: payload.title,
+      body: payload.body || '',
+      ctaText: payload.ctaText || 'Explore →',
+      ctaHref: payload.ctaHref || 'articles.html',
+      theme: payload.theme || 'violet',
+      createdAt: new Date().toISOString()
+    };
+    state.customSections.push(sec);
+    save(state);
+    return sec;
+  }
+
+  function deleteCustomSection(id) {
+    var state = load();
+    state.customSections = state.customSections.filter(function (s) { return s.id !== id; });
+    save(state);
+    return true;
+  }
+
+  function saveCampaign(payload) {
+    var state = load();
+    var camp = {
+      id: 'camp-' + Date.now(),
+      subject: payload.subject,
+      headline: payload.headline,
+      body: payload.body,
+      recipientCount: payload.recipientCount || state.subscribers.length,
+      sentAt: new Date().toISOString()
+    };
+    state.campaigns.unshift(camp);
+    save(state);
+    return camp;
+  }
+
+  function saveTeamMember(payload) {
+    var state = load();
+    var existing = state.team.find(function (t) { return t.email === String(payload.email || "").trim().toLowerCase(); });
+    var member = {
+      id: payload.id || (existing && existing.id) || crypto.randomUUID(),
+      name: payload.name,
+      email: String(payload.email || '').trim().toLowerCase(),
+      role: payload.role || 'Editor',
+      createdAt: new Date().toISOString()
+    };
+    var existingIdx = state.team.findIndex(function (t) { return t.email === member.email; });
+    if (existingIdx !== -1) {
+      state.team[existingIdx] = Object.assign(state.team[existingIdx], member);
+    } else {
+      state.team.push(member);
+    }
+    save(state);
+    return member;
+  }
+
+  function deleteTeamMember(id) {
+    var state = load();
+    if (state.team.length <= 1) return false;
+    state.team = state.team.filter(function (t) { return t.id !== id; });
+    save(state);
+    return true;
+  }
+
+  function hydrateList(items, field, deleted, cloudKey) {
+    if (!Array.isArray(items)) return;
+    var state = load(), incoming = state[field] || [];
+    var byId = new Map(incoming.map(function (item) { return [item.id, item]; }));
+    var next = state.cloudLoaded[cloudKey] ? incoming.slice() : items.map(function (item) { return byId.get(item.id) || item; });
+    if (!state.cloudLoaded[cloudKey]) incoming.forEach(function (item) { if (!next.some(function (x) { return x.id === item.id; })) next.unshift(item); });
+    items.splice.apply(items, [0, items.length].concat(next.filter(function (item) { return state[deleted].indexOf(item.id) === -1; })));
+  }
+  function hydrateStories(items) { hydrateList(items, 'publishedStories', 'deletedStoryIds', 'spotlights'); }
+  function hydrateArticles(items) { hydrateList(items, 'publishedArticles', 'deletedArticleIds', 'news_articles'); }
+  function hydrateAuthors(authors) {
+    var state = load();
+    if (state.cloudLoaded.authors) Object.keys(authors).forEach(function (id) { delete authors[id]; });
+    Object.assign(authors, state.customAuthors);
+    state.deletedAuthorIds.forEach(function (id) { delete authors[id]; });
+  }
+
+  function trackPageView() {
+    if (document.getElementById('nr-lock-screen')) return;
+    var path = window.location.pathname.split('/').pop() || 'index.html';
+    var state = load();
+    var day = todayIso();
+    var a = state.analytics;
+    a.totalVisits += 1;
+    var impressionsOnPage = document.querySelectorAll('.ad-slot, .spotlight-card, .news-card, .dual-card').length || 3;
+    a.totalImpressions += impressionsOnPage;
+
+    var isNewSession = false;
+    try {
+      if (!sessionStorage.getItem(SESSION_VISITED_KEY)) {
+        sessionStorage.setItem(SESSION_VISITED_KEY, '1');
+        isNewSession = true;
+        a.uniqueVisitors += 1;
+      }
+    } catch (e) {}
+
+    if (!a.daily[day]) a.daily[day] = { visits: 0, impressions: 0, unique: 0 };
+    a.daily[day].visits += 1;
+    a.daily[day].impressions += impressionsOnPage;
+    if (isNewSession) a.daily[day].unique += 1;
+
+    a.pageViews[path] = (a.pageViews[path] || 0) + 1;
+
+    var params = new URLSearchParams(window.location.search);
+    var itemId = params.get('id');
+    if (path === 'article.html') {
+      var artKey = itemId || 'climate-governance-bangladesh-local-capacity';
+      a.articleReads[artKey] = (a.articleReads[artKey] || 0) + 1;
+    } else if (path === 'story.html') {
+      var storyKey = itemId || 'nasir';
+      a.storyReads[storyKey] = (a.storyReads[storyKey] || 0) + 1;
+    }
+
+    save(state);
+  }
+
+  function createAdCampaign(payload) {
+    var state = load();
+    var camp = {
+      id: payload.id || crypto.randomUUID(),
+      name: payload.name || 'Sponsored Campaign',
+      advertiser: payload.advertiser || 'Direct Sponsor',
+      runBy: payload.runBy || 'Newsroom Admin',
+      targets: Array.isArray(payload.targets) && payload.targets.length ? payload.targets : ['home_top'],
+      bannerSize: payload.bannerSize || '1280x120',
+      mediaType: payload.mediaType || 'image',
+      mediaUrl: payload.mediaUrl || '',
+      title: payload.title || '',
+      text: payload.text || '',
+      cta: payload.cta || 'Learn More →',
+      href: payload.href || 'https://therisebd.com',
+      startAt: payload.startAt || new Date().toISOString().slice(0, 16),
+      endAt: payload.endAt || '',
+      status: 'active',
+      impressions: 0,
+      clicks: 0,
+      createdAt: new Date().toISOString()
+    };
+    state.adCampaigns.unshift(camp);
+    state.auditLog.unshift({ actor: camp.runBy, action: 'Launched ad campaign: ' + camp.name, at: new Date().toISOString() });
+    save(state);
+    return camp;
+  }
+
+  function toggleAdCampaign(id) {
+    var state = load();
+    var c = state.adCampaigns.find(function (x) { return x.id === id; });
+    if (!c) return false;
+    c.status = c.status === 'active' ? 'paused' : 'active';
+    save(state);
+    return c.status;
+  }
+
+  function deleteAdCampaign(id) {
+    var state = load();
+    state.adCampaigns = state.adCampaigns.filter(function (x) { return x.id !== id; });
+    save(state);
+    return true;
+  }
+
+  function recordAdImpression(id) {
+    var state = load();
+    var c = state.adCampaigns.find(function (x) { return x.id === id; });
+    if (!c) return;
+    c.impressions = (c.impressions || 0) + 1;
+    save(state);
+  }
+
+  function recordAdClick(id) {
+    var state = load();
+    var c = state.adCampaigns.find(function (x) { return x.id === id; });
+    if (!c) return;
+    c.clicks = (c.clicks || 0) + 1;
+    save(state);
+  }
+
+  function updateAdCampaign(id, payload) {
+    var state = load();
+    var idx = (state.adCampaigns || []).findIndex(function (x) { return x.id === id; });
+    if (idx === -1) return null;
+    var cur = state.adCampaigns[idx];
+    var updated = Object.assign({}, cur, {
+      name: payload.name || cur.name,
+      advertiser: payload.advertiser || cur.advertiser,
+      bannerSize: payload.bannerSize || cur.bannerSize,
+      mediaType: payload.mediaType || cur.mediaType,
+      mediaUrl: payload.mediaUrl !== undefined ? payload.mediaUrl : cur.mediaUrl,
+      title: payload.title || cur.title,
+      text: payload.text !== undefined ? payload.text : cur.text,
+      cta: payload.cta || cur.cta,
+      href: payload.href || cur.href,
+      targets: Array.isArray(payload.targets) && payload.targets.length ? payload.targets : cur.targets,
+      startAt: payload.startAt !== undefined ? payload.startAt : cur.startAt,
+      endAt: payload.endAt !== undefined ? payload.endAt : cur.endAt
+    });
+    state.adCampaigns[idx] = updated;
+    save(state);
+    return updated;
+  }
+
+  function saveTickerItems(itemsArr) {
+    var state = load();
+    state.tickerItems = itemsArr.filter(Boolean);
+    save(state);
+    return state.tickerItems;
+  }
+
+  function saveSocialLinks(links) {
+    var state = load();
+    state.socialLinks = Object.assign({}, state.socialLinks, links || {});
+    save(state);
+    return state.socialLinks;
+  }
+
+  function savePartnershipConfig(cfg) {
+    var state = load();
+    state.partnershipConfig = Object.assign({}, state.partnershipConfig || {}, cfg || {});
+    save(state);
+    return state.partnershipConfig;
+  }
+
+  function toggleRiseSelect(type, id) {
+    var state = load();
+    var idx = state.riseSelectIds.findIndex(function (x) { return x.type === type && x.id === id; });
+    if (idx !== -1) {
+      state.riseSelectIds.splice(idx, 1);
+    } else {
+      state.riseSelectIds.unshift({ type: type, id: id });
+      state.riseSelectIds = state.riseSelectIds.slice(0, 4);
+    }
+    save(state);
+    return state.riseSelectIds;
+  }
+
+  function logAudit(actor, action) {
+    var state = load();
+    state.auditLog.unshift({ actor: actor || 'Admin', action: action, at: new Date().toISOString() });
+    state.auditLog = state.auditLog.slice(0, 30);
+    save(state);
+  }
+
+  window.RiseNewsroom = {
+    beginDraft: function () { if (draft) throw new Error("A change is already in progress."); draft = load(); },
+    endDraft: function () { var result = draft; draft = null; return result; },
+    load: load,
+    save: save,
+    submitArticle: submitArticle,
+    submitNomination: submitNomination,
+    submitAd: submitAd,
+    addSubscriber: addSubscriber,
+    acceptArticle: acceptArticle,
+    rejectArticle: rejectArticle,
+    acceptNomination: acceptNomination,
+    rejectNomination: rejectNomination,
+    updateAdStatus: updateAdStatus,
+    deleteSubscriber: deleteSubscriber,
+    publishArticleDirect: publishArticleDirect,
+    updatePublishedArticle: updatePublishedArticle,
+    deletePublishedArticle: deletePublishedArticle,
+    publishSpotlightDirect: publishSpotlightDirect,
+    deletePublishedStory: deletePublishedStory,
+    setFeaturedSpotlight: setFeaturedSpotlight,
+    saveCustomAuthor: saveCustomAuthor,
+    deleteAuthor: deleteAuthor,
+    saveAdPlacement: saveAdPlacement,
+    deleteAdPlacement: deleteAdPlacement,
+    createAdCampaign: createAdCampaign,
+    updateAdCampaign: updateAdCampaign,
+    toggleAdCampaign: toggleAdCampaign,
+    deleteAdCampaign: deleteAdCampaign,
+    recordAdImpression: recordAdImpression,
+    recordAdClick: recordAdClick,
+    saveTickerItems: saveTickerItems,
+    saveSocialLinks: saveSocialLinks,
+    savePartnershipConfig: savePartnershipConfig,
+    toggleRiseSelect: toggleRiseSelect,
+    logAudit: logAudit,
+    savePopup: savePopup,
+    clearPopup: clearPopup,
+    addCustomSection: addCustomSection,
+    deleteCustomSection: deleteCustomSection,
+    saveCampaign: saveCampaign,
+    saveTeamMember: saveTeamMember,
+    deleteTeamMember: deleteTeamMember,
+    hydrateStories: hydrateStories,
+    hydrateArticles: hydrateArticles,
+    hydrateAuthors: hydrateAuthors,
+    trackPageView: trackPageView
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', trackPageView);
+  } else {
+    trackPageView();
+  }
+})();

@@ -1,0 +1,6 @@
+{
+  "name": "the-rise",
+  "private": true,
+  "scripts": { "test": "node --test tests/server.test.cjs", "test:browser": "node tests/browser.cjs", "test:database": "node tests/database.cjs" },
+  "devDependencies": { "playwright": "1.63.0", "@electric-sql/pglite": "0.3.14" }
+}

@@ -15,22 +15,36 @@
   }
 
   /* Lightweight REST helper (works even on pages without CDN script) */
-  function restFetch(path, options) {
+  async function restFetch(path, options) {
     var opts = options || {};
-    var headers = Object.assign({
-      'apikey': SUPABASE_KEY,
-      'Authorization': 'Bearer ' + (opts.token || SUPABASE_KEY),
-      'Content-Type': 'application/json'
-    }, opts.headers || {});
-    return fetch(SUPABASE_URL + '/rest/v1/' + path, {
-      method: opts.method || 'GET',
-      headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
-    }).then(function (res) {
-      if (!res.ok) throw new Error('Supabase REST ' + res.status);
-      var ct = res.headers.get('content-type') || '';
-      return ct.indexOf('application/json') !== -1 ? res.json() : null;
-    });
+    var headers = Object.assign({ apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, opts.headers || {});
+    if (opts.token) headers.Authorization = 'Bearer ' + opts.token;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      var res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
+        method: opts.method || 'GET', headers: headers, signal: controller.signal,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+      });
+      var text = await res.text(), data = null;
+      try { data = text ? JSON.parse(text) : null; } catch (_) {}
+      if (!res.ok) {
+        var err = new Error((data && data.message) || ('Database request failed (' + res.status + ').'));
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    } finally { clearTimeout(timer); }
+  }
+
+  async function readAll(path, token) {
+    var all = [], offset = 0, batch;
+    do {
+      batch = await restFetch(path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=500&offset=' + offset, { token: token });
+      if (!Array.isArray(batch)) throw new Error('Unexpected database response.');
+      all = all.concat(batch); offset += batch.length;
+    } while (batch.length === 500);
+    return all;
   }
 
   function getAccessToken() {
@@ -44,18 +58,22 @@
   /* Public: Pull published content & settings from Supabase into local cache */
   function pullPublicContent() {
     return Promise.allSettled([
-      restFetch('news_articles?select=*&order=created_at.desc'),
-      restFetch('spotlights?select=*&order=created_at.desc'),
-      restFetch('authors?select=*'),
-      restFetch('ad_campaigns?select=*&status=eq.active&order=created_at.desc'),
-      restFetch('site_settings?select=*')
+      readAll('news_articles?select=*&order=created_at.desc,id.asc'),
+      readAll('spotlights?select=*&order=created_at.desc,id.asc'),
+      readAll('authors?select=*&order=id.asc'),
+      readAll('ad_campaigns?select=*&status=eq.active&order=created_at.desc,id.asc'),
+      readAll('site_settings?select=*&key=neq.recycleBin&order=key.asc')
     ]).then(function (results) {
       var nr = window.RiseNewsroom;
       if (!nr) return false;
       var state = nr.load();
+      var before = JSON.stringify(state);
       var changed = false;
+      state.cloudLoaded = state.cloudLoaded || {};
+      window.RiseCloudErrors = results.filter(function (r) { return r.status === "rejected"; }).map(function (r) { return r.reason.message; });
 
       if (results[0].status === 'fulfilled' && Array.isArray(results[0].value)) {
+        state.cloudLoaded.news_articles = true;
         state.publishedArticles = results[0].value.map(function (r) {
           return {
             id: r.id, topic: r.topic, badgeClass: r.badge_class || 'policy',
@@ -71,9 +89,11 @@
       }
 
       if (results[1].status === 'fulfilled' && Array.isArray(results[1].value)) {
+        state.cloudLoaded.spotlights = true;
+        state.featuredSpotlightId = (results[1].value.find(function (r) { return r.is_featured; }) || {}).id || '';
         state.publishedStories = results[1].value.map(function (r) {
           return {
-            id: r.id, name: r.name, category: r.category, cats: r.cats || r.category,
+            id: r.id, isFeatured: !!r.is_featured, name: r.name, category: r.category, cats: r.cats || r.category,
             achievement: r.achievement, localImage: r.image_url || '',
             monogram: r.monogram || '', color: r.color || '#111827',
             summary: r.summary, headline: r.headline, featuredDate: r.featured_date,
@@ -86,17 +106,20 @@
       }
 
       if (results[2].status === 'fulfilled' && Array.isArray(results[2].value)) {
+        state.cloudLoaded.authors = true;
+        state.customAuthors = {};
         results[2].value.forEach(function (a) {
           state.customAuthors[a.id] = {
-            id: a.id, name: a.name, role: a.role, institution: a.institution,
+            id: a.id, name: a.name, role: a.role, institution: a.institution, location: a.institution || '',
             photo: a.photo_url || 'akif-profile.jpg', bio: a.bio || '',
-            email: a.email || '', links: Array.isArray(a.links) ? a.links : []
+            email: a.email || '', history: Array.isArray(a.history) ? a.history : [], links: Array.isArray(a.links) ? a.links : []
           };
         });
         changed = true;
       }
 
       if (results[3].status === 'fulfilled' && Array.isArray(results[3].value)) {
+        state.cloudLoaded.ad_campaigns = true;
         state.adCampaigns = results[3].value.map(function (c) {
           return {
             id: c.id, name: c.name, advertiser: c.advertiser, runBy: c.run_by,
@@ -111,6 +134,9 @@
       }
 
       if (results[4].status === 'fulfilled' && Array.isArray(results[4].value)) {
+        state.cloudLoaded.site_settings = true;
+        ['tickerItems','customSections','riseSelectIds','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds'].forEach(function (key) { state[key] = []; });
+        state.popup = null;
         results[4].value.forEach(function (row) {
           if (row.key === 'socialLinks' && row.value) state.socialLinks = row.value;
           if (row.key === 'popup') state.popup = row.value;
@@ -118,7 +144,7 @@
           if (row.key === 'customSections' && Array.isArray(row.value)) state.customSections = row.value;
           if (row.key === 'riseSelectIds' && Array.isArray(row.value)) state.riseSelectIds = row.value;
           if (row.key === 'partnershipConfig' && row.value) state.partnershipConfig = row.value;
-          if (row.key === 'recycleBin' && Array.isArray(row.value)) state.recycleBin = row.value;
+          if (row.key === 'deletedAuthorIds' && Array.isArray(row.value)) state.deletedAuthorIds = row.value;
           if (row.key === 'jobCirculars' && Array.isArray(row.value)) state.jobCirculars = row.value;
           if (row.key === 'ambassadorCirculars' && Array.isArray(row.value)) state.ambassadorCirculars = row.value;
           if (row.key === 'deletedArticleIds' && Array.isArray(row.value)) state.deletedArticleIds = row.value;
@@ -127,6 +153,7 @@
         changed = true;
       }
 
+      changed = changed && before !== JSON.stringify(state);
       if (changed) {
         nr.save(state);
         try { window.dispatchEvent(new CustomEvent('rise:cloud-synced')); } catch (e) {}
@@ -135,59 +162,40 @@
     }).catch(function () { return false; });
   }
 
-  /* Auth: Sign in via Supabase Auth + verify role in team_roles */
-  function signIn(email, password) {
-    var sb = getClient();
-    if (!sb) return Promise.reject(new Error('Supabase SDK not loaded'));
-    return sb.auth.signInWithPassword({ email: email, password: password }).then(function (res) {
-      if (res.error) throw res.error;
-      var user = res.data.user;
-      var token = res.data.session.access_token;
-      return restFetch('team_roles?select=*&email=eq.' + encodeURIComponent(user.email), { token: token })
-        .then(function (rows) {
-          var roleRow = Array.isArray(rows) && rows[0] ? rows[0] : null;
-          return {
-            id: user.id,
-            name: (roleRow && roleRow.name) || user.email.split('@')[0],
-            email: user.email,
-            role: (roleRow && roleRow.role) || 'Admin',
-            token: token
-          };
-        });
-    });
+  async function resolveMember(session) {
+    if (!session || !session.user) return null;
+    var rows = await restFetch('team_roles?select=id,name,email,role&email=eq.' + encodeURIComponent(session.user.email), { token: session.access_token });
+    var role = rows && rows[0];
+    if (!role || ['Admin', 'Editor', 'Moderator'].indexOf(role.role) < 0) throw new Error('This account is not an authorised Newsroom member.');
+    return { id: session.user.id, name: role.name, email: role.email, role: role.role };
   }
-
-  function getCurrentSession() {
+  async function signIn(email, password) {
     var sb = getClient();
-    if (!sb) return Promise.resolve(null);
-    return sb.auth.getSession().then(function (res) {
-      var session = res && res.data ? res.data.session : null;
-      if (!session || !session.user) return null;
-      return restFetch('team_roles?select=*&email=eq.' + encodeURIComponent(session.user.email), { token: session.access_token })
-        .then(function (rows) {
-          var roleRow = Array.isArray(rows) && rows[0] ? rows[0] : null;
-          return {
-            id: session.user.id,
-            name: (roleRow && roleRow.name) || session.user.email.split('@')[0],
-            email: session.user.email,
-            role: (roleRow && roleRow.role) || 'Admin',
-            token: session.access_token
-          };
-        }).catch(function () {
-          return { id: session.user.id, name: session.user.email, email: session.user.email, role: 'Admin', token: session.access_token };
-        });
-    });
+    if (!sb) throw new Error('Login service could not load. Please reload and try again.');
+    var result = await sb.auth.signInWithPassword({ email: email, password: password });
+    if (result.error) throw result.error;
+    try { return await resolveMember(result.data.session); }
+    catch (err) { await sb.auth.signOut(); throw err; }
   }
-
-  function signOut() {
+  async function getCurrentSession() {
     var sb = getClient();
-    if (!sb) return Promise.resolve();
-    return sb.auth.signOut();
+    if (!sb) return null;
+    var result = await sb.auth.getSession();
+    if (result.error) throw result.error;
+    return resolveMember(result.data.session);
+  }
+  async function signOut() {
+    var sb = getClient();
+    if (sb) { var result = await sb.auth.signOut(); if (result.error) throw result.error; }
+    var nr = window.RiseNewsroom;
+    if (nr) { var state = nr.load(); ['articlesQueue','nominationsQueue','adsQueue','subscribers','team','recycleBin','auditLog','campaigns'].forEach(function (key) { state[key] = []; }); nr.save(state); }
   }
 
   function uploadMedia(file) {
     var sb = getClient();
-    if (!sb || !file) return Promise.resolve(null);
+    if (!sb || !file) return Promise.reject(new Error('Upload service is unavailable.'));
+    var video = /^video\/(mp4|webm)$/.test(file.type);
+    if ((!/^image\/(jpeg|png|webp|gif)$/.test(file.type) && !video) || file.size > (video ? 20 : 8) * 1024 * 1024) return Promise.reject(new Error('Use a JPG, PNG, WebP or GIF up to 8 MB, or an MP4/WebM video up to 20 MB.'));
     var safeName = Date.now() + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     return sb.storage.from('newsroom-media').upload(safeName, file, { upsert: true }).then(function (res) {
       if (res.error) throw res.error;
@@ -196,16 +204,41 @@
     });
   }
 
+  async function sendPasswordReset(email) {
+    var sb = getClient();
+    if (!sb) throw new Error('Login service could not load. Please reload and try again.');
+    var redirectTo = window.location.origin + '/newsroom-secret';
+    var result = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo });
+    if (result.error) throw result.error;
+    return true;
+  }
+  async function updatePassword(newPassword) {
+    var sb = getClient();
+    if (!sb) throw new Error('Login service could not load. Please reload and try again.');
+    var result = await sb.auth.updateUser({ password: newPassword });
+    if (result.error) throw result.error;
+    return getCurrentSession();
+  }
+  function onAuthStateChange(callback) {
+    var sb = getClient();
+    if (!sb || !sb.auth || typeof sb.auth.onAuthStateChange !== 'function') return null;
+    return sb.auth.onAuthStateChange(callback);
+  }
+
   window.RiseSupabase = {
     url: SUPABASE_URL,
     key: SUPABASE_KEY,
     getClient: getClient,
     restFetch: restFetch,
+    readAll: readAll,
     getAccessToken: getAccessToken,
     pullPublicContent: pullPublicContent,
     signIn: signIn,
     getCurrentSession: getCurrentSession,
     signOut: signOut,
+    sendPasswordReset: sendPasswordReset,
+    updatePassword: updatePassword,
+    onAuthStateChange: onAuthStateChange,
     uploadMedia: uploadMedia
   };
 })();

@@ -1,0 +1,52 @@
+'use strict';
+const { request, body, text, email, rateLimit, failure, httpError } = require('../lib/server');
+const { createHash } = require('node:crypto');
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'POST') return res.status(405).json({ ok: false });
+  let uploaded = [];
+  try {
+    const input = body(req), p = input.payload || {}, id = input.id;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')) throw httpError(400, 'Invalid submission ID.');
+    if (!['article','nomination','inquiry','newsletter'].includes(input.kind)) throw httpError(400, 'Invalid form.');
+    await rateLimit(req, 'submission', 20);
+    let table, data;
+    const optional = (v, max) => text(v || '', max);
+    if (input.kind === 'article') {
+      table = 'article_submissions'; data = { id, author: text(p.author, 200, true), email: email(p.email), whatsapp: optional(p.whatsapp, 50), affiliation: optional(p.affiliation, 300), topic: text(p.topic, 100, true), city: optional(p.city, 100), headline: text(p.headline, 500, true), dek: optional(p.summary || p.dek, 2000), body_text: text(p.bodyText, 100000, true), sources: optional(p.sources, 5000) };
+    } else if (input.kind === 'nomination') {
+      table = 'nomination_submissions'; data = { id, name: text(p.name, 200, true), email: email(p.email), whatsapp: optional(p.whatsapp, 50), address: optional(p.address, 1000), category: text(p.category, 100, true), achievement: text(p.achievement, 1000, true), headline: optional(p.headline, 500), body_text: text(p.bodyText, 100000, true), proof_link: optional(p.proofLink, 2000) };
+      if (!data.proof_link && !(input.files || []).some(f => f.purpose === 'proof')) throw httpError(400, 'Add a proof image or verification link.');
+    } else if (input.kind === 'inquiry') {
+      table = 'ad_inquiries'; data = { id, name: text(p.name, 200, true), company: optional(p.company, 500), slot: optional(p.slot, 200), message: text(p.message, 20000, true) };
+    } else {
+      table = 'newsletter_subscribers'; const topics = Array.isArray(p.topics) && p.topics.length ? p.topics : ['Latest Stories'];
+      if (topics.length > 4 || topics.some(t => !['Latest Stories','Youth Stars','Tech Recap','Op-Ed'].includes(t))) throw httpError(400, 'Invalid newsletter topics.');
+      data = { id, email: email(p.email), source: optional(p.source, 200), topics };
+    }
+    const existing = await request('/rest/v1/' + table + '?select=id&' + (input.kind === 'newsletter' ? 'email=eq.' + encodeURIComponent(data.email) : 'id=eq.' + id), { service: true });
+    if (existing.length) return res.status(200).json({ ok: true, id });
+    const files = input.files || [];
+    if (!Array.isArray(files) || files.length > 4 || (!['article','nomination'].includes(input.kind) && files.length)) throw httpError(400, 'Up to four submission images are allowed.');
+    let total = 0; const attachments = [];
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      if (typeof f.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(f.data)) throw httpError(400, 'Invalid image data.');
+      const bytes = Buffer.from(f.data, 'base64'); total += bytes.length;
+      if (!bytes.length || total > 2 * 1024 * 1024) throw httpError(400, 'The combined image size must be at most 2 MB.');
+      const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg' : bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png' : bytes.subarray(0,6).toString().match(/^GIF8[79]a$/) ? 'image/gif' : bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP' ? 'image/webp' : '';
+      if (!type) throw httpError(400, 'Only JPG, PNG, GIF and WebP images are supported.');
+      const objectPath = id + '/' + createHash('sha256').update(bytes).digest('hex');
+      await request('/storage/v1/object/submission-files/' + objectPath, { service: true, method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'true' }, body: bytes });
+      uploaded.push(objectPath); attachments.push({ path: objectPath, name: text(f.name, 250, true), purpose: f.purpose === 'proof' ? 'proof' : 'photo', type });
+    }
+    if (['article','nomination'].includes(input.kind)) data.attachments = attachments;
+    await request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
+    let notificationSent = false;
+    try { notificationSent = await require('./send-email').notifySubmission(input.kind, data); } catch (_) {}
+    return res.status(201).json({ ok: true, id, notificationSent, warning: !notificationSent && (input.kind === 'newsletter' || data.slot === 'General Contact Message') ? 'Saved to the Newsroom. The email notification could not be sent.' : undefined });
+  } catch (err) {
+    // Uploaded evidence is retained on an ambiguous database timeout so retries cannot erase a committed submission.
+    return failure(res, err);
+  }
+};

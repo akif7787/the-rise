@@ -1,3 +1,5 @@
+-- IMPORTANT: after this initial schema, run migrations/20261205_reliable_newsroom.sql.
+-- Existing projects: run only the migration, not this one-time baseline.
 -- The Rise BD (therisebd.com) — Supabase Database, Auth & Storage Schema
 -- Run this once in Supabase SQL Editor: https://supabase.com/dashboard/project/ptomtfvwhhocaxgpvesg/sql/new
 

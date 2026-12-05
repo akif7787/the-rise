@@ -301,13 +301,18 @@
           }
         }
       } catch (e) {}
+      window.addEventListener('rise:cloud-synced', function () {
+        var cfg = window.RiseNewsroom.load().partnershipConfig || {};
+        document.querySelectorAll('#partnerships .impact-stat-card').forEach(function (card, i) { if (cfg.stats && cfg.stats[i]) { card.querySelector('strong').textContent = cfg.stats[i].val; card.querySelector('span').textContent = cfg.stats[i].lbl; } });
+        if (Array.isArray(cfg.collabs)) { collabs = cfg.collabs; if (collabs.length) showCollab(0); else document.querySelector('.collab-tabs').replaceChildren(); }
+      });
       var collabIdx = 0;
       function showCollab(idx) {
         collabIdx = (idx + collabs.length) % collabs.length;
         var tabsBox = document.querySelector('.collab-tabs');
         if (tabsBox) {
           tabsBox.innerHTML = collabs.map(function (c, i) {
-            return '<button type="button" class="collab-tab-btn' + (i === collabIdx ? ' active' : '') + '" data-collab="' + i + '">' + (c.tab || c.title) + '</button>';
+            return '<button type="button" class="collab-tab-btn' + (i === collabIdx ? ' active' : '') + '" data-collab="' + i + '">' + String(c.tab || c.title || '').replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }) + '</button>';
           }).join('');
           tabsBox.querySelectorAll('[data-collab]').forEach(function (btn) {
             btn.addEventListener('click', function () { showCollab(Number(btn.getAttribute('data-collab'))); });
@@ -338,42 +343,25 @@
 
       var form = document.getElementById('ad-form');
       if (form) {
-        form.addEventListener('submit', function (event) {
+        form.addEventListener('submit', async function (event) {
           event.preventDefault();
           var name = document.getElementById('ad-name').value.trim();
           var company = document.getElementById('ad-company').value.trim();
           var slot = document.getElementById('ad-slot').value;
           var message = document.getElementById('ad-message').value.trim();
-          try {
-            var raw = localStorage.getItem('rise_newsroom_v1');
-            var state = raw ? JSON.parse(raw) : {};
-            if (!Array.isArray(state.adsQueue)) state.adsQueue = [];
-            state.adsQueue.unshift({
-              id: 'ad-' + Date.now(),
-              status: 'new',
-              submittedAt: new Date().toISOString(),
-              name: name,
-              company: company,
-              slot: slot,
-              message: message
-            });
-            localStorage.setItem('rise_newsroom_v1', JSON.stringify(state));
-          } catch (e) {}
-          if (window.RiseSupabase && typeof window.RiseSupabase.restFetch === 'function') {
-            window.RiseSupabase.restFetch('ad_inquiries', {
-              method: 'POST',
-              body: { name: name, company: company, slot: slot, message: message }
-            }).catch(function () {});
-          }
+          try { await window.RiseNewsroom.submitAd({ name: name, company: company, slot: slot, message: message }); }
+          catch (err) { document.getElementById('ad-success').textContent = 'Enquiry was not saved. ' + err.message; return; }
           var subject = 'The Rise — Advertising enquiry: ' + slot;
           var body = 'Name: ' + name + '\nCompany: ' + company + '\nSlot: ' + slot + '\n\n' + message;
-          window.location.href = 'mailto:hello@therisebd.com?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-          document.getElementById('ad-success').textContent = 'Enquiry logged in The Rise BD Newsroom and opening your email app.';
+
+          document.getElementById('ad-success').textContent = 'Enquiry saved to The Rise BD Newsroom.';
         });
       }
     });
   </script>
   <script src="supabase-bridge.js" defer></script>
+  <script src="newsroom-store.js" defer></script>
+  <script src="site-bootstrap.js" defer></script>
   <script>
 /* Theme toggle: Light / Night — saved in localStorage, applied before paint by the head script. */
 (function () {

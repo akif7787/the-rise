@@ -1,3 +1,5 @@
+const { rateLimit, httpError } = require('../lib/server');
+const { createHash } = require('node:crypto');
 const SUPABASE_URL = 'https://ptomtfvwhhocaxgpvesg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_9kIM2Vb-1qj9fHWytOj-ag_xc5hcQG0';
 
@@ -31,12 +33,13 @@ async function verifyNewsroomAuth(authHeader) {
   return { email: user.email, role };
 }
 
-async function sendResendEmail(apiKey, payload) {
+async function sendResendEmail(apiKey, payload, idempotencyKey) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
     },
     body: JSON.stringify(payload)
   });
@@ -64,40 +67,21 @@ module.exports = async function handler(req, res) {
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL || 'The Rise BD <onboarding@resend.dev>';
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-  const action = body.action;
-
   try {
+    let body;
+    try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch (_) { throw httpError(400, 'Invalid JSON request.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'Invalid request.');
+    const action = body.action;
     if (action === 'subscribe_welcome') {
-      const email = String(body.email || '').trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        return res.status(400).json({ ok: false, error: 'Invalid email address' });
-      }
-      const topics = Array.isArray(body.topics) && body.topics.length ? body.topics.join(', ') : 'Latest Stories';
-      const html = `
-        <div style="font-family:Georgia,serif;max-width:560px;margin:0 auto;padding:24px;color:#111827;">
-          <p style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#6b7280;margin:0 0 8px;">THE RISE BD · NEWSLETTER</p>
-          <h1 style="font-size:24px;margin:0 0 12px;">Welcome to The Rise BD.</h1>
-          <p style="font-size:15px;line-height:1.6;color:#374151;">Thank you for subscribing to The Rise BD. Your selected topics: <strong>${escapeHtml(topics)}</strong>.</p>
-          <p style="font-size:14px;line-height:1.6;color:#4b5563;">We publish reported journalism, researcher spotlights, and youth stories from across Bangladesh.</p>
-          <p style="margin-top:20px;"><a href="https://therisebd.com" style="display:inline-block;padding:10px 18px;background:#111827;color:#ffffff;text-decoration:none;border-radius:6px;font-family:sans-serif;font-size:14px;">Visit therisebd.com</a></p>
-        </div>`;
-
-      const result = await sendResendEmail(apiKey, {
-        from: fromEmail,
-        to: [email],
-        subject: 'Welcome to The Rise BD Newsletter',
-        html
-      });
-      return res.status(200).json({ ok: true, id: result.id });
+      return res.status(403).json({ ok: false, error: 'Welcome messages are sent only after a confirmed subscription.' });
     }
-
     if (action === 'broadcast') {
       const member = await verifyNewsroomAuth(req.headers.authorization || '');
       if (!member) {
         return res.status(401).json({ ok: false, error: 'Unauthorized: valid Newsroom Admin/Moderator session required.' });
       }
 
+      await rateLimit(req, 'broadcast', 20);
       const recipients = Array.isArray(body.recipients)
         ? body.recipients.map((e) => String(e || '').trim()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
         : [];
@@ -118,7 +102,11 @@ module.exports = async function handler(req, res) {
           <p style="font-size:12px;color:#6b7280;">Sent from The Rise BD Newsroom · <a href="https://therisebd.com" style="color:#111827;">therisebd.com</a></p>
         </div>`;
 
-      const batchPayload = recipients.slice(0, 100).map((to) => ({
+      const uniqueRecipients = [...new Set(recipients)];
+      if (uniqueRecipients.length > 5000) throw httpError(400, "Send at most 5,000 recipients per campaign.");
+      let sent = 0;
+      for (let offset = 0; offset < uniqueRecipients.length; offset += 100) {
+      const batchPayload = uniqueRecipients.slice(offset, offset + 100).map((to) => ({
         from: fromEmail,
         to: [to],
         subject,
@@ -129,15 +117,18 @@ module.exports = async function handler(req, res) {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Idempotency-Key': createHash('sha256').update(JSON.stringify({ requestId: body.requestId, member: member.email, subject, message, batchPayload })).digest('hex')
         },
         body: JSON.stringify(batchPayload)
       });
       const batchData = await batchRes.json().catch(() => ({}));
       if (!batchRes.ok) {
-        throw new Error(batchData.message || `Resend batch error ${batchRes.status}`);
+        return res.status(502).json({ ok: false, sent, error: 'Delivery stopped after ' + sent + ' recipients. Retry the same campaign to resume safely.' });
       }
-      return res.status(200).json({ ok: true, sent: batchPayload.length, data: batchData });
+      sent += batchPayload.length;
+      }
+      return res.status(200).json({ ok: true, sent });
     }
 
     if (action === 'interview_invite') {
@@ -145,6 +136,7 @@ module.exports = async function handler(req, res) {
       if (!member) {
         return res.status(401).json({ ok: false, error: 'Unauthorized: valid Newsroom session required.' });
       }
+      await rateLimit(req, 'interview', 30);
       const to = String(body.to || '').trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
         return res.status(400).json({ ok: false, error: 'Valid applicant email is required.' });
@@ -176,11 +168,12 @@ module.exports = async function handler(req, res) {
         to: [to],
         subject,
         html
-      });
+      }, createHash('sha256').update(JSON.stringify({ to, subject, html })).digest('hex'));
       return res.status(200).json({ ok: true, id: result.id });
     }
 
     if (action === 'contact_message') {
+      await rateLimit(req, 'contact', 10);
       const name = String(body.name || 'Visitor').trim();
       const visitorEmail = String(body.email || '').trim().toLowerCase();
       const msg = String(body.message || '').trim();
@@ -208,6 +201,20 @@ module.exports = async function handler(req, res) {
 
     return res.status(400).json({ ok: false, error: 'Unsupported action' });
   } catch (err) {
-    return res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Email send failed' });
+    return res.status(err.status || 503).json({ ok: false, error: err && err.message ? err.message : 'Email send failed' });
   }
+};
+
+// Called only by the server after the database has confirmed the public form.
+module.exports.notifySubmission = async function (kind, data) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return false;
+  const from = process.env.RESEND_FROM_EMAIL;
+  if (!from) return false;
+  if (kind === 'newsletter') {
+    await sendResendEmail(key, { from, to: [data.email], subject: 'Welcome to The Rise BD Newsletter', html: '<h1>Welcome to The Rise BD</h1><p>Your subscription has been saved.</p><p>Topics: ' + escapeHtml(data.topics.join(', ')) + '</p>' });
+  } else if (kind === 'inquiry' && data.slot === 'General Contact Message') {
+    await sendResendEmail(key, { from, to: [process.env.CONTACT_INBOX_EMAIL || 'hello@therisebd.com'], subject: 'New contact message — The Rise BD', html: '<p>From: ' + escapeHtml(data.name) + ' (' + escapeHtml(data.company) + ')</p><p>' + escapeHtml(data.message) + '</p>' });
+  }
+  return true;
 };

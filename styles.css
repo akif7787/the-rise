@@ -2818,3 +2818,11 @@ html[data-theme="dark"] .category-section{background:#000000!important}
 html[data-theme="dark"] .masthead,html[data-theme="dark"] .masthead a,html[data-theme="dark"] .masthead span,html[data-theme="dark"] .hover-nav-logo{color:#FFFFFF!important}
 .story-cta-banner{margin-bottom:56px!important}
 @media(max-width:580px){.story-cta-banner{margin-bottom:40px!important}}
+
+/* Reliable form controls and save feedback. */
+.art-meta-block input.sr-only { position:absolute; width:1px; height:1px; min-width:0; padding:0; margin:-1px; clip:rect(0,0,0,0); overflow:hidden; }
+.rise-service-status { padding:12px 20px; margin:0; background:#fff3d6; color:#492f00; border-bottom:1px solid #d9ad48; font:14px/1.5 var(--sans); }
+.nr-saving::after { content:'Saving changes…'; position:fixed; inset:auto 20px 20px auto; z-index:100000; background:#17203b; color:white; padding:16px 24px; border-radius:10px; font:600 14px var(--sans); }
+.nr-saving .form-success { visibility:hidden; }
+.nr-submission-files { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.nr-submission-files a { text-decoration:underline; }

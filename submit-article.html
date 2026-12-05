@@ -33,7 +33,8 @@
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js" defer></script>
   <script src="supabase-bridge.js" defer></script>
-  <script src="script.js" defer></script>
+  <script src="newsroom-store.js" defer></script>
+  <script src="site-bootstrap.js" defer></script>
   <meta name="monetag" content="82458bad3b383bba9da0e95670305484">
 </head>
 <body class="submit-article-page">
@@ -152,6 +153,7 @@
               <p class="art-meta-note">Attach a cover photo, chart, or diagram if you have usage rights.</p>
               <label class="art-dropzone-btn" for="art-images">+ Select Cover / Diagram Images</label>
               <input id="art-images" name="images" type="file" accept="image/*" multiple class="sr-only">
+              <p class="form-note">Up to four JPG, PNG, WebP or GIF images, 2 MB combined. Uploaded files are private to the review team.</p>
               <div id="art-images-preview" class="upload-preview-grid" aria-live="polite"></div>
             </div>
 
@@ -161,16 +163,16 @@
             </label>
 
             <p class="nom-error" id="art-error" role="alert" aria-live="assertive"></p>
-            <button class="button navy art-submit-btn" type="submit">Prepare Article for Review →</button>
+            <button class="button navy art-submit-btn" type="submit">Submit Article for Review →</button>
           </aside>
         </div>
       </form>
 
       <div id="art-result" class="nom-result" hidden aria-live="polite">
         <div class="nom-result-head">
-          <span class="ad-label">READY TO DISPATCH</span>
-          <h3>Your manuscript packet is prepared!</h3>
-          <p>Choose Email or WhatsApp below to deliver your draft to The Rise editors (attach selected cover images manually if emailing). Accepted pieces appear in the Newsroom.</p>
+          <span class="ad-label">SUBMISSION SAVED</span>
+          <h3>Your article has been saved for review.</h3>
+          <p>Your manuscript and selected images are available to the editors. Accepted pieces appear in the Newsroom. The links below are optional ways to follow up.</p>
         </div>
         <div id="art-summary-box" class="nom-summary-box"></div>
         <div class="nom-send-actions">

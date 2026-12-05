@@ -33,7 +33,8 @@
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js" defer></script>
   <script src="supabase-bridge.js" defer></script>
-  <script src="script.js" defer></script>
+  <script src="newsroom-store.js" defer></script>
+  <script src="site-bootstrap.js" defer></script>
   <meta name="monetag" content="82458bad3b383bba9da0e95670305484">
 </head>
 <body class="nominate-page">
@@ -180,6 +181,7 @@
                 <label class="button outline-dark upload-trigger" for="nom-photos">+ Choose Photos</label>
               </div>
               <input id="nom-photos" name="articlePhotos" type="file" accept="image/*" multiple class="sr-only">
+              <p class="form-note">Up to four JPG, PNG, WebP or GIF images, 2 MB combined. Uploaded files are private to the review team.</p>
               <div id="nom-photos-preview" class="upload-preview-grid" aria-live="polite"></div>
             </div>
 
@@ -204,7 +206,7 @@
           <p class="nom-error" id="nom-error" role="alert" aria-live="assertive"></p>
 
           <div class="nom-submit-row">
-            <button class="button navy" type="submit">Prepare Submission →</button>
+            <button class="button navy" type="submit">Submit for Review →</button>
           </div>
         </form>
 
@@ -234,9 +236,9 @@
 
       <div id="nom-result" class="nom-result" hidden aria-live="polite">
         <div class="nom-result-head">
-          <span class="ad-label">READY TO SEND</span>
-          <h3>Your submission packet is prepared!</h3>
-          <p>Because The Rise does not store files on a server yet, choose Email or WhatsApp below to send your article details, and attach your selected photo &amp; proof image files directly before hitting Send.</p>
+          <span class="ad-label">SUBMISSION SAVED</span>
+          <h3>Your nomination has been saved for review.</h3>
+          <p>Your details and selected images are available to the editorial team. You can keep a copy or contact the team using the optional links below.</p>
         </div>
         <div id="nom-summary-box" class="nom-summary-box"></div>
         <div class="nom-send-actions">
