@@ -2858,6 +2858,74 @@ window.addEventListener('load', function () {
     };
   }
 
+  /* 0. Hero Newspaper Front Page (latest published articles & spotlights) */
+  var npBody = document.getElementById('hero-newspaper-body');
+  if (npBody) {
+    var npItems = [];
+    if (typeof newsArticles !== 'undefined') {
+      newsArticles.slice(0, 3).forEach(function (a) {
+        npItems.push({
+          kicker: (a.topic || 'Newsroom') + ' · Article',
+          headline: a.headline || 'Latest Report',
+          summary: a.dek || (Array.isArray(a.body) && a.body[0]) || '',
+          byline: (a.author || 'The Rise Desk') + (a.date ? ' · ' + a.date : ''),
+          img: a.image || '',
+          monogram: 'TR',
+          color: '#0f2040',
+          href: 'article.html?id=' + encodeURIComponent(a.id)
+        });
+      });
+    }
+    if (typeof stories !== 'undefined') {
+      stories.slice(0, 3).forEach(function (s) {
+        npItems.push({
+          kicker: (s.category || 'Spotlight') + ' · Spotlight',
+          headline: s.headline || (s.name + ' — ' + s.achievement),
+          summary: s.summary || s.achievement || (Array.isArray(s.body) && s.body[0]) || '',
+          byline: (s.name || 'Spotlight') + (s.featuredDate ? ' · ' + s.featuredDate : ''),
+          img: s.localImage || s.image || '',
+          monogram: s.monogram || 'TR',
+          color: s.color || '#111827',
+          href: 'story.html?id=' + encodeURIComponent(s.id)
+        });
+      });
+    }
+
+    if (!npItems.length) {
+      npBody.innerHTML = '<p class="np-loading">New stories coming soon to The Rise.</p>';
+    } else {
+      var lead = npItems[0];
+      var subItems = npItems.slice(1, 3);
+      var leadMedia = lead.img
+        ? '<img src="' + RiseEscape(RiseSafeUrl(lead.img)) + '" alt="' + RiseEscape(lead.headline) + '" onerror="this.style.display=\'none\'">'
+        : '<div class="np-lead-mono" style="background:' + RiseEscape(lead.color) + '">' + RiseEscape(lead.monogram) + '</div>';
+      var colsHtml = subItems.length
+        ? '<div class="np-cols">' + subItems.map(function (it) {
+            return '<a class="np-col-item" href="' + it.href + '">' +
+              '<span class="np-kicker">' + RiseEscape(it.kicker) + '</span>' +
+              '<h4>' + RiseEscape(it.headline) + '</h4>' +
+              '<p class="np-col-meta">' + RiseEscape(it.byline) + '</p>' +
+            '</a>';
+          }).join('') + '</div>'
+        : '';
+
+      npBody.innerHTML =
+        '<a class="np-lead" href="' + lead.href + '">' +
+          '<span class="np-kicker">' + RiseEscape(lead.kicker) + '</span>' +
+          '<h3 class="np-lead-head">' + RiseEscape(lead.headline) + '</h3>' +
+          '<div class="np-lead-grid">' +
+            '<div class="np-lead-media">' + leadMedia + '</div>' +
+            '<div class="np-lead-copy">' +
+              '<p>' + RiseEscape(lead.summary) + '</p>' +
+              '<div class="np-byline">' + RiseEscape(lead.byline) + '</div>' +
+              '<span class="np-read-more">Read Full Story →</span>' +
+            '</div>' +
+          '</div>' +
+        '</a>' +
+        colsHtml;
+    }
+  }
+
   /* 1. The Rise Select (4 cards: Admin-selected first, filled to 4 with top articles & stories) */
   var nr = window.RiseNewsroom;
   var selected = nr ? (nr.load().riseSelectIds || []) : [];

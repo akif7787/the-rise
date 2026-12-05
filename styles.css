@@ -1030,46 +1030,43 @@ body.menu-open{overflow:hidden}
   .cover-back-head{font-size:22px}
 }
 
-/* === HERO: open magazine — added 2026-11-23, tabletop removed same day ===
-   The hero magazine lies OPEN like a real magazine: two pages, a spine
-   fold with shadows, page thickness underneath, and a big soft shadow
-   grounding it on the violet hero. The latest featured achiever (Nasir)
-   fills both pages. (The wooden tabletop behind it was removed on the
-   user's ask — keep only the magazine.) */
-.hero-visual{padding:36px 28px}
-.mag-wrap{width:100%;max-width:540px}
-.open-magazine{position:relative;display:grid;grid-template-columns:1fr 1fr;transform:rotate(-2deg);filter:drop-shadow(0 34px 26px rgba(0,0,0,.5)) drop-shadow(0 8px 10px rgba(0,0,0,.35))}
-.open-magazine:before{content:'';position:absolute;inset:5px -5px -7px 5px;background:#EFE9DC;border-radius:8px;z-index:-1;transform:rotate(1.2deg)}
-.open-magazine:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(0,0,0,.28);transform:translateX(-50%);z-index:3;pointer-events:none}
-.mag-page{position:relative;background:#fff;color:#000000;min-height:340px;padding:18px 16px 16px}
-.mag-left{border-radius:8px 2px 2px 8px;box-shadow:inset -26px 0 30px -14px rgba(0,0,0,.5)}
-.mag-right{border-radius:2px 8px 8px 2px;box-shadow:inset 26px 0 30px -14px rgba(0,0,0,.5)}
-.mag-masthead{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif;font-size:30px;font-weight:800;letter-spacing:.5px;line-height:1;color:#000000}
-.mag-masthead span{color:#000000}
-.mag-issue{font-size:8px;font-weight:700;letter-spacing:1.8px;color:#000000;border-top:1px solid #000000;border-bottom:1px solid #000000;padding:5px 0;margin-top:8px;text-align:center}
-.mag-photo{position:relative;height:150px;margin-top:10px;overflow:hidden;border-radius:2px}
-.mag-photo img{width:100%;height:100%;object-fit:cover;object-position:28% 30%}
-.mag-photo:after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 55%,rgba(26,16,51,.35))}
-.mag-stamp{position:absolute;top:10px;right:10px;z-index:2;width:62px;height:62px;border-radius:50%;background:#000000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:8px;font-weight:800;letter-spacing:1px;line-height:1.4;border:2px solid #fff;transform:rotate(8deg)}
-.mag-headline{font-family:'Playfair Display',Georgia,serif;font-size:19px;line-height:1.2;margin-top:10px;color:#000000}
-.mag-name{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif;font-size:15px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;margin-top:8px;color:#000000}
-.mag-sub{font-size:9px;line-height:1.5;color:#5A5470;margin-top:4px}
-.mag-kicker{font-size:8px;font-weight:800;letter-spacing:2px;color:#DC2626}
-.mag-article-head{font-family:'Playfair Display',Georgia,serif;font-size:19px;line-height:1.15;margin-top:6px;color:#000000}
-.mag-dek{font-size:10px;line-height:1.5;color:#5A5470;margin-top:6px}
-.mag-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.mag-cols p{font-size:8.5px;line-height:1.6;color:#3D3A4D;text-align:justify}
-.mag-quote{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:14px;color:#000000;margin-top:12px}
-.mag-page-num{position:absolute;right:16px;bottom:12px;font-size:8px;font-weight:700;letter-spacing:1px;color:#5A5470}
-.mag-wrap .cover-button{position:relative;z-index:3;margin-top:-16px}
+/* === HERO BROADSHEET NEWSPAPER FRONT PAGE === */
+.hero-visual{padding:32px 28px}
+.np-wrap{width:100%;max-width:560px}
+.hero-newspaper{position:relative;background:#FAF6EE;color:#111111;border:1px solid #1E1E1E;border-radius:4px;padding:18px 20px 16px;transform:rotate(-1deg);box-shadow:6px 6px 0 #E6DEC8,14px 18px 34px rgba(0,0,0,.45)}
+.np-masthead-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:6px;border-bottom:3px double #111111}
+.np-masthead{font-family:var(--serif);font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1;color:#111111}
+.np-masthead span{color:var(--red)}
+.np-badge{font-size:9px;font-weight:800;letter-spacing:1.8px;padding:3px 7px;border:1px solid #111111;text-transform:uppercase;color:#111111}
+.np-dateline{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:8.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;padding:5px 0;border-bottom:1px solid #111111;color:#2E2B26}
+.np-body{margin-top:12px}
+.np-loading{font-size:12px;color:#555;padding:40px 0;text-align:center}
+.np-lead{display:block;padding-bottom:12px;border-bottom:1px solid #111111}
+.np-lead:hover .np-lead-head,.np-col-item:hover h4{color:var(--red);text-decoration:underline;text-underline-offset:3px}
+.np-kicker{display:inline-block;font-size:8.5px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:var(--red);margin-bottom:4px}
+.np-lead-head{font-family:var(--serif);font-size:22px;font-weight:700;line-height:1.14;color:#111111;margin-bottom:8px;transition:color .2s}
+.np-lead-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:12px;align-items:start}
+.np-lead-media{height:132px;border:1px solid #222;overflow:hidden;background:#E8E2D5}
+.np-lead-media img{width:100%;height:100%;object-fit:cover}
+.np-lead-mono{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:34px;font-weight:700;color:#fff}
+.np-lead-copy p{font-size:10.5px;line-height:1.5;color:#2A2824;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.np-byline{margin-top:7px;font-size:8.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#57534E}
+.np-read-more{display:inline-block;margin-top:6px;font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#111111;border-bottom:1px solid #111111}
+.np-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:11px}
+.np-col-item{display:block;min-width:0}
+.np-col-item+.np-col-item{border-left:1px solid #C8C0AE;padding-left:12px}
+.np-col-item h4{font-family:var(--serif);font-size:13.5px;font-weight:700;line-height:1.22;color:#111111;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;transition:color .2s}
+.np-col-meta{margin-top:5px;font-size:8.5px;font-weight:600;color:#57534E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:800px){
-  .mag-page{min-height:310px}
-  .mag-photo{height:130px}
+  .hero-newspaper{transform:none;padding:16px}
+  .np-lead-head{font-size:20px}
 }
 @media(max-width:580px){
-  .mag-page{min-height:300px;padding:14px 12px}
-  .mag-headline,.mag-article-head{font-size:17px}
-  .mag-photo{height:120px}
+  .hero-visual{padding:24px 18px 28px}
+  .np-lead-grid{grid-template-columns:1fr}
+  .np-lead-media{height:150px}
+  .np-cols{grid-template-columns:1fr}
+  .np-col-item+.np-col-item{border-left:0;border-top:1px solid #C8C0AE;padding-left:0;padding-top:10px}
 }
 
 /* === REAL PROFILES: monograms instead of stock photos — added 2026-11-23 ===
