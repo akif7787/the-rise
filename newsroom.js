@@ -875,6 +875,7 @@
             if (art) moveToRecycleBin('article', art.headline, (art.author || '') + ' · ' + (art.topic || ''), Object.assign({}, art));
             nr.deletePublishedArticle(id);
             sbSaveSetting('deletedArticleIds', nr.load().deletedArticleIds || []);
+            sbSaveSetting('riseSelectIds', nr.load().riseSelectIds || []);
             sbRest('news_articles?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
             var idx = newsArticles.findIndex(function (x) { return x.id === id; });
             if (idx !== -1) newsArticles.splice(idx, 1);
@@ -947,6 +948,7 @@
             if (stObj) moveToRecycleBin('story', stObj.name, stObj.achievement || '', Object.assign({}, stObj));
             nr.deletePublishedStory(id);
             sbSaveSetting('deletedStoryIds', nr.load().deletedStoryIds || []);
+            sbSaveSetting('riseSelectIds', nr.load().riseSelectIds || []);
             sbRest('spotlights?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
             var idx = stories.findIndex(function (x) { return x.id === id; });
             if (idx !== -1) stories.splice(idx, 1);
@@ -1223,8 +1225,25 @@
   function renderRiseSelectTab(state) {
     var activeBox = document.getElementById('nr-riseselect-active');
     var pickerBox = document.getElementById('nr-riseselect-picker');
+    var clearBtn = document.getElementById('nr-rs-clear');
+    var msgEl = document.getElementById('nr-rs-msg');
     if (!activeBox || !pickerBox) return;
-    var selList = state.riseSelectIds || [];
+    var selList = (state.riseSelectIds || []).filter(function (sel) {
+      if (!sel || !sel.id) return false;
+      if (sel.type === 'article' && typeof newsArticles !== 'undefined') return newsArticles.some(function (x) { return x.id === sel.id; });
+      if (sel.type === 'story' && typeof stories !== 'undefined') return stories.some(function (x) { return x.id === sel.id; });
+      return false;
+    });
+
+    if (clearBtn) {
+      clearBtn.disabled = selList.length === 0;
+      clearBtn.onclick = guarded(function () {
+        if (typeof nr.clearRiseSelect === 'function') nr.clearRiseSelect();
+        sbSaveSetting('riseSelectIds', []);
+        afterCommit(function () { if (msgEl) msgEl.textContent = 'Cleared The Rise Select on Homepage.'; });
+        renderAll();
+      });
+    }
 
     activeBox.innerHTML = selList.length ? selList.map(function (sel, i) {
       var title = sel.id;
@@ -1235,9 +1254,12 @@
         var s = stories.find(function (x) { return x.id === sel.id; });
         if (s) title = s.name + ' — ' + s.achievement;
       }
+      var upBtn = i > 0 ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" title="Move up" data-rs-move="-1:' + esc(sel.type) + ':' + esc(sel.id) + '">↑</button>' : '';
+      var downBtn = i < selList.length - 1 ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" title="Move down" data-rs-move="1:' + esc(sel.type) + ':' + esc(sel.id) + '">↓</button>' : '';
       return '<div class="nr-clean-row"><div><span class="nr-pill-soft">0' + (i + 1) + ' · ' + esc(sel.type.toUpperCase()) + '</span> <strong>' + esc(title) + '</strong></div>' +
-        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-rs-toggle="' + esc(sel.type) + ':' + esc(sel.id) + '">Remove</button></div>';
-    }).join('') : '<p class="nr-empty">No custom selections yet — pick any 4 items on the right to highlight at the top of the homepage.</p>';
+        '<div class="nr-row-actions">' + upBtn + downBtn +
+        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-rs-toggle="' + esc(sel.type) + ':' + esc(sel.id) + '">Remove</button></div></div>';
+    }).join('') : '<p class="nr-empty">Nothing selected yet. Pick 1–4 spotlights or articles on the right to display in “The Rise Select” on the Homepage.</p>';
 
     var allItems = [];
     if (typeof newsArticles !== 'undefined') {
@@ -1247,18 +1269,34 @@
       stories.forEach(function (s) { allItems.push({ type: 'story', id: s.id, title: s.name + ' — ' + s.achievement, sub: 'Spotlight · ' + s.category }); });
     }
 
-    pickerBox.innerHTML = allItems.map(function (it) {
+    pickerBox.innerHTML = allItems.length ? allItems.map(function (it) {
       var isOn = selList.some(function (x) { return x.type === it.type && x.id === it.id; });
       return '<div class="nr-clean-row"><div><strong>' + esc(it.title) + '</strong><br><small>' + esc(it.sub) + '</small></div>' +
         '<button type="button" class="nr-btn ' + (isOn ? 'nr-btn-primary' : 'nr-btn-ghost') + ' nr-sm" data-rs-toggle="' + esc(it.type) + ':' + esc(it.id) + '">' + (isOn ? '★ Selected' : '+ Select') + '</button></div>';
-    }).join('');
+    }).join('') : '<p class="nr-empty">No published articles or spotlights found yet.</p>';
 
     [activeBox, pickerBox].forEach(function (container) {
       container.querySelectorAll('[data-rs-toggle]').forEach(function (b) {
         b.addEventListener('click', guarded(function () {
           var parts = b.getAttribute('data-rs-toggle').split(':');
           nr.toggleRiseSelect(parts[0], parts.slice(1).join(':'));
-          sbSaveSetting('riseSelectIds', nr.load().riseSelectIds);
+          var nextList = nr.load().riseSelectIds || [];
+          sbSaveSetting('riseSelectIds', nextList);
+          afterCommit(function () { if (msgEl) msgEl.textContent = 'Synced to Homepage (' + nextList.length + '/4 selected).'; });
+          renderAll();
+        }));
+      });
+      container.querySelectorAll('[data-rs-move]').forEach(function (b) {
+        b.addEventListener('click', guarded(function () {
+          var raw = b.getAttribute('data-rs-move');
+          var firstColon = raw.indexOf(':');
+          var secondColon = raw.indexOf(':', firstColon + 1);
+          var delta = Number(raw.slice(0, firstColon));
+          var type = raw.slice(firstColon + 1, secondColon);
+          var id = raw.slice(secondColon + 1);
+          if (typeof nr.moveRiseSelect === 'function') nr.moveRiseSelect(type, id, delta);
+          sbSaveSetting('riseSelectIds', nr.load().riseSelectIds || []);
+          afterCommit(function () { if (msgEl) msgEl.textContent = 'Order updated & synced to Homepage.'; });
           renderAll();
         }));
       });

@@ -408,6 +408,7 @@
     var state = load();
     state.publishedArticles = state.publishedArticles.filter(function (a) { return a.id !== id; });
     if (state.deletedArticleIds.indexOf(id) === -1) state.deletedArticleIds.push(id);
+    state.riseSelectIds = (state.riseSelectIds || []).filter(function (x) { return !(x.type === 'article' && x.id === id); });
     save(state);
     return true;
   }
@@ -448,6 +449,7 @@
     var state = load();
     state.publishedStories = state.publishedStories.filter(function (s) { return s.id !== id; });
     if (state.deletedStoryIds.indexOf(id) === -1) state.deletedStoryIds.push(id);
+    state.riseSelectIds = (state.riseSelectIds || []).filter(function (x) { return !(x.type === 'story' && x.id === id); });
     save(state);
     return true;
   }
@@ -744,13 +746,35 @@
 
   function toggleRiseSelect(type, id) {
     var state = load();
-    var idx = state.riseSelectIds.findIndex(function (x) { return x.type === type && x.id === id; });
+    var list = Array.isArray(state.riseSelectIds) ? state.riseSelectIds.slice() : [];
+    var idx = list.findIndex(function (x) { return x.type === type && x.id === id; });
     if (idx !== -1) {
-      state.riseSelectIds.splice(idx, 1);
+      list.splice(idx, 1);
     } else {
-      state.riseSelectIds.unshift({ type: type, id: id });
-      state.riseSelectIds = state.riseSelectIds.slice(0, 4);
+      if (list.length >= 4) list.shift();
+      list.push({ type: type, id: id });
     }
+    state.riseSelectIds = list;
+    save(state);
+    return state.riseSelectIds;
+  }
+
+  function moveRiseSelect(type, id, delta) {
+    var state = load();
+    var list = Array.isArray(state.riseSelectIds) ? state.riseSelectIds.slice() : [];
+    var idx = list.findIndex(function (x) { return x.type === type && x.id === id; });
+    var next = idx + delta;
+    if (idx === -1 || next < 0 || next >= list.length) return list;
+    var item = list.splice(idx, 1)[0];
+    list.splice(next, 0, item);
+    state.riseSelectIds = list;
+    save(state);
+    return state.riseSelectIds;
+  }
+
+  function clearRiseSelect() {
+    var state = load();
+    state.riseSelectIds = [];
     save(state);
     return state.riseSelectIds;
   }
@@ -797,6 +821,8 @@
     saveSocialLinks: saveSocialLinks,
     savePartnershipConfig: savePartnershipConfig,
     toggleRiseSelect: toggleRiseSelect,
+    moveRiseSelect: moveRiseSelect,
+    clearRiseSelect: clearRiseSelect,
     logAudit: logAudit,
     savePopup: savePopup,
     clearPopup: clearPopup,

@@ -2810,102 +2810,15 @@ window.addEventListener('load', function () {
   }
 });
 
-/* Theme toggle: Light / Night */
+/* Enforce Light mode & English across all visitors */
 (function () {
   var root = document.documentElement;
-  function label() { return root.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'; }
-  function sync() {
-    var buttons = document.querySelectorAll('[data-theme-toggle]');
-    for (var i = 0; i < buttons.length; i++) { buttons[i].textContent = label(); }
-  }
-  function toggle() {
-    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    if (next === 'dark') { root.setAttribute('data-theme', 'dark'); } else { root.removeAttribute('data-theme'); }
-    try { localStorage.setItem('rise-theme', next); } catch (e) {}
-    sync();
-  }
-  var buttons = document.querySelectorAll('[data-theme-toggle]');
-  for (var i = 0; i < buttons.length; i++) { buttons[i].addEventListener('click', toggle); }
-  sync();
-})();
-
-/* Bangla / English Language Toggle */
-(function initLanguageToggle() {
-  var root = document.documentElement;
-  var buttons = document.querySelectorAll('[data-lang-toggle]');
-  if (!buttons.length) { return; }
-
-  var i18nMap = [
-    { sel: '.topbar .edition', en: 'BANGLADESH FIRST. BOUNDLESS IN SPIRIT.', bn: 'বাংলাদেশ প্রথম। অসীম প্রেরণা।' },
-    { sel: '.topbar-actions .subscribe', en: 'Subscribe', bn: 'সাবস্ক্রাইব' },
-    { sel: '.masthead-caption', en: 'PEOPLE. PURPOSE. PROGRESS.', bn: 'মানুষ। উদ্দেশ্য। অগ্রগতি।' },
-    { sel: '#main-nav a[href="#home"]', en: 'Home', bn: 'হোম' },
-    { sel: '#main-nav a[href="articles.html"]', en: 'Articles', bn: 'আর্টিকেল' },
-    { sel: '#main-nav a[href="spotlights.html"]', en: 'Spotlights', bn: 'স্পটলাইটস' },
-    { sel: '#main-nav a[href="categories.html"]', en: 'Categories', bn: 'ক্যাটাগরি' },
-    { sel: '#inside-rise-dropdown .nav-drop-btn', html: true, en: 'Inside The Rise <span aria-hidden="true">▾</span>', bn: 'আমাদের সম্পর্কে <span aria-hidden="true">▾</span>' },
-    { sel: '#inside-rise-dropdown a[href="about.html"]', en: 'About Us', bn: 'আমাদের পরিচিতি' },
-    { sel: '#inside-rise-dropdown a[href="contact.html"]', en: 'Contact', bn: 'যোগাযোগ' },
-    { sel: '#inside-rise-dropdown a[href="careers.html"]', en: 'Life at The Rise', bn: 'ক্যারিয়ার ও টিম' },
-    { sel: '#inside-rise-dropdown a[href="advertise.html"]', en: 'Partnership', bn: 'পার্টনারশিপ' },
-    { sel: '.nav-edition', en: 'THE ACHIEVERS ISSUE', bn: 'অ্যাচিভার্স সংখ্যা' },
-    { sel: '.nav-featured', en: 'Get Featured', bn: 'ফিচার হোন' },
-    { sel: '.nav-subscribe', en: 'Subscribe', bn: 'সাবস্ক্রাইব' },
-    { sel: '.search-toggle span', en: 'Search', bn: 'খুঁজুন' },
-    { sel: '#hero-title', html: true, en: 'Celebrating<br>People Who Do<br><em>Great Work.</em>', bn: 'যাঁরা করছেন<br>অসাধারণ কাজ,<br><em>তাঁদের গল্প।</em>' },
-    { sel: '.hero-description', en: 'The research that moves us forward. The ideas that win against the odds. The people building what comes next. Their stories deserve to rise.', bn: 'যে গবেষণা আমাদের এগিয়ে নেয়। যে ধারণা প্রতিকূলতা জয় করে। যাঁরা গড়ছেন আগামীর পথ—তাঁদের গল্পই উঠে আসুক সবার সামনে।' },
-    { sel: '.hero-actions .button.amber', en: 'Explore Stories', bn: 'গল্পগুলো দেখুন' },
-    { sel: '.hero-actions .button.outline', en: 'Submit a Nomination', bn: 'মনোনয়ন জমা দিন' },
-    { sel: '.issue-note .eyebrow', en: 'AMBITION HAS MANY FACES', bn: 'স্বপ্নের অনেক রূপ' },
-    { sel: '.issue-note p', en: 'Researchers. Problem-solvers. Quiet changemakers.', bn: 'গবেষক। সমস্যার সমাধানকারী। নীরব পরিবর্তনের কারিগর।' },
-    { sel: '.issue-note .sample-note', en: 'Real people · Real achievements', bn: 'বাস্তব মানুষ · বাস্তব অর্জন' },
-    { sel: '#featured-title', en: 'Spotlights', bn: 'স্পটলাইটস' },
-    { sel: '#home-dispatch-section-title', en: 'Latest Articles', bn: 'সর্বশেষ আর্টিকেল' },
-    { sel: '.dual-btn-primary', en: 'Read his full story →', bn: 'তাঁর পুরো গল্প পড়ুন →' },
-    { sel: '.dual-btn-ghost', en: 'Nominate an Achiever', bn: 'একজন অ্যাচিভার মনোনীত করুন' },
-    { sel: '.dual-btn-article', en: 'Read Full Article →', bn: 'সম্পূর্ণ আর্টিকেল পড়ুন →' },
-    { sel: '.dual-btn-ghost-dark', en: 'All Articles', bn: 'সব আর্টিকেল' },
-    { sel: '#stories-title', html: true, en: 'Latest Spotlights<span class="amber-dot">.</span>', bn: 'সর্বশেষ স্পটলাইট<span class="amber-dot">.</span>' },
-    { sel: '#home-articles-title', html: true, en: 'Latest News Articles<span class="amber-dot">.</span>', bn: 'সর্বশেষ নিউজ আর্টিকেল<span class="amber-dot">.</span>' },
-    { sel: '#home-articles-section .text-button', html: true, en: 'All Articles <span class="link-mark" aria-hidden="true">→</span>', bn: 'সব আর্টিকেল <span class="link-mark" aria-hidden="true">→</span>' },
-    { sel: '#categories-title', en: 'Great work, in every field.', bn: 'প্রতিটি ক্ষেত্রেই অসাধারণ কাজ।' },
-    { sel: '#categories .section-aside', en: 'Pick a category. Find your inspiration.', bn: 'একটি ক্যাটাগরি বেছে নিন। অনুপ্রেরণা খুঁজুন।' },
-    { sel: '#trending-title', html: true, en: 'Most Read<span class="amber-dot">.</span>', bn: 'সর্বাধিক পঠিত<span class="amber-dot">.</span>' },
-    { sel: '#about-title', html: true, en: 'Why readers trust <em>The Rise.</em>', bn: 'কেন পাঠকরা <em>দ্য রাইস</em>-এ আস্থা রাখেন।' },
-    { sel: '#newsletter-title', html: true, en: 'Get the stories that <em>inspire.</em>', bn: 'পান সেই গল্পগুলো যা আপনাকে <em>অনুপ্রাণিত করবে।</em>' },
-    { sel: '#newsletter-form .button', en: 'Subscribe', bn: 'সাবস্ক্রাইব করুন' },
-    { sel: '.footer-about p', en: 'An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.', bn: 'একটি স্বাধীন ম্যাগাজিন উদ্যোগ, যা বাংলাদেশের ও বিশ্বের অনুপ্রেরণাদায়ক মানুষদের গল্প তুলে ধরে।' }
-  ];
-
-  function applyLang(lang) {
-    root.setAttribute('lang', lang);
-    for (var i = 0; i < i18nMap.length; i++) {
-      var item = i18nMap[i];
-      var el = document.querySelector(item.sel);
-      if (!el) { continue; }
-      if (item.html) { el.innerHTML = item[lang]; } else { el.textContent = item[lang]; }
-    }
-    for (var j = 0; j < buttons.length; j++) {
-      buttons[j].textContent = lang === 'bn' ? 'English' : 'বাংলা';
-      buttons[j].setAttribute('aria-label', lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন');
-    }
-  }
-
-  var saved = 'en';
+  root.removeAttribute('data-theme');
+  root.setAttribute('lang', 'en');
   try {
-    var stored = localStorage.getItem('rise-lang');
-    if (stored === 'bn' || stored === 'en') { saved = stored; }
+    localStorage.removeItem('rise-theme');
+    localStorage.removeItem('rise-lang');
   } catch (e) {}
-
-  applyLang(saved);
-
-  for (var k = 0; k < buttons.length; k++) {
-    buttons[k].addEventListener('click', function () {
-      var next = root.getAttribute('lang') === 'bn' ? 'en' : 'bn';
-      try { localStorage.setItem('rise-lang', next); } catch (e) {}
-      applyLang(next);
-    });
-  }
 })();
 
 /* Live Site Hydration: Featured Spotlight, Custom Ads, Timed Popup & Custom Sections */
@@ -3473,39 +3386,25 @@ window.addEventListener('load', function () {
     }
   }
 
-  /* 1. The Rise Select (4 cards: Admin-selected first, filled to 4 with top articles & stories) */
+  /* 1. The Rise Select (Strictly Admin-selected 1–4 items; hidden when 0 selected — never auto-fills) */
   var nr = window.RiseNewsroom;
-  var selected = nr ? (nr.load().riseSelectIds || []) : [];
+  var selected = nr && Array.isArray(nr.load().riseSelectIds) ? nr.load().riseSelectIds : [];
   var riseSelectItems = [];
   var usedKeys = {};
 
   selected.forEach(function (sel) {
-    if (riseSelectItems.length >= 4) return;
+    if (riseSelectItems.length >= 4 || !sel || !sel.id) return;
     if (sel.type === 'article' && typeof newsArticles !== 'undefined') {
       var a = newsArticles.find(function (x) { return x.id === sel.id; });
-      if (a) { riseSelectItems.push(mapArticle(a)); usedKeys['article:' + a.id] = true; }
+      if (a && !usedKeys['article:' + a.id]) { riseSelectItems.push(mapArticle(a)); usedKeys['article:' + a.id] = true; }
     } else if (sel.type === 'story' && typeof stories !== 'undefined') {
       var s = stories.find(function (x) { return x.id === sel.id; });
-      if (s) { riseSelectItems.push(mapStory(s)); usedKeys['story:' + s.id] = true; }
+      if (s && !usedKeys['story:' + s.id]) { riseSelectItems.push(mapStory(s)); usedKeys['story:' + s.id] = true; }
     }
   });
 
-  if (typeof newsArticles !== 'undefined') {
-    newsArticles.forEach(function (a) {
-      if (riseSelectItems.length < 4 && !usedKeys['article:' + a.id]) {
-        riseSelectItems.push(mapArticle(a));
-        usedKeys['article:' + a.id] = true;
-      }
-    });
-  }
-  if (typeof stories !== 'undefined') {
-    stories.forEach(function (s) {
-      if (riseSelectItems.length < 4 && !usedKeys['story:' + s.id]) {
-        riseSelectItems.push(mapStory(s));
-        usedKeys['story:' + s.id] = true;
-      }
-    });
-  }
+  var rsSec = document.getElementById('rise-select');
+  if (rsSec) rsSec.hidden = riseSelectItems.length === 0;
   renderSelectGrid('home-rise-select-grid', riseSelectItems);
 
   /* 2. Spotlights Showcase (Lead Feature Hero + 4-Card Row, synced with Supabase & Newsroom Featured toggle) */

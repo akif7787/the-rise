@@ -65,7 +65,7 @@
         <a class="small" href="index.html#newsletter">Subscribe</a>
       </div>
     </div>
-    <div class="topbar"><time id="today" datetime="2026-11-23">Monday, 23 November 2026</time><span class="edition">BANGLADESH FIRST. BOUNDLESS IN SPIRIT.</span><span class="topbar-actions"><a class="button subscribe small" href="index.html#newsletter">Subscribe</a><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch between Light and Night mode">🌙</button></span></div>
+    <div class="topbar"><time id="today" datetime="2026-11-23">Monday, 23 November 2026</time><span class="edition">BANGLADESH FIRST. BOUNDLESS IN SPIRIT.</span><span class="topbar-actions"><a class="button subscribe small" href="index.html#newsletter">Subscribe</a></span></div>
     <a class="masthead" href="index.html" aria-label="The Rise home">The Rise<span>.</span></a>
     <p class="masthead-caption">PEOPLE. PURPOSE. PROGRESS.</p>
   </header>
@@ -362,25 +362,5 @@
   <script src="supabase-bridge.js" defer></script>
   <script src="newsroom-store.js" defer></script>
   <script src="site-bootstrap.js" defer></script>
-  <script>
-/* Theme toggle: Light / Night — saved in localStorage, applied before paint by the head script. */
-(function () {
-  var root = document.documentElement;
-  function label() { return root.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'; }
-  function sync() {
-    var buttons = document.querySelectorAll('[data-theme-toggle]');
-    for (var i = 0; i < buttons.length; i++) { buttons[i].textContent = label(); }
-  }
-  function toggle() {
-    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    if (next === 'dark') { root.setAttribute('data-theme', 'dark'); } else { root.removeAttribute('data-theme'); }
-    try { localStorage.setItem('rise-theme', next); } catch (e) {}
-    sync();
-  }
-  var buttons = document.querySelectorAll('[data-theme-toggle]');
-  for (var i = 0; i < buttons.length; i++) { buttons[i].addEventListener('click', toggle); }
-  sync();
-})();
-  </script>
 </body>
 </html>

@@ -239,6 +239,9 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   const spList=Array.from({length:8},(_,i)=>({...story,id:'sp4-'+i,name:'Achiever Name '+(i+1),achievement:'National Award '+(i+1)}));
   const t=await setup({rows:{news_articles:[art],spotlights:spList}});
   await t.goto('index.html');
+  assert.equal(await t.page.locator('[data-lang-toggle],[data-theme-toggle],.lang-toggle,.theme-toggle').count(),0);
+  assert.equal(await t.page.evaluate(()=>document.documentElement.getAttribute('lang')),'en');
+  assert.equal(await t.page.evaluate(()=>document.documentElement.getAttribute('data-theme')),null);
   const navOrder=await t.page.locator('#main-nav > a:not(.mobile-only)').allInnerTexts();
   assert.deepEqual(navOrder.slice(0,4).map(s=>s.trim()),['Home','Articles','Spotlights','Categories']);
   await t.page.locator('header.site-header').screenshot({path:'/tmp/rise-home-nav.png'});
@@ -306,6 +309,27 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.deepEqual(t.errors,[]);await t.context.close();
  }
  console.log('PASS: about.html leadership portraits, roles, and mobile layout');
+ {
+  const art2={...art,id:'art-pick-2',headline:'Curated Second Article'};
+  const rows={news_articles:[art,art2],spotlights:[story],site_settings:[{key:'riseSelectIds',value:[]}]};
+  const t=await setup({admin:true,rows});await t.goto('newsroom-secret.html');
+  const viewer=await t.context.newPage();await viewer.goto('https://rise.test/index.html');await viewer.waitForFunction(()=>window.__RiseReady===true);
+  assert.equal(await viewer.locator('#rise-select').isHidden(),true);
+  assert.equal(await viewer.locator('#home-rise-select-grid .rise-select-card').count(),0);
+  await t.page.locator('[data-nr-tab="riseselect"]').first().click();
+  await t.page.locator('#nr-riseselect-picker [data-rs-toggle="article:art-pick-2"]').click();
+  await viewer.locator('#rise-select:visible').waitFor({timeout:4000});
+  await t.page.locator('#nr-riseselect-picker [data-rs-toggle="story:'+story.id+'"]').click();
+  await viewer.waitForFunction(()=>document.querySelectorAll('#home-rise-select-grid .rise-select-card').length===2,{timeout:4000});
+  assert.match(await viewer.locator('#home-rise-select-grid .rise-select-card').nth(0).innerText(),/Curated Second Article/);
+  await t.page.locator('#nr-riseselect-active [data-rs-move="1:article:art-pick-2"]').click();
+  await viewer.waitForFunction(()=>document.querySelectorAll('#home-rise-select-grid .rise-select-card')[0].textContent.includes('AUDIT CLOUD STORY'),{timeout:4000});
+  await t.page.locator('#nr-rs-clear').click();
+  await viewer.locator('#rise-select').waitFor({state:'hidden',timeout:4000});
+  assert.equal(await viewer.locator('#home-rise-select-grid .rise-select-card').count(),0);
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: The Rise Select strictly obeys Admin curation, ordering, clearing, and live sync');
 
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});
