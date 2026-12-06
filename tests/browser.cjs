@@ -13,10 +13,22 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
    const req=route.request(),u=new URL(req.url());
    if(u.hostname.endsWith('supabase.co')){
     const table=u.pathname.split('/').pop();requests.push({table,method:req.method(),query:u.search,body:req.postData()});
-    if(req.method()!=='GET')return route.fulfill({status:failWrites?403:201,contentType:'application/json',body:failWrites?'{"message":"audit simulated write rejection"}':'[]'});
+    if(req.method()!=='GET'){
+     if(!failWrites && table==='newsroom_apply_changes'){
+      for(const op of JSON.parse(req.postData()).operations){
+       const list=rows[op.table] ||= [],key=op.conflict==='key'?'key':'id',id=op.method==='POST'?op.data[key]:op.id,index=list.findIndex(x=>x[key]===id);
+       if(op.method==='DELETE'){if(index>=0)list.splice(index,1);}
+       else if(index>=0)Object.assign(list[index],op.data);
+       else if(op.method==='POST')list.push({...op.data});
+      }
+      rows.site_content_version=[{revision:(rows.site_content_version?.[0]?.revision||0)+1}];
+     }
+     return route.fulfill({status:failWrites?403:201,contentType:'application/json',body:failWrites?'{"message":"audit simulated write rejection"}':'[]'});
+    }
     await new Promise(r=>setTimeout(r,120));
-    const data=table==='team_roles'?(admin?[{id:'11111111-1111-4111-8111-111111111111',name:'Audit Admin',email:'audit@example.invalid',role:'Admin'}]:[]):(rows[table]||[]);
-    return route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
+    let data=table==='site_content_version'?(rows[table]||[{revision:0}]):table==='team_roles'?(admin?[{id:'11111111-1111-4111-8111-111111111111',name:'Audit Admin',email:'audit@example.invalid',role:'Admin'}]:[]):(rows[table]||[]);
+    if(u.searchParams.get('status')==='eq.active')data=data.filter(x=>x.status==='active');
+    return route.fulfill({contentType:'application/json',body:JSON.stringify(data.slice(Number(u.searchParams.get('offset')||0),Number(u.searchParams.get('offset')||0)+Math.min(Number(u.searchParams.get('limit')||1000),137)))});
    }
    if(u.hostname==='rise.test'){
     if(u.pathname.startsWith('/api/'))return route.fulfill({status:503,contentType:'application/json',body:'{"ok":false}'});
@@ -26,7 +38,7 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
     const ext=path.extname(f),type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'}[ext]||'text/plain';
     return route.fulfill({contentType:type,body:fs.readFileSync(f)});
    }
-   if(u.href.includes('@supabase/supabase-js'))return route.fulfill({contentType:'application/javascript',body:`window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:${admin?' {access_token:"audit-token",user:{id:"audit-user",email:"audit@example.invalid"}}':'null'}}}),signOut:async()=>({})}})}`});
+   if(u.href.includes('@supabase/supabase-js'))return route.fulfill({contentType:'application/javascript',body:`window.supabase={createClient:()=>({channel:()=>({on:function(_,filter,callback){window.__realtimeRefresh=callback;window.__realtimeTable=filter.table;return this},subscribe:function(){return this}}),auth:{getSession:async()=>({data:{session:${admin?' {access_token:"audit-token",user:{id:"audit-user",email:"audit@example.invalid"}}':'null'}}}),signOut:async()=>({})}})}`});
    if(req.resourceType()==='image')return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'});
    return route.fulfill({contentType:req.resourceType()==='stylesheet'?'text/css':'application/javascript',body:''});
   });
@@ -43,7 +55,7 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.ok(size.width<=size.viewport+1,file+' overflow at '+width+': '+size.width);smoke++;await t.context.close();
  }
  console.log('PASS:',smoke,'desktop/mobile page smoke and overflow checks');
- for(const [file,selector,text] of [['index.html','#home-select-articles',art.headline],['articles.html','#news-grid',art.headline],['article.html?id='+art.id,'#article-page-root',art.headline],['story.html?id='+story.id,'#story-article-root',story.name],['spotlights.html','#story-grid',story.name]]){
+ for(const [file,selector,text] of [['index.html','#home-news-dispatch',art.headline],['articles.html','#news-grid',art.headline],['article.html?id='+art.id,'#article-page-root',art.headline],['story.html?id='+story.id,'#story-article-root',story.name],['spotlights.html','#story-grid',story.name]]){
   const t=await setup({rows:{news_articles:[art],spotlights:[story]}});await t.goto(file);assert.ok((await t.page.locator(selector).innerText()).includes(text),file+' must show cloud content on first visit');await t.context.close();
  }
  console.log('PASS: first-visit cloud content on homepage, lists and readers');
@@ -74,7 +86,7 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
  }
  console.log('PASS: job content cannot execute scripts and empty lists remove old cards');
  {
-  const t=await setup();await t.goto('index.html');const denied=await t.page.evaluate(async()=>{window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{user:{id:'outsider',email:'outsider@example.invalid'},access_token:'test'}}})}})};try{await RiseSupabase.getCurrentSession();return false}catch(_){return true}});assert.equal(denied,true);await t.context.close();
+  const t=await setup();await t.goto('index.html');const denied=await t.page.evaluate(async()=>{RiseSupabase.getClient().auth.getSession=async()=>({data:{session:{user:{id:'outsider',email:'outsider@example.invalid'},access_token:'test'}}});try{await RiseSupabase.getCurrentSession();return false}catch(_){return true}});assert.equal(denied,true);await t.context.close();
  }
  {
   const t=await setup({failWrites:true});await t.goto('contact.html');await t.page.locator('#ct-name').fill('Audit User');await t.page.locator('#ct-email').fill('audit@example.invalid');await t.page.locator('#ct-message').fill('Audit message');await t.page.locator('#contact-page-form').evaluate(el=>el.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));await t.page.waitForFunction(()=>document.getElementById('ct-status').textContent.includes('not saved'));assert.equal(await t.page.locator('#ct-message').inputValue(),'Audit message');await t.context.close();
@@ -89,6 +101,211 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   await t.page.locator('[data-nr-tab="recyclebin"]').first().click();await t.page.locator('[data-bin-restore]').first().click();await t.page.waitForFunction(()=>RiseNewsroom.load().publishedArticles.some(a=>a.id==='audit-cloud-article')&&!RiseNewsroom.load().deletedArticleIds.includes('audit-cloud-article'));assert.equal(await t.page.evaluate(()=>RiseNewsroom.load().recycleBin.length),0);await t.context.close();
  }
  console.log('PASS: cloud author without optional history; article delete/restore with private recycle transaction');
+
+ {
+  const rich={...art,dek:'',body:['<div><p><font size="5">J</font>ournalism &amp; public research.</p><p>Second paragraph.</p><figure><img src="akif-profile.jpg" alt="Inline evidence"></figure><p>Third paragraph.</p><p>Fourth paragraph.</p><p>Fifth paragraph.</p><p>Sixth paragraph.</p></div>']};
+  const rows={news_articles:[rich,{...art,id:'other',headline:'Other story'}]},t=await setup({width:390,rows});await t.goto('index.html');
+  const summary=await t.page.locator('.np-lead-copy p').innerText();assert.match(summary,/Journalism & public research/);assert.ok(!summary.includes('<'));
+  assert.equal(await t.page.evaluate(()=>RisePlainText('<p>Hello</p><script>bad()</script><p>World</p>')), 'Hello World');
+  for(const width of [320,390,580]){await t.page.setViewportSize({width,height:900});const paper=await t.page.locator('.hero-newspaper').boundingBox();assert.ok(paper.height<430, 'compact mobile paper');assert.notEqual(await t.page.locator('.hero-newspaper').evaluate(el=>getComputedStyle(el).transform),'none');assert.ok(await t.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));}
+  await t.page.setViewportSize({width:390,height:900});await t.page.locator('.hero-visual').screenshot({path:'/tmp/rise-fixed-mobile.png'});
+  await t.goto('article.html?id='+art.id);
+  assert.equal(await t.page.locator('.story-page-body>p:not(.dialog-note)').count(),6);assert.equal(await t.page.locator('.story-page-body figure img').count(),1);
+  assert.match(await t.page.locator('.story-page-body>p').first().innerText(),/^Journalism/);
+  assert.equal(await t.page.locator('[data-ad-placement]').count(),3);assert.equal(await t.page.locator('[data-ad-placement]:visible').count(),0);
+  rows.ad_campaigns=[{id:'first-ad',name:'First ad',title:'Research tools',advertiser:'Partner',targets:['article_inline_1'],status:'active',media_type:'image',media_url:'akif-profile.jpg',href:'https://example.invalid',banner_size:'300x250'}, {id:'second-ad',name:'Second ad',title:'Books',targets:['article_inline_2'],status:'active',href:'https://example.invalid'}];
+  await t.page.evaluate(()=>RiseSupabase.pullPublicContent());
+  assert.equal(await t.page.locator('[data-ad-placement]:visible').count(),2);
+  assert.equal(await t.page.locator('[data-ad-placement="article_inline_1"]').getAttribute('data-cloud-ad'),'first-ad');
+  assert.equal(await t.page.locator('[data-ad-placement="article_inline_2"]').getAttribute('data-cloud-ad'),'second-ad');
+  assert.equal(await t.page.locator('#more-articles-grid .news-card').count(),1);assert.equal(await t.page.locator('.art-share-bar').count(),1);assert.equal(await t.page.locator('.art-top-share').count(),1);
+  const order=await t.page.locator('.story-page-body').evaluate(el=>[...el.children].map(x=>x.dataset.adPlacement||x.tagName));assert.ok(order.indexOf('article_inline_1')<order.indexOf('FIGURE'));assert.ok(order.indexOf('FIGURE')<order.indexOf('article_inline_2'));
+  for(const width of [320,390,768,1280]){await t.page.setViewportSize({width,height:900});assert.ok(await t.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'article ad overflow at '+width);}
+  await t.page.setViewportSize({width:390,height:900});
+  await t.page.screenshot({path:'/tmp/rise-fixed-article.png',fullPage:true});
+  rows.ad_campaigns=[];await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('[data-ad-placement]:visible').count(),0);
+  rows.ad_campaigns=[{id:'scheduled',name:'Scheduled',title:'Scheduled campaign',targets:['article_inside'],status:'active',start_at:new Date(Date.now()+1500).toISOString(),end_at:new Date(Date.now()+4000).toISOString(),href:'https://example.invalid'}];
+  await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('[data-ad-placement]:visible').count(),0);
+  await t.page.waitForFunction(()=>document.querySelectorAll('[data-ad-placement]:not([hidden])').length===3);
+  await t.page.waitForFunction(()=>document.querySelectorAll('[data-ad-placement]:not([hidden])').length===0);
+
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: rich-text newspaper excerpt, compact tilted mobile paper, embedded photos and independently controlled reading-break ads');
+ {
+  const rows={newsletter_subscribers:Array.from({length:1003},(_,i)=>({id:String(i),email:'test'+i+'@example.invalid',topics:[]}))},t=await setup({admin:true,rows});await t.goto('newsroom-secret.html');
+  await t.page.waitForFunction(()=>RiseNewsroom.load().subscribers.length===1003);assert.ok(t.requests.some(r=>r.table==='newsletter_subscribers'&&r.query.includes('offset=959')));await t.context.close();
+ }
+ console.log('PASS: all 1003 subscribers load even with a 137-row API response cap');
+ {
+  const rows={news_articles:[{...art}],site_content_version:[{revision:0}]},t=await setup({rows});await t.goto('index.html');
+  rows.news_articles[0].headline='Remote realtime headline';rows.site_content_version[0].revision++;
+  await t.page.evaluate(()=>window.__realtimeRefresh());await t.page.waitForFunction(()=>document.querySelector('.np-lead-head').textContent==='Remote realtime headline');
+  assert.match(await t.page.locator('#home-news-dispatch').innerText(),/Remote realtime headline/);
+  rows.news_articles[0].headline='Fallback polling headline';rows.site_content_version[0].revision++;
+  await t.page.waitForFunction(()=>document.querySelector('.np-lead-head').textContent==='Fallback polling headline',{timeout:12000});await t.context.close();
+ }
+ console.log('PASS: remote realtime event and version polling update open pages without reloading');
+ {
+  const rows={news_articles:[{...art}]},t=await setup({admin:true,rows});await t.goto('newsroom-secret.html');
+  const viewer=await t.context.newPage();await viewer.goto('https://rise.test/article.html?id='+art.id);await viewer.waitForFunction(()=>window.__RiseReady===true);
+  await t.page.locator('[data-nr-tab="ads"]').first().click();
+  for(const [id,value] of Object.entries({'nr-ac-name':'Cross-tab campaign','nr-ac-advertiser':'Test brand','nr-ac-title':'Instant saved ad','nr-ac-href':'https://example.invalid'}))await t.page.locator('#'+id).fill(value);
+  await t.page.locator('[name="nr-ac-target"][value="article_inline_1"]').check();await t.page.locator('#nr-ac-submit-btn').click();
+  await viewer.locator('[data-ad-placement="article_inline_1"]:visible').waitFor({timeout:4000});assert.match(await viewer.locator('[data-ad-placement="article_inline_1"]').innerText(),/Instant saved ad/);
+  const id=await t.page.evaluate(()=>RiseNewsroom.load().adCampaigns[0].id);await t.page.locator('[data-toggle-camp="'+id+'"]').click();
+  await viewer.locator('[data-ad-placement="article_inline_1"]').waitFor({state:'hidden',timeout:4000});assert.equal(await t.page.evaluate(()=>RiseNewsroom.load().adCampaigns[0].status),'paused');await t.context.close();
+ }
+ console.log('PASS: successful admin save/pause refreshes a second tab immediately after commit');
+
+ {
+  const dispatchRows={news_articles:Array.from({length:5},(_,i)=>({...art,id:'dispatch-'+i,headline:['Research and innovation from Bangladesh, told by the people behind it','A new generation takes its ideas beyond the classroom','Building opportunities for young researchers','The people shaping tomorrow'][i%4],dek:i?'Brief newsroom summary.':'<p>Discover <strong>new research</strong> &amp; the people making it happen.</p>',image_url:i%2?'nasir .jpg':'akif-profile.jpg'})),site_settings:[{key:'ambassadorCirculars',value:[{id:'campus-call',title:'The Campus Voice',campus:'Open to university students',description:'Represent The Rise on your campus and share the stories that deserve to be heard.'}]}]};
+  const t=await setup({rows:dispatchRows});await t.goto('index.html');
+  assert.equal(await t.page.locator('#home-dispatch-list li').count(),3);assert.match(await t.page.locator('#home-dispatch-title a').getAttribute('href'),/dispatch-0$/);assert.equal(await t.page.locator('.home-dispatch-summary p').innerText(),'Discover new research & the people making it happen.');
+  assert.ok(await t.page.evaluate(()=>!!(document.querySelector('.hero').compareDocumentPosition(document.getElementById('home-news-dispatch'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(document.getElementById('home-news-dispatch').compareDocumentPosition(document.getElementById('rise-select'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  for(const width of [320,390,700,768,1024,1470]){await t.page.setViewportSize({width,height:1000});await t.page.locator('#home-news-dispatch').scrollIntoViewIfNeeded();assert.ok(await t.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'dispatch overflow '+width);if(width===1470)await t.page.locator('#home-news-dispatch').screenshot({path:'/tmp/rise-home-dispatch-desktop.png'});if(width===390)await t.page.locator('#home-news-dispatch').screenshot({path:'/tmp/rise-home-dispatch-mobile.png'});}
+  await t.page.locator('.home-dispatch-join').click();await t.page.waitForFunction(()=>window.__RiseReady===true);await t.page.waitForFunction(()=>document.getElementById('amb-track')?.value==='The Campus Voice');
+  await t.goto('index.html');dispatchRows.news_articles[0].headline='Updated homepage lead';await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('#home-dispatch-title').innerText(),'Updated homepage lead');
+  dispatchRows.news_articles.shift();await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.match(await t.page.locator('#home-dispatch-title a').getAttribute('href'),/dispatch-1$/);assert.equal(await t.page.locator('#home-dispatch-list li').count(),3);
+  dispatchRows.site_settings[0].value=[];await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('#home-dispatch-campus').isVisible(),false);
+  dispatchRows.news_articles.length=1;await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('#home-dispatch-list li').count(),0);assert.equal(await t.page.locator('#home-dispatch-empty').isVisible(),true);
+  dispatchRows.news_articles=[];await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('#home-news-dispatch').isVisible(),false);assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: homepage dispatch layout, article links/order, safe summary, ambassador preselection and cloud edit/delete/empty states');
+ {
+  const dispatchAdminRows={news_articles:[{...art,topic:'Science & Research'}]},t=await setup({admin:true,rows:dispatchAdminRows});await t.goto('newsroom-secret.html');const viewer=await t.context.newPage();await viewer.goto('https://rise.test/index.html');await viewer.waitForFunction(()=>window.__RiseReady===true);
+  await t.page.locator('[data-nr-tab="articles"]').first().click();await t.page.locator('[data-edit-pub-art="'+art.id+'"]').click();await t.page.locator('#nr-art-headline').fill('Headline saved in the dashboard');await t.page.locator('#nr-art-submit-btn').click();
+  await viewer.waitForFunction(()=>document.getElementById('home-dispatch-title')?.textContent==='Headline saved in the dashboard');assert.equal(dispatchAdminRows.news_articles[0].headline,'Headline saved in the dashboard');
+  await t.page.locator('[data-nr-tab="recruitment"]').first().click();await t.page.locator('#nr-amb-title').fill('Campus invitation from Admin');await t.page.locator('#nr-amb-desc').fill('Share stories from your campus.');await t.page.locator('#nr-amb-submit-btn').click();
+  await viewer.waitForFunction(()=>document.getElementById('home-dispatch-campus').textContent.includes('Campus invitation from Admin'));
+  await t.page.locator('[data-nr-tab="articles"]').first().click();await t.page.locator('[data-del-pub-art="'+art.id+'"]').click();await t.page.locator('#nr-modal-ok').click();await viewer.locator('#home-news-dispatch').waitFor({state:'hidden'});assert.equal(dispatchAdminRows.news_articles.length,0);await t.context.close();
+ }
+ console.log('PASS: dashboard article edit/delete and recruitment publication update the homepage in another tab');
+ {
+  const spRows={spotlights:[{...story,id:'sp-lead',name:'Lead Person',headline:'Lead Spotlight Feature',is_featured:true},...Array.from({length:4},(_,i)=>({...story,id:'sp-'+i,name:'Sub '+i,headline:'Spotlight Card '+i,is_featured:false}))]};
+  const t=await setup({rows:spRows});await t.goto('index.html');
+  assert.equal(await t.page.locator('#editors-pick .sp-lead-title').innerText(),'Lead Spotlight Feature');
+  assert.equal(await t.page.locator('#editors-pick .sp-sub-card').count(),4);
+  await t.page.locator('#editors-pick').scrollIntoViewIfNeeded();
+  await t.page.locator('#editors-pick').screenshot({path:'/tmp/rise-spotlights-showcase.png'});
+  await t.context.close();
+ }
+ console.log('PASS: homepage Spotlights showcase renders featured lead banner and 4 sub-cards');
+ {
+  const mkCamp=(id,target)=>({id,name:'Camp '+target,advertiser:'Brand '+target,title:'Title '+target,targets:[target],status:'active',href:'https://example.invalid'});
+  const rows={news_articles:[art],spotlights:[story],ad_campaigns:[mkCamp('c-top','home_top'),mkCamp('c-mid','home_mid'),mkCamp('c-side','home_sidebar'),mkCamp('c-low','home_lower'),mkCamp('c-art-side','article_sidebar'),mkCamp('c-st-in','story_inline'),mkCamp('c-st-side','story_sidebar'),mkCamp('c-st-end','story_end'),mkCamp('c-arts','articles_front'),mkCamp('c-spots','spotlights_page')]};
+  const t=await setup({rows});
+  await t.goto('index.html');
+  assert.equal(await t.page.locator('#main > .ad-fullrow').nth(0).getAttribute('data-cloud-ad'),'c-top');
+  assert.equal(await t.page.locator('#main > .ad-fullrow').nth(1).getAttribute('data-cloud-ad'),'c-mid');
+  assert.equal(await t.page.locator('#main .ad-row .ad-box').nth(0).getAttribute('data-cloud-ad'),'c-mid');
+  assert.equal(await t.page.locator('#faq .ad-skyscraper').getAttribute('data-cloud-ad'),'c-side');
+  assert.equal(await t.page.locator('#main > .ad-prefooter').getAttribute('data-cloud-ad'),'c-low');
+  await t.goto('article.html?id='+art.id);
+  assert.equal(await t.page.locator('[data-article-sidebar-ad]').getAttribute('data-cloud-ad'),'c-art-side');
+  assert.equal(await t.page.locator('[data-article-sidebar-ad]').isVisible(),true);
+  await t.goto('story.html?id='+story.id);
+  assert.equal(await t.page.locator('.story-inline-ad').getAttribute('data-cloud-ad'),'c-st-in');
+  assert.equal(await t.page.locator('.story-sidebar-ad').getAttribute('data-cloud-ad'),'c-st-side');
+  assert.equal(await t.page.locator('.story-bottom-ad').getAttribute('data-cloud-ad'),'c-st-end');
+  await t.goto('articles.html');
+  assert.equal(await t.page.locator('.ad-slot').nth(0).getAttribute('data-cloud-ad'),'c-arts');
+  assert.equal(await t.page.locator('.ad-slot').nth(1).getAttribute('data-cloud-ad'),'c-arts');
+  assert.equal(await t.page.locator('.ad-slot').nth(2).getAttribute('data-cloud-ad'),'c-arts');
+  await t.goto('spotlights.html');
+  assert.equal(await t.page.locator('.ad-slot').first().getAttribute('data-cloud-ad'),'c-spots');
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ {
+  const mkCamp=(id,target)=>({id,name:'Camp '+target,advertiser:'Brand '+target,title:'Title '+target,targets:[target],status:'active',href:'https://example.invalid'});
+  const feedArts=Array.from({length:6},(_,i)=>({...art,id:'feed-art-'+i,headline:'Editorial Story Number '+(i+1)+' About Innovation',topic:i%2===0?'AI & Tech':'Science'}));
+  const rows={news_articles:feedArts,spotlights:[story],ad_campaigns:[mkCamp('c-art-mid','articles_mid'),mkCamp('c-art-side','articles_sidebar'),mkCamp('c-art-low','articles_lower')]};
+  const t=await setup({rows});await t.goto('articles.html');
+  assert.equal(await t.page.locator('#articles-mid-ad').getAttribute('data-cloud-ad'),'c-art-mid');
+  assert.equal(await t.page.locator('[data-articles-ad="articles_sidebar"]').getAttribute('data-cloud-ad'),'c-art-side');
+  assert.equal(await t.page.locator('[data-articles-ad="articles_lower"]').getAttribute('data-cloud-ad'),'c-art-low');
+  assert.equal(await t.page.locator('#news-rail-list .news-rail-item').count(),3);
+  await t.page.screenshot({path:'/tmp/rise-articles-bongo.png',fullPage:true});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ {
+  const feedArts=Array.from({length:5},(_,i)=>({...art,id:'mob-art-'+i,headline:'Mobile Story Headline '+(i+1),topic:'AI & Tech'}));
+  const t=await setup({width:390,rows:{news_articles:feedArts,spotlights:[story]}});await t.goto('articles.html');
+  await t.page.screenshot({path:'/tmp/rise-articles-bongo-mobile.png',fullPage:true});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: all homepage, article, spotlight, and archive ad placements render targeted campaigns accurately');
+ {
+  const spList=Array.from({length:8},(_,i)=>({...story,id:'sp4-'+i,name:'Achiever Name '+(i+1),achievement:'National Award '+(i+1)}));
+  const t=await setup({rows:{news_articles:[art],spotlights:spList}});
+  await t.goto('index.html');
+  const navOrder=await t.page.locator('#main-nav > a:not(.mobile-only)').allInnerTexts();
+  assert.deepEqual(navOrder.slice(0,4).map(s=>s.trim()),['Home','Articles','Spotlights','Categories']);
+  await t.page.locator('header.site-header').screenshot({path:'/tmp/rise-home-nav.png'});
+  await t.goto('spotlights.html');
+  const tops=await t.page.locator('#story-grid .spotlight-card').evaluateAll(els=>els.slice(0,5).map(el=>Math.round(el.getBoundingClientRect().top)));
+  assert.ok(Math.abs(tops[0]-tops[3])<=2,'4 cards must sit in first row');
+  assert.ok(tops[4]>tops[0]+50,'5th card must wrap to second row');
+  await t.page.locator('#stories').screenshot({path:'/tmp/rise-spotlights-4col.png'});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: navbar serial (Home -> Articles -> Spotlights) and compact 4-column spotlights grid');
+ {
+  const mkCamp=(id,target)=>({id,name:'Camp '+target,advertiser:'Brand '+target,title:'Title '+target,targets:[target],status:'active',href:'https://example.invalid'});
+  const catArts=[{...art,id:'cat-art-1',headline:'AI Policy in Dhaka',topic:'AI & Tech'},{...art,id:'cat-art-2',headline:'Quantum Labs Advance',topic:'Science'}];
+  const catSpots=[{...story,id:'cat-sp-1',name:'Achiever Research',category:'Research',cats:'Research Awards'},{...story,id:'cat-sp-2',name:'Achiever Innovation',category:'Innovation',cats:'Innovation'}];
+  const rows={news_articles:catArts,spotlights:catSpots,ad_campaigns:[mkCamp('c-cat-ad','categories_page')]};
+  const t=await setup({rows});
+  await t.goto('index.html');
+  assert.equal(await t.page.locator('#main-nav a:has-text("Categories")').getAttribute('href'),'categories.html');
+  await t.goto('categories.html');
+  assert.equal(await t.page.locator('#cat-articles-list .news-card').count(),2);
+  assert.equal(await t.page.locator('#cat-spotlights-grid .spotlight-card').count(),2);
+  assert.equal(await t.page.locator('[data-categories-ad="categories_page"]').getAttribute('data-cloud-ad'),'c-cat-ad');
+  await t.page.screenshot({path:'/tmp/rise-categories-page.png',fullPage:true});
+  await t.page.locator('.cat-dir-card[data-cat-name="Research"]').click();
+  assert.equal(await t.page.locator('#cat-spotlights-grid .spotlight-card').count(),1);
+  assert.match(await t.page.locator('#cat-results-status').innerText(),/Research/);
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ {
+  const t=await setup({width:390,rows:{news_articles:[art],spotlights:[story]}});
+  await t.goto('categories.html');
+  await t.page.screenshot({path:'/tmp/rise-categories-mobile.png',fullPage:true});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: categories directory page, navbar link, filtering, and ad placement');
+ {
+  const t=await setup({rows:{news_articles:[art],spotlights:[story]}});
+  await t.goto('about.html');
+  const txt=await t.page.locator('#leadership').innerText();
+  assert.ok(txt.includes('Mohammed Ahanaf Akif Rahman') && txt.includes('Research & Editorial Lead'));
+  assert.ok(txt.includes('Nasir Uddin') && txt.includes('Content Executive'));
+  const pos=await t.page.evaluate(()=>({ctaBottom:document.querySelector('.story-cta-banner').getBoundingClientRect().bottom,leadTop:document.getElementById('leadership').getBoundingClientRect().top}));
+  assert.ok(pos.leadTop>=pos.ctaBottom-5,'#leadership must sit at bottom below CTA banner');
+  const imgWidths=await t.page.locator('#leadership .about-member-photo img').evaluateAll(imgs=>imgs.map(i=>i.naturalWidth));
+  assert.equal(imgWidths.length,2);
+  assert.ok(imgWidths.every(w=>w>0),'team portrait images must load cleanly');
+  assert.equal(await t.page.locator('#leadership .about-join-card').count(),0);
+  await t.page.locator('#leadership').scrollIntoViewIfNeeded();
+  await t.page.locator('#leadership').screenshot({path:'/tmp/rise-about-leadership-v2.png'});
+  await t.page.screenshot({path:'/tmp/rise-about-full.png',fullPage:true});
+  await t.goto('author.html?id=nasir');
+  const nasirBody=await t.page.locator('#author-profile-root').innerText();
+  assert.ok(nasirBody.includes('Nasir Uddin') && nasirBody.includes('Content Executive'));
+  await t.page.screenshot({path:'/tmp/rise-nasir-author.png'});
+  await t.goto('author.html?id=akif');
+  assert.ok((await t.page.locator('#author-profile-root').innerText()).includes('Mohammed Ahanaf Akif Rahman'));
+  await t.context.close();
+ }
+ {
+  const t=await setup({width:390,rows:{news_articles:[art],spotlights:[story]}});
+  await t.goto('about.html');
+  await t.page.locator('#leadership').scrollIntoViewIfNeeded();
+  await t.page.locator('#leadership').screenshot({path:'/tmp/rise-about-mobile.png'});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: about.html leadership portraits, roles, and mobile layout');
 
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

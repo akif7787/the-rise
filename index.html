@@ -52,9 +52,9 @@
       <span class="nav-edition">THE ACHIEVERS ISSUE</span>
       <nav id="main-nav" aria-label="Main navigation">
         <a class="active" href="#home">Home</a>
-        <a href="spotlights.html">Spotlights</a>
         <a href="articles.html">Articles</a>
-        <a href="#categories">Categories</a>
+        <a href="spotlights.html">Spotlights</a>
+        <a href="categories.html">Categories</a>
         <div class="nav-dropdown" id="inside-rise-dropdown">
           <button type="button" class="nav-drop-btn" aria-expanded="false" aria-haspopup="true">Inside The Rise <span aria-hidden="true">▾</span></button>
           <div class="nav-drop-menu" role="menu">
@@ -112,6 +112,30 @@
     <div class="ticker" aria-label="Latest achievements"><div class="ticker-track"><span>FIRST PRIZE ✦ Mohammad Nasir Uddin — Research Paper, OSH 2026</span><span>DAVISSON-GERMER PRIZE ✦ M. Zahid Hasan — Quantum Research, Princeton</span><span>NASA SPACE APPS CHAMPION ✦ Muammar Tazwar Asfi — Team Galactic Poet</span><span>BEST INNOVATION ✦ Dr Md Shamim Alam — Smart Textiles</span><span>YOUTH OF THE YEAR ✦ Fatiha Ayat — Promise Awards 2026</span><span>HACK FOR HUMANITY ✦ Notun Alo, JolRekha &amp; Social Catalyst</span><span>FIRST PRIZE ✦ Mohammad Nasir Uddin — Research Paper, OSH 2026</span><span>DAVISSON-GERMER PRIZE ✦ M. Zahid Hasan — Quantum Research, Princeton</span><span>NASA SPACE APPS CHAMPION ✦ Muammar Tazwar Asfi — Team Galactic Poet</span><span>BEST INNOVATION ✦ Dr Md Shamim Alam — Smart Textiles</span><span>YOUTH OF THE YEAR ✦ Fatiha Ayat — Promise Awards 2026</span><span>HACK FOR HUMANITY ✦ Notun Alo, JolRekha &amp; Social Catalyst</span></div></div>
     <div class="issue-note wrap"><span class="eyebrow">AMBITION HAS MANY FACES</span><p>Researchers. Problem-solvers. Quiet changemakers.</p><span class="sample-note">Real people · Real achievements</span></div>
 
+    <section class="section wrap home-news-dispatch" id="home-news-dispatch" aria-labelledby="home-dispatch-section-title" hidden>
+      <div class="section-heading home-dispatch-section-head">
+        <div>
+          <p class="eyebrow">THE RISE NEWSROOM</p>
+          <h2 id="home-dispatch-section-title">Latest Articles</h2>
+        </div>
+        <div class="home-dispatch-controls">
+          <div class="home-dispatch-filters" id="home-dispatch-filters" role="group" aria-label="Filter stories by topic"></div>
+          <a class="home-dispatch-all" href="articles.html">All Articles <span aria-hidden="true">→</span></a>
+        </div>
+      </div>
+      <div class="home-dispatch-grid">
+        <div class="home-dispatch-lead" id="home-dispatch-lead"></div>
+        <aside class="home-dispatch-sidebar" aria-label="More from The Rise">
+          <div class="home-dispatch-more">
+            <ol class="home-dispatch-list" id="home-dispatch-list"></ol>
+            <p class="home-dispatch-empty" id="home-dispatch-empty" hidden>More stories are on the way.</p>
+          </div>
+          <section class="home-dispatch-campus" id="home-dispatch-campus" aria-label="Campus opportunities" hidden></section>
+        </aside>
+      </div>
+      <ol class="home-dispatch-bottom-strip" id="home-dispatch-bottom-strip" hidden></ol>
+    </section>
+
     <section class="section wrap rise-select-section" id="rise-select" aria-labelledby="rise-select-title">
       <div class="section-heading">
         <div>
@@ -123,26 +147,15 @@
       <div class="rise-select-grid" id="home-rise-select-grid"></div>
     </section>
 
-    <section class="section wrap rise-select-section" id="editors-pick" aria-labelledby="featured-title">
-      <div class="section-heading">
+    <section class="section wrap spotlight-showcase-section" id="editors-pick" aria-labelledby="featured-title">
+      <div class="section-heading sp-showcase-head">
         <div>
-          <p class="eyebrow">PICKED BY OUR TEAM</p>
-          <h2 id="featured-title">Featured <span>Spotlights</span></h2>
+          <p class="eyebrow">FEATURES AND STORYTELLING</p>
+          <h2 id="featured-title">Spotlights</h2>
         </div>
-        <a class="text-button" href="spotlights.html">All Spotlights <span class="link-mark" aria-hidden="true">→</span></a>
+        <a class="sp-explore-btn" href="spotlights.html">Explore all Spotlights <span aria-hidden="true">→</span></a>
       </div>
-      <div class="rise-select-grid" id="home-select-spotlights"></div>
-    </section>
-
-    <section class="section wrap rise-select-section" id="home-latest-articles-select" aria-labelledby="latest-article-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">NEWSROOM SELECT</p>
-          <h2 id="latest-article-title">Latest <span>Published Articles</span></h2>
-        </div>
-        <a class="text-button" href="articles.html">All Articles <span class="link-mark" aria-hidden="true">→</span></a>
-      </div>
-      <div class="rise-select-grid" id="home-select-articles"></div>
+      <div class="sp-showcase-body" id="home-select-spotlights"></div>
     </section>
 
     <a class="ad-slot ad-leaderboard ad-fullrow wrap" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
@@ -482,7 +495,7 @@
       <div class="ad-contact"><span class="ad-button ad-cta">Check Out →</span></div>
     </a>
   </main>
-  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="#home" class="footer-logo">The Rise<span>.</span></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="#categories">Categories</a><a href="#trending">Most Read</a><a href="#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Life at The Rise</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Partnership</a><a href="contact.html">Contact Us</a><a href="about.html">About The Rise</a><a href="standards.html">Editorial Standards</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="#home" class="footer-logo">The Rise<span>.</span></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a><a href="#trending">Most Read</a><a href="#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Life at The Rise</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Partnership</a><a href="contact.html">Contact Us</a><a href="about.html">About The Rise</a><a href="standards.html">Editorial Standards</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
   <button id="back-to-top" aria-label="Back to top" hidden>↑</button>
 
   <div class="site-menu" id="site-menu" data-lenis-prevent hidden role="dialog" aria-modal="true" aria-label="Site menu">
@@ -600,9 +613,9 @@
     <p class="mobile-sidebar-search-hint" id="mobile-sidebar-search-hint" role="status"></p>
     <nav class="mobile-sidebar-nav" aria-label="Main navigation">
       <a href="#home">Home</a>
-      <a href="spotlights.html">All Spotlights</a>
       <a href="articles.html">Articles &amp; Newsroom</a>
-      <a href="#categories">Categories</a>
+      <a href="spotlights.html">Spotlights</a>
+      <a href="categories.html">Categories</a>
       <a href="advertise.html">Advertise</a>
       <a href="standards.html">Editorial Standards</a>
       <a href="about.html">About</a>

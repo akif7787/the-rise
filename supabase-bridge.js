@@ -23,7 +23,7 @@
     var timer = setTimeout(function () { controller.abort(); }, 15000);
     try {
       var res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
-        method: opts.method || 'GET', headers: headers, signal: controller.signal,
+        method: opts.method || 'GET', headers: headers, signal: controller.signal, cache: 'no-store',
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
       });
       var text = await res.text(), data = null;
@@ -43,7 +43,7 @@
       batch = await restFetch(path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=500&offset=' + offset, { token: token });
       if (!Array.isArray(batch)) throw new Error('Unexpected database response.');
       all = all.concat(batch); offset += batch.length;
-    } while (batch.length === 500);
+    } while (batch.length > 0);
     return all;
   }
 
@@ -162,6 +162,24 @@
     }).catch(function () { return false; });
   }
 
+  // Cross-tab notification contains no editorial or private records.
+  function announceContentChange() {
+    try { localStorage.setItem('rise_content_changed', Date.now() + ':' + Math.random()); } catch (_) {}
+    window.dispatchEvent(new CustomEvent('rise:content-committed'));
+  }
+  async function contentVersion() {
+    var rows = await restFetch('site_content_version?select=revision&id=eq.1');
+    if (!rows || !rows[0]) throw new Error('Live content version is unavailable.');
+    return String(rows[0].revision);
+  }
+  function subscribeContentChanges(onChange) {
+    var sb = getClient();
+    if (!sb || typeof sb.channel !== 'function') return null;
+    return sb.channel('rise-public-content')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'site_content_version' }, onChange)
+      .subscribe(function (status) { if (status === 'SUBSCRIBED') onChange(); });
+  }
+
   async function resolveMember(session) {
     if (!session || !session.user) return null;
     var rows = await restFetch('team_roles?select=id,name,email,role&email=eq.' + encodeURIComponent(session.user.email), { token: session.access_token });
@@ -230,6 +248,9 @@
     key: SUPABASE_KEY,
     getClient: getClient,
     restFetch: restFetch,
+    announceContentChange: announceContentChange,
+    contentVersion: contentVersion,
+    subscribeContentChanges: subscribeContentChanges,
     readAll: readAll,
     getAccessToken: getAccessToken,
     pullPublicContent: pullPublicContent,

@@ -76,6 +76,7 @@
       }
       var state = nr.endDraft(); transaction = null;
       if (!nr.save(state)) throw new Error('Saved to the database, but this browser could not refresh its cache. Reload the page.');
+      if (tx.operations.length) sbReady().announceContentChange();
       tx.effects.forEach(function (effect) { effect(); });
       if (tx.needsRender || tx.operations.length || JSON.stringify(state) !== originalState) renderAll();
     } catch (err) {
@@ -146,12 +147,12 @@
       if (!tok) return false;
       return Promise.allSettled([
         sb.pullPublicContent(),
-        sb.restFetch('article_submissions?select=*&order=submitted_at.desc', { token: tok }),
-        sb.restFetch('nomination_submissions?select=*&order=submitted_at.desc', { token: tok }),
-        sb.restFetch('ad_inquiries?select=*&order=submitted_at.desc', { token: tok }),
-        sb.restFetch('newsletter_subscribers?select=*&order=subscribed_at.desc', { token: tok }),
-        sb.restFetch('team_roles?select=*&order=created_at.asc', { token: tok }),
-        sb.restFetch('ad_campaigns?select=*&order=created_at.desc', { token: tok }),
+        sb.readAll('article_submissions?select=*&order=submitted_at.desc,id.asc', tok),
+        sb.readAll('nomination_submissions?select=*&order=submitted_at.desc,id.asc', tok),
+        sb.readAll('ad_inquiries?select=*&order=submitted_at.desc,id.asc', tok),
+        sb.readAll('newsletter_subscribers?select=*&order=subscribed_at.desc,id.asc', tok),
+        sb.readAll('team_roles?select=*&order=created_at.asc,id.asc', tok),
+        sb.readAll('ad_campaigns?select=*&order=created_at.desc,id.asc', tok),
         sb.restFetch('analytics_events?select=*&order=created_at.desc&limit=500', { token: tok }),
         sb.restFetch('newsroom_settings?select=*', { token: tok })
       ]).then(function (res) {
@@ -451,11 +452,25 @@
   }
 
   var TARGET_LABELS = {
-    home_top: 'Homepage Top Leaderboard',
-    home_lower: 'Homepage Lower Banner',
-    article_inside: 'Inside News Articles',
-    articles_front: 'Articles Newsroom Page',
+    home_top: 'Homepage · Top Leaderboard',
+    home_mid: 'Homepage · Middle & Dual Boxes',
+    home_sidebar: 'Homepage · FAQ Column',
+    home_lower: 'Homepage · Lower Banner',
+    article_inside: 'Article · All positions',
+    article_inline_1: 'Article · First reading break',
+    article_inline_2: 'Article · Second reading break',
+    article_sidebar: 'Article · Sidebar beside story',
+    article_end: 'Article · End of story',
+    articles_front: 'Articles Page · All Slots',
+    articles_mid: 'Articles Page · Mid-Feed Banner',
+    articles_sidebar: 'Articles Page · Sidebar Box',
+    articles_lower: 'Articles Page · Bottom Leaderboard',
     spotlights_page: 'Achiever Spotlights Page',
+    categories_page: 'Categories Directory Page',
+    story_all: 'Spotlight · All positions',
+    story_inline: 'Spotlight · Inside story',
+    story_sidebar: 'Spotlight · Sidebar beside story',
+    story_end: 'Spotlight · End of story',
     all_pages: 'All Pages'
   };
 
@@ -834,7 +849,6 @@
           var dateEl = document.getElementById('nr-art-date');
           if (dateEl) dateEl.value = art.date || '';
           document.getElementById('nr-art-image').value = art.image || '';
-          document.getElementById('nr-art-sources').value = (art.sources && art.sources[0] && art.sources[0].url) ? art.sources[0].url : '';
           setArticleBlocksFromBody(art.body || []);
           var subBtn = document.getElementById('nr-art-submit-btn');
           var canBtn = document.getElementById('nr-art-cancel-edit');
@@ -1791,7 +1805,7 @@
         image: document.getElementById('nr-art-image').value.trim(),
         bodyHtml: bodyHtml,
         bodyText: bodyText,
-        sources: document.getElementById('nr-art-sources').value.trim()
+        sources: ''
       };
       var art;
       if (editId && typeof nr.updatePublishedArticle === 'function') {
@@ -2191,7 +2205,7 @@
   if (resetBtn) {
     resetBtn.addEventListener('click', guarded(function () {
       if (confirm('Reset all local Newsroom data?')) {
-        afterCommit(function () { localStorage.removeItem('rise_newsroom_v1'); location.reload(); });
+        afterCommit(function () { sessionStorage.removeItem('rise_newsroom_admin_v2'); localStorage.removeItem('rise_newsroom_v1'); location.reload(); });
       }
     }));
   }
@@ -2965,14 +2979,5 @@
     }));
   })();
 
-  try {
-    if ('BroadcastChannel' in window) {
-      var bc = new BroadcastChannel('rise_newsroom_sync');
-      bc.addEventListener('message', function () { renderAll(); });
-    }
-  } catch (e) {}
-
-  window.addEventListener('storage', function (e) {
-    if (e.key === 'rise_newsroom_v1') renderAll();
-  });
+  // Each editor tab owns its working cache; public pages refresh only after a confirmed commit.
 })();

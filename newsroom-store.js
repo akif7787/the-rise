@@ -2,7 +2,10 @@
 
 /* The Rise BD Newsroom — Unified Local Store, Publishing & Analytics */
 (function () {
-  var STORAGE_KEY = 'rise_newsroom_v1';
+  // A public tab must not overwrite an editor's queues or paused campaigns.
+  var adminCache = !!document.getElementById('nr-lock-screen');
+  var STORAGE_KEY = adminCache ? 'rise_newsroom_admin_v2' : 'rise_newsroom_v1';
+  function cacheStorage() { return adminCache ? sessionStorage : localStorage; }
   var SESSION_VISITED_KEY = 'rise_session_visited_v1';
 
   function todayIso() {
@@ -80,9 +83,10 @@
   function load() {
     if (draft) return clone(draft);
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = cacheStorage().getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       var parsed = JSON.parse(raw);
+      if (!adminCache) ['articlesQueue','nominationsQueue','adsQueue','subscribers','team','recycleBin','auditLog','campaigns'].forEach(function (key) { parsed[key] = []; });
       var def = defaultState();
       return {
         articlesQueue: Array.isArray(parsed.articlesQueue) ? parsed.articlesQueue : [],
@@ -118,16 +122,10 @@
     }
   }
 
-  var syncChannel = null;
-  try {
-    if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('rise_newsroom_sync');
-  } catch (e) {}
-
   function save(state) {
     if (draft) { draft = clone(state); return true; }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (syncChannel) syncChannel.postMessage({ type: 'state_updated', ts: Date.now() });
+      cacheStorage().setItem(STORAGE_KEY, JSON.stringify(state));
       return true;
     } catch (e) {
       return false;

@@ -48,9 +48,9 @@
       <span class="nav-edition">THE RISE NEWSROOM</span>
       <nav id="main-nav" aria-label="Main navigation">
         <a href="index.html#home">Home</a>
-        <a href="spotlights.html">Spotlights</a>
         <a class="active" href="articles.html">Articles</a>
-        <a href="index.html#categories">Categories</a>
+        <a href="spotlights.html">Spotlights</a>
+        <a href="categories.html">Categories</a>
         <a href="advertise.html">Advertise</a>
         <a href="about.html">About</a>
         <a href="contact.html">Contact Us</a>
@@ -81,7 +81,7 @@
 
       <div class="newsroom-toolbar">
         <div class="newsroom-filters" id="news-filters" role="group" aria-label="Filter articles by topic">
-          <button class="filter-chip active" type="button" data-news-cat="All" aria-pressed="true">All Topics</button>
+          <button class="filter-chip active" type="button" data-news-cat="All" aria-pressed="true">All</button>
           <button class="filter-chip" type="button" data-news-cat="AI &amp; Tech" aria-pressed="false">AI &amp; Tech</button>
           <button class="filter-chip" type="button" data-news-cat="Science" aria-pressed="false">Science</button>
           <button class="filter-chip" type="button" data-news-cat="Economy &amp; Startups" aria-pressed="false">Economy &amp; Startups</button>
@@ -90,68 +90,93 @@
         </div>
         <div class="newsroom-search-box">
           <label class="sr-only" for="news-search">Search news articles</label>
-          <input type="search" id="news-search" placeholder="Search headlines, topics (e.g. AI, energy)..." autocomplete="off">
+          <input type="search" id="news-search" placeholder="Search headlines, topics (e.g. AI, startups)..." autocomplete="off">
         </div>
       </div>
     </section>
 
-    <section class="news-front-section wrap" id="news-front" aria-label="Top news stories">
+    <section class="news-front-section wrap" id="news-front" aria-label="Featured news stories">
       <div class="news-front-layout">
         <div id="news-lead-slot" class="news-lead-slot"></div>
-        <aside class="news-briefs-rail" aria-label="Latest news briefings and sponsor">
-          <div class="news-rail-box">
-            <div class="news-rail-head">
-              <span class="eyebrow">LATEST BRIEFINGS</span>
-              <span class="news-rail-pill">EDITOR’S DESK</span>
-            </div>
-            <div id="news-rail-list" class="news-rail-list"></div>
-          </div>
-          <a class="ad-slot ad-box" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
-            <span class="ad-label">SPONSORED</span>
-            <span class="ad-size">300 × 250 NEWSROOM BOX</span>
-            <p class="ad-title">Partner Announcements</p>
-            <p class="ad-text">Featured sponsor placements inside The Rise Newsroom.</p>
-            <div class="ad-contact"><span class="ad-button ad-cta">Explore Offer →</span></div>
-          </a>
+        <aside class="news-briefs-rail" aria-label="Latest news briefings">
+          <div id="news-rail-list" class="news-rail-list"></div>
         </aside>
       </div>
     </section>
 
-    <a class="ad-slot ad-leaderboard ad-fullrow wrap" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
+    <section class="section wrap news-grid-section" aria-labelledby="all-articles-title">
+      <div class="news-section-bar">
+        <h2 id="all-articles-title" class="news-section-eyebrow">PUBLISHED ARTICLES</h2>
+        <span class="section-aside" id="news-count-status" role="status" aria-live="polite">0 published articles yet</span>
+      </div>
+      <div class="news-feed-layout">
+        <div class="news-feed-main">
+          <div id="news-launch-state" class="news-launch-card" hidden>
+            <span class="ad-label">EDITORIAL DESK OPEN</span>
+            <h3>No articles have been published yet.</h3>
+            <p>Contributors can submit well-researched articles on AI, science, startups, education, or society using the <strong>Submit an Article</strong> button above or from the footer. Every submission is reviewed before acceptance and publication.</p>
+          </div>
+          <div id="news-grid" class="news-feed-list"></div>
+          <a id="articles-mid-ad" class="ad-slot ad-inline-newsroom news-mid-ad" data-articles-ad="articles_mid" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
+            <span class="ad-label">SPONSORED</span>
+            <span class="ad-size">728 × 90 MID-FEED BANNER</span>
+            <div class="ad-mid-copy">
+              <p class="ad-title">Featured Partner Resources &amp; Opportunities</p>
+              <p class="ad-text">Click to explore curated tools, tech deals, and announcements.</p>
+            </div>
+            <div class="ad-contact"><span class="ad-button ad-cta">Learn More →</span></div>
+          </a>
+          <div id="news-empty" class="empty-state" hidden>
+            <h3>No matching articles found.</h3>
+            <p>Try another keyword like AI, research, startups, or reset the topic filter.</p>
+            <button id="news-reset-btn" class="button navy" type="button">Show all articles</button>
+          </div>
+        </div>
+        <aside class="news-feed-sidebar" aria-label="Newsletter signup and sponsors">
+          <div class="news-sidebar-sticky">
+            <div class="news-sidebar-newsletter" role="region" aria-labelledby="articles-nl-title">
+              <span class="news-nl-badge">NEWSLETTER</span>
+              <h3 id="articles-nl-title">Stories that matter, now in your inbox.</h3>
+              <form id="articles-newsletter-form" class="news-nl-form">
+                <div class="news-nl-topics" aria-label="Select newsletter topics">
+                  <label class="news-nl-check"><input type="checkbox" name="art-nl-topic" value="All Topics" checked> <span>All</span></label>
+                  <label class="news-nl-check"><input type="checkbox" name="art-nl-topic" value="AI &amp; Tech"> <span>AI &amp; Tech</span></label>
+                  <label class="news-nl-check"><input type="checkbox" name="art-nl-topic" value="Economy &amp; Startups"> <span>Startups</span></label>
+                  <label class="news-nl-check"><input type="checkbox" name="art-nl-topic" value="Science"> <span>Science</span></label>
+                </div>
+                <label class="sr-only" for="articles-nl-email">Email address</label>
+                <input id="articles-nl-email" type="email" required placeholder="you@email.com" autocomplete="email">
+                <button class="news-nl-btn" type="submit">Subscribe →</button>
+                <p class="news-nl-note">Get the sharpest articles weekly. Unsubscribe anytime.</p>
+                <p id="articles-nl-status" class="news-nl-status" role="status" aria-live="polite"></p>
+              </form>
+            </div>
+            <a class="ad-slot ad-box news-sidebar-ad" data-articles-ad="articles_sidebar" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
+              <span class="ad-label">SPONSORED</span>
+              <span class="ad-size">300 × 250 SIDEBAR BOX</span>
+              <p class="ad-title">Partner Announcements</p>
+              <p class="ad-text">Featured sponsor placements inside The Rise Newsroom.</p>
+              <div class="ad-contact"><span class="ad-button ad-cta">Explore Offer →</span></div>
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <a class="ad-slot ad-leaderboard ad-fullrow news-lower-ad wrap" data-articles-ad="articles_lower" href="https://uplcm.com/4/12335958" target="_blank" rel="noopener noreferrer" aria-label="Sponsored advertisement">
       <div class="ad-row-left">
         <span class="ad-label">SPONSORED</span>
-        <span class="ad-size">1280 × 120 NEWSROOM BANNER</span>
+        <span class="ad-size">1280 × 100 BOTTOM BANNER</span>
       </div>
       <div class="ad-row-copy">
-        <p class="ad-title">Featured Partner Resources &amp; Opportunities</p>
-        <p class="ad-text">Click to explore curated tools, tech deals, and announcements.</p>
+        <p class="ad-title">Advertise With The Rise Newsroom</p>
+        <p class="ad-text">Reach readers exploring Bangladesh’s builders, researchers, and founders.</p>
       </div>
       <div class="ad-contact"><span class="ad-button ad-cta">Learn More →</span></div>
     </a>
-
-    <section class="section wrap news-grid-section" aria-labelledby="all-articles-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">PUBLISHED DISPATCHES</p>
-          <h2 id="all-articles-title">Published Articles<span class="amber-dot">.</span></h2>
-        </div>
-        <span class="section-aside" id="news-count-status" role="status" aria-live="polite">0 published articles yet</span>
-      </div>
-      <div id="news-launch-state" class="news-launch-card" hidden>
-        <span class="ad-label">EDITORIAL DESK OPEN</span>
-        <h3>No articles have been published yet.</h3>
-        <p>Contributors can submit well-researched articles on AI, science, startups, education, or society using the <strong>Submit an Article</strong> button above or from the footer. Every submission is reviewed before acceptance and publication.</p>
-      </div>
-      <div id="news-grid" class="news-grid"></div>
-      <div id="news-empty" class="empty-state" hidden>
-        <h3>No matching articles found.</h3>
-        <p>Try another keyword like AI, research, startups, or reset the topic filter.</p>
-        <button id="news-reset-btn" class="button navy" type="button">Show all articles</button>
-      </div>
-    </section>
   </main>
 
-  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html#home" class="footer-logo">The Rise<span>.</span></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="index.html#categories">Categories</a><a href="index.html#trending">Most Read</a><a href="index.html#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Careers &amp; Jobs</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Advertise With Us</a><a href="about.html">About The Rise</a><a href="contact.html">Contact Us</a><a href="standards.html">Editorial Standards</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html#home" class="footer-logo">The Rise<span>.</span></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a><a href="index.html#trending">Most Read</a><a href="index.html#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Careers &amp; Jobs</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Advertise With Us</a><a href="about.html">About The Rise</a><a href="contact.html">Contact Us</a><a href="standards.html">Editorial Standards</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
   <button id="back-to-top" aria-label="Back to top" hidden>↑</button>
 
   <div class="site-menu" id="site-menu" data-lenis-prevent hidden role="dialog" aria-modal="true" aria-label="Site menu">
@@ -226,8 +251,8 @@
     <p class="mobile-sidebar-search-hint" id="mobile-sidebar-search-hint" role="status"></p>
     <nav class="mobile-sidebar-nav" aria-label="Main navigation">
       <a href="index.html#home">Home</a>
-      <a href="spotlights.html">Spotlights</a>
       <a class="active" href="articles.html">Articles &amp; Newsroom</a>
+      <a href="spotlights.html">Spotlights</a>
       <a href="advertise.html">Advertise</a>
       <a href="standards.html">Editorial Standards</a>
     </nav>

@@ -9,8 +9,21 @@ window.RiseSafeUrl = function (value) {
   try { var url = new URL(value, location.href); return ['https:', 'http:', 'mailto:', 'tel:'].includes(url.protocol) ? url.href : '#'; }
   catch (_) { return '#'; }
 };
+window.RiseSafeMediaUrl = function (value) {
+  var raw = String(value == null ? '' : value).trim();
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(raw)) return raw;
+  return window.RiseSafeUrl(raw);
+};
 window.RiseEscape = function (value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+};
+// Parse editorial HTML in an inert template; only plain text reaches summaries.
+window.RisePlainText = function (value, maxLength) {
+  var tpl = document.createElement('template');
+  tpl.innerHTML = String(value || '').replace(/<\/(p|div|h[1-6]|li|blockquote)>|<br\s*\/?>/gi, '$& ');
+  tpl.content.querySelectorAll('script,style,iframe,object,embed,template').forEach(function (el) { el.remove(); });
+  var text = tpl.content.textContent.replace(/\s+/g, ' ').trim();
+  return maxLength && text.length > maxLength ? text.slice(0, maxLength).replace(/\s+\S*$/, '') + '…' : text;
 };
 (async function () {
   var admin = !!document.getElementById('nr-lock-screen');
@@ -32,16 +45,43 @@ window.RiseEscape = function (value) {
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {
-      var refreshing = false;
+      var refreshing = false, queued = false, lastVersion = null, checking = false;
       async function refresh() {
+        queued = true;
         if (refreshing || document.hidden) return;
         refreshing = true;
-        try { await RiseSupabase.pullPublicContent(); showCloudStatus(); }
-        finally { refreshing = false; }
+        try {
+          do {
+            queued = false;
+            // Capture the revision BEFORE reading rows; a concurrent commit is picked up next time.
+            var version = null;
+            try { version = await RiseSupabase.contentVersion(); } catch (_) {}
+            await RiseSupabase.pullPublicContent(); showCloudStatus();
+            if (!(window.RiseCloudErrors || []).length) lastVersion = version;
+          } while (queued && !document.hidden);
+        } finally { refreshing = false; }
       }
-      setInterval(refresh, 60000);
+      async function checkVersion() {
+        if (checking || refreshing || document.hidden) return;
+        checking = true;
+        try {
+          var version = await RiseSupabase.contentVersion();
+          if (version !== lastVersion || (window.RiseCloudErrors || []).length) await refresh();
+        } catch (_) { await refresh(); } // Also supports deployments awaiting the migration.
+        finally { checking = false; }
+      }
+      // Realtime is primary; this inexpensive version check covers missed events/reconnections.
+      setInterval(checkVersion, 5000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
       window.addEventListener('online', refresh);
+      window.addEventListener('focus', refresh);
+      window.addEventListener('rise:content-committed', refresh);
+      window.addEventListener('storage', function (event) { if (event.key === 'rise_content_changed') refresh(); });
+      // SDK loading is optional and never blocks the public page.
+      var sdk = window.supabase ? Promise.resolve() : loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2');
+      sdk.then(function () { RiseSupabase.subscribeContentChanges(refresh); }).catch(function () {});
+      checkVersion();
+
     }
   } catch (err) {
     var status = document.createElement('p'); status.className = 'rise-service-status'; status.textContent = 'The page could not finish loading. Please reload to try again.'; document.body.prepend(status);

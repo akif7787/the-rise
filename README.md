@@ -5,9 +5,9 @@ The Rise is a static HTML/CSS/JavaScript website with Supabase Auth, PostgreSQL 
 ## Files and data flow
 
 - `supabase-bridge.js` reads public records and validates Newsroom membership.
-- `newsroom-store.js` holds the browser cache and stages Newsroom changes.
+- `newsroom-store.js` holds the public browser cache and stages Newsroom changes in a separate, per-tab session cache, so public refreshes cannot overwrite private queues or paused campaigns.
 - `site-bootstrap.js` loads current cloud content before running page renderers.
-- `script.js` renders public pages; changed content refreshes on return to the tab, reconnection and every 60 seconds while visible.
+- `script.js` renders public pages; confirmed changes notify other tabs immediately. Public pages subscribe to a Supabase Realtime revision signal, with a five-second version check for missed events and refresh on focus/reconnection.
 - `newsroom.js` submits each editing action to one database transaction. Success messages and form resets occur only after the transaction succeeds. Failed transactions keep the previous cache and form input.
 - `public-forms.js` sends article, nomination, advertising, recruitment, contact and newsletter forms to `api/submit.js`. Public form submissions are not treated as saved until the server confirms them.
 - `api/submission-files.js` gives authorised reviewers private image links valid for five minutes.
@@ -19,7 +19,7 @@ Public content comes from the database once a table has loaded successfully. Del
 
 The source changes alone do not apply SQL or configure the hosting account. This checkout does not contain a Supabase administrative credential or a verified Vercel deployment session.
 
-1. Back up the existing Supabase database. For an existing project, run **only** `migrations/20261205_reliable_newsroom.sql` in that project's SQL editor. For a new project, first run `supabase-schema.sql`, then the migration. The migration is rerunnable.
+1. Back up the existing Supabase database. For an existing project, run `migrations/20261205_reliable_newsroom.sql` if not already applied, then `migrations/20261206_live_content.sql` in that project's SQL editor. For a new project, first run `supabase-schema.sql`, then both migrations in date order. Both migrations are rerunnable.
 2. Configure the server environment in Vercel using `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` is required for public submissions, shared request limits and private image signing. Never put this credential in frontend code. `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are needed for email. Forms can be saved without email; the user is told if notification delivery is unavailable.
 3. Deploy this full checkout to Vercel with no framework/build step and the repository root as the output directory. Server routes under `api/` must be deployed with the static files. Do not deploy only the HTML/JavaScript files.
 4. Coordinate the migration and deployment in one maintenance window: the migration disables the old direct public inserts, and the updated Newsroom requires the transaction RPC. An old frontend and the new policies are not a supported combination.
@@ -63,3 +63,21 @@ A static HTTP server is sufficient for layout previews, but `/api` forms need Ve
 The dashboard labels analytics as the latest 500 recorded events. Unique visitors and actual impressions are not measured. Browser-local ad counters are labelled as such, rather than presented as global reach.
 
 Third-party fonts, images and advertising delivery are not exercised by the isolated tests. Production credentials, the live migration state, storage upload permissions and actual email delivery must be checked after deployment.
+
+## December 6 update: reading experience and immediate updates
+
+- Newspaper previews convert rich editorial HTML into plain-text excerpts, preserving readable text and entities. Mobile keeps a compact two-column paper with a slight tilt.
+- Article content preserves the uploaded cover and inline photos. Rich HTML saved as one body entry is split at its actual paragraph boundaries for ad placement. Unsupported formatting is unwrapped without dropping its text; executable elements are removed.
+- In **Ads → Target Placements**, choose **Article · First reading break**, **Second reading break (long reads)**, or **End of story**. Each position can have its own campaign. The first two sit around one-third and two-thirds through articles with at least four paragraphs. Shorter articles have one reading break plus the optional end placement, avoiding consecutive advertisements. No active campaign means no empty box or default third-party ad in these positions. Existing `article_inside` campaigns fill all available article positions; explicit position campaigns take precedence, then article-wide, then all-site campaigns. Start/end dates, edit, pause/resume and delete remain available.
+- Admin lists now paginate to the end, including when the API response cap is lower than the requested page size. Related-article cards are cleared before rerendering, preventing duplicates on live refresh.
+- The new migration creates a read-only public revision row and transactional triggers on public content tables. Only that revision row is added to the Realtime publication; no private queues or recycle-bin data are published. It follows [Supabase's Postgres Changes setup](https://supabase.com/docs/guides/realtime/postgres-changes).
+- Apply `migrations/20261206_live_content.sql`, then deploy the full checkout to enable remote live notifications. Without the migration or WebSocket connectivity, public pages still refresh through polling. Network latency, hidden/suspended tabs and offline devices prevent a guarantee of instantaneous delivery; returning to a tab triggers a fresh read.
+
+Validation commands remain `npm test`, `npm run test:database`, `npm run test:browser`. These are isolated tests; they do not apply production migrations, deploy Vercel, or send email. The browser suite covers formatted excerpts, 320/390/580px paper dimensions, inline images/ad selection and removal, 1,003 subscribers with a simulated 137-row cap, remote notifications/polling and a second tab observing admin save/pause. The database suite checks that failed transactions do not advance the public revision and anonymous clients cannot alter it.
+
+
+## Homepage lead news section
+
+The section between the hero area and The Rise Select reads `news_articles` through the existing Supabase bridge. The newest published record is the large lead; the next three are the side list. Articles → Edit/Publish/Delete controls those records; edits preserve their publication order, and deleting the lead promotes the next record. Empty databases do not display invented stories. The synopsis is plain text from the dek or article body, and each image/headline opens the corresponding article.
+
+The sidebar opportunity card reads the first `site_settings.ambassadorCirculars` item, maintained under Recruitment → Ambassador/Volunteer calls. Its title, campus, description and perks come from that saved call. The Join link preselects the corresponding track on the ambassador application page. With no calls, the card is hidden. No additional schema change is needed for this section; it uses the live-update mechanism described above.
