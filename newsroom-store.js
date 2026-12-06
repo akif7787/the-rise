@@ -352,7 +352,7 @@
     var art = {
       id: id,
       topic: payload.topic || 'Policy & Society',
-      badgeClass: topicToBadge(payload.topic),
+      badgeClass: payload.badgeClass || topicToBadge(payload.topic),
       headline: payload.headline,
       dek: payload.dek || '',
       authorId: payload.authorId || '',
@@ -384,7 +384,7 @@
     var updated = Object.assign({}, existing || { id: id }, {
       id: id,
       topic: payload.topic || (existing && existing.topic) || 'Policy & Society',
-      badgeClass: topicToBadge(payload.topic || (existing && existing.topic)),
+      badgeClass: payload.badgeClass || ((existing && existing.badgeClass === 'editorial') ? 'editorial' : topicToBadge(payload.topic || (existing && existing.topic))),
       headline: payload.headline,
       dek: payload.dek !== undefined ? payload.dek : ((existing && existing.dek) || ''),
       authorId: payload.authorId !== undefined ? payload.authorId : ((existing && existing.authorId) || ''),

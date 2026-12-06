@@ -13,9 +13,9 @@
   var lockError = document.getElementById('nr-lock-error');
 
   var ROLE_TABS = {
-    Admin: ['insights', 'riseselect', 'articles', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'recyclebin', 'settings'],
-    Editor: ['insights', 'riseselect', 'articles', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'recyclebin'],
-    Moderator: ['insights', 'articles', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'recyclebin']
+    Admin: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'recyclebin', 'settings'],
+    Editor: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'recyclebin'],
+    Moderator: ['insights', 'articles', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'recyclebin']
   };
 
   var currentUser = null;
@@ -40,8 +40,10 @@
     /* Moderators can review queues but cannot direct-publish or delete live items */
     var isMod = user.role === 'Moderator';
     var directArt = document.getElementById('nr-direct-article-form');
+    var directEd = document.getElementById('nr-editorial-form');
     var directSpot = document.getElementById('nr-direct-spotlight-form');
     if (directArt) directArt.closest('.nr-panel').style.display = isMod ? 'none' : '';
+    if (directEd) directEd.closest('.nr-panel').style.display = isMod ? 'none' : '';
     if (directSpot) directSpot.closest('.nr-panel').style.display = isMod ? 'none' : '';
   }
 
@@ -476,7 +478,9 @@
 
   function renderPills(state) {
     var set = function (id, val) { var el = document.getElementById(id); if (el) afterCommit(function () { el.textContent = String(val); }); };
-    var artCount = typeof newsArticles !== 'undefined' ? newsArticles.length : (state.publishedArticles || []).length;
+    var allArts = typeof newsArticles !== 'undefined' ? newsArticles : (state.publishedArticles || []);
+    var artCount = allArts.filter(function (a) { return a && a.badgeClass !== 'editorial'; }).length;
+    var edCount = allArts.filter(function (a) { return a && a.badgeClass === 'editorial'; }).length;
     var spotCount = typeof stories !== 'undefined' ? stories.length : (state.publishedStories || []).length;
     var activeAdsCount = (state.adCampaigns || []).filter(function (c) { return c.status === 'active'; }).length + (state.popup && state.popup.active ? 1 : 0);
     var recruitCount = (state.adsQueue || []).filter(function (x) {
@@ -484,6 +488,7 @@
     }).length;
     var contactsCount = (state.adsQueue || []).filter(function (x) { return x.slot === 'General Contact Message'; }).length;
     set('nr-pill-articles', artCount);
+    set('nr-pill-editorial', edCount);
     set('nr-pill-nominations', spotCount);
     set('nr-pill-ads', activeAdsCount);
     set('nr-pill-subs', (state.subscribers || []).length);
@@ -820,7 +825,7 @@
     /* Published Articles Manage, Rise Select & Delete */
     var pubBox = document.getElementById('nr-published-articles-list');
     if (pubBox && typeof newsArticles !== 'undefined') {
-      var list = newsArticles.slice();
+      var list = newsArticles.filter(function (a) { return a && a.badgeClass !== 'editorial'; });
       var selList = state.riseSelectIds || [];
       pubBox.innerHTML = list.length ? list.map(function (art) {
         var inSelect = selList.some(function (x) { return x.type === 'article' && x.id === art.id; });
@@ -884,6 +889,109 @@
         }));
       });
     }
+  }
+
+  function renderEditorialTab(state) {
+    var sel = document.getElementById('nr-ed-author-select');
+    if (sel && typeof newsAuthors !== 'undefined') {
+      nr.hydrateAuthors(newsAuthors);
+      var opts = Object.keys(newsAuthors).map(function (id) {
+        return '<option value="' + esc(id) + '">' + esc(newsAuthors[id].name) + '</option>';
+      }).join('');
+      sel.innerHTML = opts + '<option value="">Custom / Guest Author</option>';
+    }
+
+    var edBox = document.getElementById('nr-published-editorials-list');
+    if (!edBox || typeof newsArticles === 'undefined') return;
+    var edList = newsArticles.filter(function (a) { return a && a.badgeClass === 'editorial'; });
+    var selList = state.riseSelectIds || [];
+
+    edBox.innerHTML = edList.length ? edList.map(function (art, idx) {
+      var slotTag = idx === 0 ? 'LEAD CARD' : (idx <= 4 ? ('ROW #' + idx) : 'ARCHIVE');
+      var inSelect = selList.some(function (x) { return x.type === 'article' && x.id === art.id; });
+      var selBtn = '<button type="button" class="nr-btn ' + (inSelect ? 'nr-btn-primary' : 'nr-btn-ghost') + ' nr-sm" data-sel-art="' + esc(art.id) + '">' + (inSelect ? '★ In Rise Select' : '+ Rise Select') + '</button>';
+      var editBtn = currentUser && currentUser.role !== 'Moderator'
+        ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-pub-ed="' + esc(art.id) + '">Edit</button>'
+        : '';
+      var delBtn = currentUser && currentUser.role !== 'Moderator'
+        ? '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-pub-ed="' + esc(art.id) + '">Delete</button>'
+        : '';
+      return '<div class="nr-clean-row"><div><span class="nr-pill-soft" style="margin-right:6px">' + esc(slotTag) + '</span><a href="article.html?id=' + encodeURIComponent(art.id) + '" target="_blank"><strong>' + esc(art.headline) + '</strong></a><br><small>' + esc(art.topic || 'Analysis & Insights') + ' · ' + esc(art.author) + (art.readTime ? ' · ' + esc(art.readTime) : '') + '</small></div><div class="nr-row-actions">' + selBtn + editBtn + delBtn + '</div></div>';
+    }).join('') : '<p class="nr-empty">No editorials published yet. Publish one on the left to populate the homepage Editorial section.</p>';
+
+    edBox.querySelectorAll('[data-edit-pub-ed]').forEach(function (b) {
+      b.addEventListener('click', guarded(function () {
+        var id = b.getAttribute('data-edit-pub-ed');
+        var art = newsArticles.find(function (x) { return x.id === id; });
+        if (!art) return;
+        var editIdEl = document.getElementById('nr-ed-edit-id');
+        if (editIdEl) editIdEl.value = art.id;
+        document.getElementById('nr-ed-headline').value = art.headline || '';
+        document.getElementById('nr-ed-dek').value = art.dek || '';
+        var topicSel = document.getElementById('nr-ed-topic');
+        if (topicSel && art.topic) {
+          var hasOpt = Array.from(topicSel.options).some(function (o) { return o.value === art.topic; });
+          if (!hasOpt) {
+            var opt = document.createElement('option');
+            opt.value = art.topic;
+            opt.textContent = art.topic;
+            topicSel.appendChild(opt);
+          }
+          topicSel.value = art.topic;
+        }
+        var rtEl = document.getElementById('nr-ed-readtime');
+        if (rtEl) rtEl.value = art.readTime || '';
+        var authSel = document.getElementById('nr-ed-author-select');
+        var authCustom = document.getElementById('nr-ed-author-custom');
+        if (authSel && art.authorId && Array.from(authSel.options).some(function (o) { return o.value === art.authorId; })) {
+          authSel.value = art.authorId;
+          if (authCustom) authCustom.value = (art.author && newsAuthors[art.authorId] && art.author !== newsAuthors[art.authorId].name) ? art.author : '';
+        } else if (authSel) {
+          authSel.value = '';
+          if (authCustom) authCustom.value = art.author || '';
+        }
+        var dateEl = document.getElementById('nr-ed-date');
+        if (dateEl) dateEl.value = art.date || '';
+        document.getElementById('nr-ed-image').value = art.image || '';
+        var bodyEl = document.getElementById('nr-ed-body');
+        if (bodyEl) {
+          bodyEl.value = (art.body || []).map(function (p) {
+            return String(p || '').replace(/<\/p>\s*<p>/gi, '\n\n').replace(/<[^>]+>/g, '').trim();
+          }).filter(Boolean).join('\n\n');
+        }
+        var subBtn = document.getElementById('nr-ed-submit-btn');
+        var canBtn = document.getElementById('nr-ed-cancel-edit');
+        if (subBtn) afterCommit(function () { subBtn.textContent = 'Save Editorial Changes →'; });
+        if (canBtn) canBtn.hidden = false;
+        var form = document.getElementById('nr-editorial-form');
+        if (form) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }));
+    });
+
+    edBox.querySelectorAll('[data-sel-art]').forEach(function (b) {
+      b.addEventListener('click', guarded(function () {
+        nr.toggleRiseSelect('article', b.getAttribute('data-sel-art'));
+        sbSaveSetting('riseSelectIds', nr.load().riseSelectIds || []);
+        renderAll();
+      }));
+    });
+
+    edBox.querySelectorAll('[data-del-pub-ed]').forEach(function (b) {
+      b.addEventListener('click', guarded(function () {
+        var id = b.getAttribute('data-del-pub-ed');
+        var art = newsArticles.find(function (x) { return x.id === id; });
+        confirmDelete(art ? art.headline : 'this editorial', function () {
+          if (art) moveToRecycleBin('article', art.headline, (art.author || '') + ' · ' + (art.topic || ''), Object.assign({}, art));
+          nr.deletePublishedArticle(id);
+          sbSaveSetting('deletedArticleIds', nr.load().deletedArticleIds || []);
+          sbSaveSetting('riseSelectIds', nr.load().riseSelectIds || []);
+          sbRest('news_articles?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+          var idx = newsArticles.findIndex(function (x) { return x.id === id; });
+          if (idx !== -1) newsArticles.splice(idx, 1);
+          renderAll();
+        });
+      }));
+    });
   }
 
   function renderSpotlightsTab(state) {
@@ -1576,6 +1684,7 @@
     renderInsights(state);
     renderRiseSelectTab(state);
     renderArticlesTab(state);
+    renderEditorialTab(state);
     renderSpotlightsTab(state);
     renderAuthorsTab();
     renderAdsTab(state);
@@ -1860,6 +1969,79 @@
       }
       sbUpsertArticle(art);
       afterCommit(function () { resetArticleFormMode(); });
+      renderAll();
+    }));
+  }
+
+  var edCoverInput = document.getElementById('nr-ed-image-file');
+  if (edCoverInput) {
+    edCoverInput.addEventListener('change', guarded(function () {
+      var f = edCoverInput.files && edCoverInput.files[0];
+      if (!f) return;
+      return uploadFileToMedia(f, function (url) {
+        document.getElementById('nr-ed-image').value = url;
+      }, document.getElementById('nr-ed-pub-msg'));
+    }));
+  }
+
+  var dirEdForm = document.getElementById('nr-editorial-form');
+  var cancelEdEditBtn = document.getElementById('nr-ed-cancel-edit');
+  function resetEditorialFormMode() {
+    if (transaction) { transaction.effects.push(resetEditorialFormMode); return; }
+    var editIdEl = document.getElementById('nr-ed-edit-id');
+    if (editIdEl) editIdEl.value = '';
+    var subBtn = document.getElementById('nr-ed-submit-btn');
+    if (subBtn) afterCommit(function () { subBtn.textContent = 'Publish Editorial Now →'; });
+    if (cancelEdEditBtn) cancelEdEditBtn.hidden = true;
+    if (dirEdForm) afterCommit(function () { dirEdForm.reset(); });
+  }
+  if (cancelEdEditBtn) cancelEdEditBtn.addEventListener('click', resetEditorialFormMode);
+
+  if (dirEdForm) {
+    dirEdForm.addEventListener('submit', guarded(function (e) {
+      e.preventDefault();
+      var editIdEl = document.getElementById('nr-ed-edit-id');
+      var editId = editIdEl ? editIdEl.value.trim() : '';
+      var bodyText = document.getElementById('nr-ed-body').value.trim();
+      if (!bodyText) {
+        afterCommit(function () { document.getElementById('nr-ed-pub-msg').textContent = 'Please write the editorial content first.'; });
+        return;
+      }
+      var authorId = (document.getElementById('nr-ed-author-select') || {}).value || '';
+      var customAuthor = (document.getElementById('nr-ed-author-custom') || {}).value.trim();
+      var authorObj = (typeof newsAuthors !== 'undefined' && authorId) ? newsAuthors[authorId] : null;
+      var resolvedAuthor = customAuthor || (authorObj ? authorObj.name : 'The Rise Editorial Desk');
+      var dateInput = document.getElementById('nr-ed-date');
+      var rtInput = document.getElementById('nr-ed-readtime');
+      var payload = {
+        headline: document.getElementById('nr-ed-headline').value.trim(),
+        dek: document.getElementById('nr-ed-dek').value.trim(),
+        topic: document.getElementById('nr-ed-topic').value || 'Analysis & Insights',
+        badgeClass: 'editorial',
+        authorId: customAuthor ? '' : authorId,
+        author: resolvedAuthor,
+        affiliation: (!customAuthor && authorObj) ? authorObj.institution : 'Opinion & Analysis · The Rise BD',
+        date: dateInput ? dateInput.value.trim() : '',
+        readTime: rtInput ? rtInput.value.trim() : '',
+        image: document.getElementById('nr-ed-image').value.trim(),
+        bodyText: bodyText,
+        sources: ''
+      };
+      var art;
+      if (editId && typeof nr.updatePublishedArticle === 'function') {
+        art = nr.updatePublishedArticle(editId, payload);
+        if (typeof newsArticles !== 'undefined') {
+          var idx = newsArticles.findIndex(function (x) { return x.id === editId; });
+          if (idx !== -1) newsArticles[idx] = art;
+        }
+        afterCommit(function () { document.getElementById('nr-ed-pub-msg').textContent = 'Editorial updated live!'; });
+      } else {
+        art = nr.publishArticleDirect(payload);
+        if (typeof newsArticles !== 'undefined') newsArticles.unshift(art);
+        afterCommit(function () { document.getElementById('nr-ed-pub-msg').textContent = 'Published live to Homepage Editorial!'; });
+      }
+      sbUpsertArticle(art);
+      afterCommit(function () { resetEditorialFormMode(); });
       renderAll();
     }));
   }

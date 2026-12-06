@@ -9,6 +9,16 @@ function escapeHtml(str) {
   });
 }
 
+function formatFromAddress(rawFrom, defaultDisplayName) {
+  const raw = String(rawFrom || '').trim();
+  if (!raw) return `${defaultDisplayName || 'The Rise BD'} <onboarding@resend.dev>`;
+  const match = raw.match(/^(.*?)<([^>]+)>$/);
+  const addr = (match ? match[2] : raw).trim();
+  const existingName = match ? match[1].trim() : '';
+  const displayName = existingName || defaultDisplayName || 'The Rise BD';
+  return `${displayName} <${addr}>`;
+}
+
 async function verifyNewsroomAuth(authHeader) {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice(7).trim();
@@ -66,7 +76,9 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const fromEmail = process.env.RESEND_FROM_EMAIL || 'The Rise BD <onboarding@resend.dev>';
+  const rawFrom = process.env.RESEND_FROM_EMAIL;
+  const newsletterFrom = formatFromAddress(rawFrom, 'The Rise BD Newsletter');
+  const fromEmail = formatFromAddress(rawFrom, 'The Rise BD');
   try {
     let body;
     try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch (_) { throw httpError(400, 'Invalid JSON request.'); }
@@ -107,7 +119,7 @@ module.exports = async function handler(req, res) {
       let sent = 0;
       for (let offset = 0; offset < uniqueRecipients.length; offset += 100) {
       const batchPayload = uniqueRecipients.slice(offset, offset + 100).map((to) => ({
-        from: fromEmail,
+        from: newsletterFrom,
         to: [to],
         subject,
         html
@@ -209,11 +221,13 @@ module.exports = async function handler(req, res) {
 module.exports.notifySubmission = async function (kind, data) {
   const key = process.env.RESEND_API_KEY;
   if (!key) return false;
-  const from = process.env.RESEND_FROM_EMAIL;
-  if (!from) return false;
+  const rawFrom = process.env.RESEND_FROM_EMAIL;
+  if (!rawFrom) return false;
   if (kind === 'newsletter') {
+    const from = formatFromAddress(rawFrom, 'The Rise BD Newsletter');
     await sendResendEmail(key, { from, to: [data.email], subject: 'Welcome to The Rise BD Newsletter', html: '<h1>Welcome to The Rise BD</h1><p>Your subscription has been saved.</p><p>Topics: ' + escapeHtml(data.topics.join(', ')) + '</p>' });
   } else if (kind === 'inquiry' && data.slot === 'General Contact Message') {
+    const from = formatFromAddress(rawFrom, 'The Rise BD');
     await sendResendEmail(key, { from, to: [process.env.CONTACT_INBOX_EMAIL || 'hello@therisebd.com'], subject: 'New contact message — The Rise BD', html: '<p>From: ' + escapeHtml(data.name) + ' (' + escapeHtml(data.company) + ')</p><p>' + escapeHtml(data.message) + '</p>' });
   }
   return true;

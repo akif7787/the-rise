@@ -19,7 +19,7 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
        const list=rows[op.table] ||= [],key=op.conflict==='key'?'key':'id',id=op.method==='POST'?op.data[key]:op.id,index=list.findIndex(x=>x[key]===id);
        if(op.method==='DELETE'){if(index>=0)list.splice(index,1);}
        else if(index>=0)Object.assign(list[index],op.data);
-       else if(op.method==='POST')list.push({...op.data});
+       else if(op.method==='POST')list.unshift({...op.data});
       }
       rows.site_content_version=[{revision:(rows.site_content_version?.[0]?.revision||0)+1}];
      }
@@ -162,7 +162,9 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   const dispatchRows={news_articles:Array.from({length:5},(_,i)=>({...art,id:'dispatch-'+i,headline:['Research and innovation from Bangladesh, told by the people behind it','A new generation takes its ideas beyond the classroom','Building opportunities for young researchers','The people shaping tomorrow'][i%4],dek:i?'Brief newsroom summary.':'<p>Discover <strong>new research</strong> &amp; the people making it happen.</p>',image_url:i%2?'nasir .jpg':'akif-profile.jpg'})),site_settings:[{key:'ambassadorCirculars',value:[{id:'campus-call',title:'The Campus Voice',campus:'Open to university students',description:'Represent The Rise on your campus and share the stories that deserve to be heard.'}]}]};
   const t=await setup({rows:dispatchRows});await t.goto('index.html');
   assert.equal(await t.page.locator('#home-dispatch-list li').count(),3);assert.match(await t.page.locator('#home-dispatch-title a').getAttribute('href'),/dispatch-0$/);assert.equal(await t.page.locator('.home-dispatch-summary p').innerText(),'Discover new research & the people making it happen.');
-  assert.ok(await t.page.evaluate(()=>!!(document.querySelector('.hero').compareDocumentPosition(document.getElementById('home-news-dispatch'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(document.getElementById('home-news-dispatch').compareDocumentPosition(document.getElementById('rise-select'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.ok(await t.page.evaluate(()=>!!(document.querySelector('.hero').compareDocumentPosition(document.querySelector('.news-ticker-bar'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(document.querySelector('.news-ticker-bar').compareDocumentPosition(document.getElementById('rise-select'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(document.getElementById('rise-select').compareDocumentPosition(document.getElementById('home-news-dispatch'))&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(document.getElementById('home-news-dispatch').compareDocumentPosition(document.getElementById('editors-pick'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.match(await t.page.locator('#home-ticker-track').innerText(),/Research and innovation from Bangladesh/);
+  await t.page.locator('.news-ticker-bar').screenshot({path:'/tmp/rise-hero-ticker.png'});
   for(const width of [320,390,700,768,1024,1470]){await t.page.setViewportSize({width,height:1000});await t.page.locator('#home-news-dispatch').scrollIntoViewIfNeeded();assert.ok(await t.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'dispatch overflow '+width);if(width===1470)await t.page.locator('#home-news-dispatch').screenshot({path:'/tmp/rise-home-dispatch-desktop.png'});if(width===390)await t.page.locator('#home-news-dispatch').screenshot({path:'/tmp/rise-home-dispatch-mobile.png'});}
   await t.page.locator('.home-dispatch-join').click();await t.page.waitForFunction(()=>window.__RiseReady===true);await t.page.waitForFunction(()=>document.getElementById('amb-track')?.value==='The Campus Voice');
   await t.goto('index.html');dispatchRows.news_articles[0].headline='Updated homepage lead';await t.page.evaluate(()=>RiseSupabase.pullPublicContent());assert.equal(await t.page.locator('#home-dispatch-title').innerText(),'Updated homepage lead');
@@ -330,6 +332,72 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.deepEqual(t.errors,[]);await t.context.close();
  }
  console.log('PASS: The Rise Select strictly obeys Admin curation, ordering, clearing, and live sync');
+ {
+  const t=await setup({rows:{news_articles:[art],spotlights:[story]}});
+  await t.page.route('https://rise.test/api/submit',route=>route.fulfill({status:201,contentType:'application/json',body:'{"ok":true,"id":"sub-1"}'}));
+  await t.goto('index.html');
+  await t.page.locator('#newsletter-form input[type="email"]').fill('reader@example.invalid');
+  await t.page.locator('#newsletter-form button[type="submit"]').click();
+  await t.page.locator('#nl-confirm-modal').waitFor({state:'visible',timeout:4000});
+  assert.match(await t.page.locator('#nl-confirm-modal').innerText(),/reader@example\.invalid/);
+  await t.page.locator('#nl-confirm-modal').screenshot({path:'/tmp/rise-nl-popup.png'});
+  await t.page.locator('.nl-confirm-done').click();
+  await t.page.locator('#nl-confirm-modal').waitFor({state:'hidden',timeout:4000});
+  await t.goto('articles.html');
+  await t.page.locator('#articles-nl-email').fill('newsreader@example.invalid');
+  await t.page.locator('#articles-newsletter-form button[type="submit"]').click();
+  await t.page.locator('#nl-confirm-modal').waitFor({state:'visible',timeout:4000});
+  assert.match(await t.page.locator('#nl-confirm-modal').innerText(),/newsreader@example\.invalid/);
+  await t.page.locator('.nl-confirm-close').click();
+  await t.page.locator('#nl-confirm-modal').waitFor({state:'hidden',timeout:4000});
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: newsletter subscription confirmation popup works on homepage and articles page');
+ {
+  const edSeed = [
+    {...art,id:'ed-2',badge_class:'editorial',topic:'Opinion & Commentary',headline:'The Fire That Outlived the Office',author:'Rafia Jahan',read_time:'10 min read',image_url:'nasir .jpg'},
+    {...art,id:'ed-3',badge_class:'editorial',topic:'Industry Perspective',headline:'When an AI Summit Becomes an API Summit',author:'Amirul Sizan',read_time:'5 min read',image_url:'akif-profile.jpg'},
+    {...art,id:'ed-4',badge_class:'editorial',topic:'Opinion & Commentary',headline:'Nov 7: The Revolt that Overturned the Post-71 Failures',author:'Anjum Shahriar',read_time:'11 min read',image_url:'nasir .jpg'},
+    {...art,id:'ed-5',badge_class:'editorial',topic:'Industry Perspective',headline:'Modern Slavery: How global brands make billions extorting Bangladeshi workers',author:'Sheikh Zihad',read_time:'9 min read',image_url:'akif-profile.jpg'}
+  ];
+  const edRows = {news_articles:[{...art,id:'reg-news-1',headline:'Regular Research News Item'},...edSeed],spotlights:[story]};
+  const t = await setup({admin:true,rows:edRows,width:1280});
+  await t.goto('newsroom-secret.html');
+  assert.equal(await t.page.locator('#nr-pill-articles').innerText(),'1');
+  assert.equal(await t.page.locator('#nr-pill-editorial').innerText(),'4');
+  await t.page.locator('[data-nr-tab="editorial"]').first().click();
+  await t.page.locator('#nr-ed-headline').fill('Is America Turning Its Back on Israel?');
+  await t.page.locator('#nr-ed-dek').fill('America\'s relationship with Israel is becoming increasingly contentious. Israel, that once enjoyed broad bipartisan support, is now finding itself at the center of an unusually uncomfortable American debate.');
+  await t.page.locator('#nr-ed-topic').selectOption('Analysis & Insights');
+  await t.page.locator('#nr-ed-readtime').fill('9 min read');
+  await t.page.locator('#nr-ed-author-custom').fill('Sheikh Zihad');
+  await t.page.locator('#nr-ed-body').fill('Full analytical essay body discussing shifting geopolitical realities.');
+  await t.page.locator('#nr-ed-submit-btn').click();
+  await t.page.waitForFunction(()=>document.getElementById('nr-pill-editorial')?.textContent==='5');
+  assert.equal(await t.page.locator('#nr-pill-articles').innerText(),'1');
+
+  await t.goto('index.html');
+  assert.ok(await t.page.evaluate(()=>!!(document.getElementById('editors-pick').compareDocumentPosition(document.getElementById('home-editorial'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+  assert.equal(await t.page.locator('#home-editorial .ed-lead-highlight').innerText(),'Analysis & Insights · Is America Turning Its Back on Israel?');
+  assert.equal(await t.page.locator('#home-editorial .ed-row').count(),4);
+  assert.equal(await t.page.locator('#home-dispatch-title').innerText(),'Regular Research News Item');
+  assert.ok(!(await t.page.locator('#home-news-dispatch').innerText()).includes('Is America Turning Its Back on Israel?'));
+
+  await t.page.locator('#home-editorial').scrollIntoViewIfNeeded();
+  await t.page.locator('#home-editorial').screenshot({path:'/tmp/rise-editorial-section.png'});
+  await t.page.setViewportSize({width:390,height:844});
+  await t.page.locator('#home-editorial').scrollIntoViewIfNeeded();
+  assert.ok(await t.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'editorial mobile overflow');
+  await t.page.locator('#home-editorial').screenshot({path:'/tmp/rise-editorial-mobile.png'});
+
+  await t.page.setViewportSize({width:1280,height:900});
+  await t.page.locator('#home-editorial .ed-all-link').click();
+  await t.page.waitForFunction(()=>window.__RiseReady===true);
+  assert.equal(await t.page.locator('#newsroom-title').innerText(),'Editorial, Opinion & Analysis.');
+  assert.equal(await t.page.locator('#news-grid .news-card').count(),5);
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: dedicated Editorial dashboard tab, homepage Bongo-Wiki layout below Spotlights, and editorial archive view work');
 
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

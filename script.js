@@ -636,6 +636,69 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+/* Newsletter Subscription Confirmation Popup */
+function showNewsletterSuccessPopup(email, topics, warning) {
+  var existing = document.getElementById('nl-confirm-modal');
+  if (existing) existing.remove();
+
+  var overlay = document.createElement('div');
+  overlay.id = 'nl-confirm-modal';
+  overlay.className = 'nl-confirm-overlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'nl-confirm-heading');
+
+  var card = document.createElement('div');
+  card.className = 'nl-confirm-card';
+
+  var closeX = document.createElement('button');
+  closeX.type = 'button';
+  closeX.className = 'nl-confirm-close';
+  closeX.setAttribute('aria-label', 'Close confirmation popup');
+  closeX.textContent = '✕';
+
+  var badge = textElement('span', '✓ SUBSCRIPTION CONFIRMED', 'nl-confirm-badge');
+  var heading = document.createElement('h3');
+  heading.id = 'nl-confirm-heading';
+  heading.textContent = 'You’re subscribed to The Rise BD Newsletter.';
+
+  var bodyText = document.createElement('p');
+  bodyText.className = 'nl-confirm-text';
+  bodyText.append(
+    textElement('strong', String(email || '')),
+    document.createTextNode(' has been added to The Rise BD Newsletter.')
+  );
+
+  var topicList = Array.isArray(topics) && topics.length ? topics.join(' · ') : 'Latest Stories';
+  var metaLine = textElement('p', 'Topics: ' + topicList, 'nl-confirm-topics');
+  var inboxNote = textElement(
+    'p',
+    warning || 'Please check your inbox for a welcome confirmation email from The Rise BD Newsletter.',
+    'nl-confirm-note'
+  );
+
+  var doneBtn = textElement('button', 'Done', 'button navy nl-confirm-done');
+  doneBtn.type = 'button';
+
+  function closeModal() {
+    document.removeEventListener('keydown', onKeyDown);
+    overlay.remove();
+  }
+  function onKeyDown(ev) {
+    if (ev.key === 'Escape') closeModal();
+  }
+
+  closeX.addEventListener('click', closeModal);
+  doneBtn.addEventListener('click', closeModal);
+  overlay.addEventListener('click', function (ev) { if (ev.target === overlay) closeModal(); });
+  document.addEventListener('keydown', onKeyDown);
+
+  card.append(closeX, badge, heading, bodyText, metaLine, inboxNote, doneBtn);
+  overlay.append(card);
+  document.body.append(overlay);
+  doneBtn.focus();
+}
+
 /* Newsletter form */
 const newsletterForm = select('#newsletter-form');
 if (newsletterForm) {
@@ -643,14 +706,19 @@ if (newsletterForm) {
     event.preventDefault();
     if (!event.currentTarget.reportValidity()) return;
     const emailInput = event.currentTarget.querySelector('input[type="email"]');
+    const submittedEmail = emailInput ? emailInput.value.trim() : '';
     const chosenTopics = [...document.querySelectorAll('#nl-topic-cards input[name="nl-topic"]:checked')].map((cb) => cb.value);
+    const activeTopics = chosenTopics.length ? chosenTopics : ['Latest Stories'];
+    let subscribed = null;
     if (emailInput && window.RiseNewsroom) {
-      try { var subscribed = await window.RiseNewsroom.addSubscriber(emailInput.value, window.RisePagePath(), chosenTopics); }
+      try { subscribed = await window.RiseNewsroom.addSubscriber(submittedEmail, window.RisePagePath(), activeTopics); }
       catch (err) { select('#newsletter-success').textContent = err.message; return; }
     }
+    const warningMsg = subscribed && typeof subscribed === 'object' ? (subscribed.warning || '') : '';
     const successEl = select('#newsletter-success');
-    if (successEl) successEl.textContent = subscribed.warning || 'Thanks! Your subscription has been saved.';
+    if (successEl) successEl.textContent = warningMsg || 'Thanks! Your subscription has been saved.';
     newsletterForm.reset();
+    showNewsletterSuccessPopup(submittedEmail, activeTopics, warningMsg);
   });
 }
 
@@ -1594,8 +1662,9 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     if (filtersBox) filtersBox.replaceChildren();
     campus.replaceChildren();
     campus.hidden = true;
-    section.hidden = newsArticles.length === 0;
-    if (!newsArticles.length) return;
+    const dispatchPool = newsArticles.filter(a => a && a.badgeClass !== 'editorial');
+    section.hidden = dispatchPool.length === 0;
+    if (!dispatchPool.length) return;
 
     const articleUrl = article => 'article.html?id=' + encodeURIComponent(article.id);
     function cover(article, className) {
@@ -1613,9 +1682,9 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
 
     // Topic filter chips matching screenshot top-right bar
     const defaultTopics = ['Tech', 'Business', 'Youth', 'Culture', 'Sports'];
-    const dynamicTopics = Array.from(new Set(newsArticles.map(a => String(a.topic || '').trim()).filter(Boolean)));
+    const dynamicTopics = Array.from(new Set(dispatchPool.map(a => String(a.topic || '').trim()).filter(Boolean)));
     const topicsToShow = dynamicTopics.length >= 2 ? dynamicTopics.slice(0, 5) : defaultTopics;
-    if (activeTopicFilter && !newsArticles.some(a => String(a.topic || '').toLowerCase() === activeTopicFilter.toLowerCase())) {
+    if (activeTopicFilter && !dispatchPool.some(a => String(a.topic || '').toLowerCase() === activeTopicFilter.toLowerCase())) {
       activeTopicFilter = '';
     }
     if (filtersBox) {
@@ -1634,9 +1703,9 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     }
 
     const visibleArticles = activeTopicFilter
-      ? newsArticles.filter(a => String(a.topic || '').toLowerCase().includes(activeTopicFilter.toLowerCase()))
-      : newsArticles;
-    const displayList = visibleArticles.length ? visibleArticles : newsArticles;
+      ? dispatchPool.filter(a => String(a.topic || '').toLowerCase().includes(activeTopicFilter.toLowerCase()))
+      : dispatchPool;
+    const displayList = visibleArticles.length ? visibleArticles : dispatchPool;
 
     // 1. Lead story (left column)
     const lead = displayList[0];
@@ -1777,7 +1846,28 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
   const midAdEl = select('#articles-mid-ad');
   const railBox = select('.news-briefs-rail');
 
+  const isEditorialView = new URLSearchParams(window.location.search).get('view') === 'editorial';
+  const getPool = () => newsArticles.filter((a) => isEditorialView ? (a && a.badgeClass === 'editorial') : (a && a.badgeClass !== 'editorial'));
   let activeTopic = 'All';
+
+  if (isEditorialView) {
+    document.title = 'Editorial & Opinion — The Rise';
+    const nrTitle = select('#newsroom-title');
+    if (nrTitle) nrTitle.innerHTML = 'Editorial, Opinion &amp; Analysis<span class="amber-dot">.</span>';
+    const nrEye = select('.newsroom-header .eyebrow');
+    if (nrEye) nrEye.textContent = 'OPINION & ANALYSIS · THE RISE EDITORIAL DESK';
+    const nrSub = select('.newsroom-sub');
+    if (nrSub) nrSub.textContent = 'Long-form essays, industry perspectives, and policy commentary curated by our editorial desk.';
+    const secTitle = select('#all-articles-title');
+    if (secTitle) secTitle.textContent = 'PUBLISHED EDITORIALS';
+    const filterWrap = select('#news-filters');
+    if (filterWrap) {
+      filterWrap.innerHTML = ['All', 'Analysis & Insights', 'Opinion & Commentary', 'Industry Perspective', 'Policy Essay', 'Op-Ed'].map(function (cat, i) {
+        return '<button class="filter-chip' + (i === 0 ? ' active' : '') + '" type="button" data-news-cat="' + RiseEscape(cat) + '" aria-pressed="' + (i === 0 ? 'true' : 'false') + '">' + RiseEscape(cat) + '</button>';
+      }).join('');
+    }
+  }
+  const activeFilterBtns = [...document.querySelectorAll('[data-news-cat]')];
 
   function buildNewsCard(article) {
     const card = document.createElement('article');
@@ -1817,8 +1907,9 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
   }
 
   function renderLeadAndRail() {
-    if (leadSlot && newsArticles[0]) {
-      const lead = newsArticles[0];
+    const pool = getPool();
+    if (leadSlot && pool[0]) {
+      const lead = pool[0];
       const leadCard = document.createElement('article');
       leadCard.className = 'news-lead-card';
 
@@ -1852,7 +1943,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
 
     if (railList) {
       railList.replaceChildren();
-      const railItems = newsArticles.slice(1, 4);
+      const railItems = pool.slice(1, 4);
       if (railBox) railBox.hidden = railItems.length === 0;
       railItems.forEach((art) => {
         const item = document.createElement('a');
@@ -1887,15 +1978,16 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
   }
 
   function renderNewsroom() {
+    const pool = getPool();
     const launchEl = select('#news-launch-state');
-    if (newsArticles.length === 0) {
+    if (pool.length === 0) {
       if (frontSec) frontSec.hidden = true;
       if (emptyEl) emptyEl.hidden = true;
       if (launchEl) launchEl.hidden = false;
       if (midAdEl) midAdEl.hidden = true;
       grid.replaceChildren();
-      if (countEl) countEl.textContent = '0 published articles yet';
-      filterBtns.forEach((btn) => {
+      if (countEl) countEl.textContent = isEditorialView ? '0 published editorials yet' : '0 published articles yet';
+      activeFilterBtns.forEach((btn) => {
         const active = btn.dataset.newsCat === activeTopic;
         btn.classList.toggle('active', active);
         btn.setAttribute('aria-pressed', String(active));
@@ -1908,7 +2000,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     const filtering = activeTopic !== 'All' || Boolean(q);
     if (frontSec) frontSec.hidden = filtering;
 
-    const matches = newsArticles.filter((art) => {
+    const matches = pool.filter((art) => {
       const catOk = activeTopic === 'All' || art.topic === activeTopic;
       const hay = `${art.headline} ${art.dek} ${art.topic} ${art.author} ${art.body.join(' ')}`.toLocaleLowerCase();
       return catOk && (!q || hay.includes(q));
@@ -1929,10 +2021,11 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     if (countEl) {
       const topicSuffix = activeTopic === 'All' ? '' : ` in ${activeTopic}`;
       const querySuffix = q ? ` for “${searchEl.value.trim()}”` : '';
-      countEl.textContent = `Showing ${matches.length} ${matches.length === 1 ? 'article' : 'articles'}${topicSuffix}${querySuffix}`;
+      const noun = isEditorialView ? (matches.length === 1 ? 'editorial' : 'editorials') : (matches.length === 1 ? 'article' : 'articles');
+      countEl.textContent = `Showing ${matches.length} ${noun}${topicSuffix}${querySuffix}`;
     }
 
-    filterBtns.forEach((btn) => {
+    activeFilterBtns.forEach((btn) => {
       const active = btn.dataset.newsCat === activeTopic;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
@@ -1947,12 +2040,16 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       if (!event.currentTarget.reportValidity()) return;
       const emailInput = select('#articles-nl-email');
       const statusEl = select('#articles-nl-status');
+      const submittedEmail = emailInput ? emailInput.value.trim() : '';
       const chosen = [...articlesNlForm.querySelectorAll('input[name="art-nl-topic"]:checked')].map((cb) => cb.value);
+      const activeTopics = chosen.length ? chosen : ['Latest Stories'];
       if (emailInput && window.RiseNewsroom) {
         try {
-          const subscribed = await window.RiseNewsroom.addSubscriber(emailInput.value, window.RisePagePath(), chosen);
-          if (statusEl) statusEl.textContent = subscribed.warning || 'Thanks! Your subscription has been saved.';
+          const subscribed = await window.RiseNewsroom.addSubscriber(submittedEmail, window.RisePagePath(), activeTopics);
+          const warningMsg = subscribed && typeof subscribed === 'object' ? (subscribed.warning || '') : '';
+          if (statusEl) statusEl.textContent = warningMsg || 'Thanks! Your subscription has been saved.';
           articlesNlForm.reset();
+          showNewsletterSuccessPopup(submittedEmail, activeTopics, warningMsg);
         } catch (err) {
           if (statusEl) statusEl.textContent = err.message || 'Unable to save subscription right now.';
         }
@@ -1960,7 +2057,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     });
   }
 
-  filterBtns.forEach((btn) => {
+  activeFilterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       activeTopic = btn.dataset.newsCat || 'All';
       renderNewsroom();
@@ -2962,15 +3059,50 @@ window.addEventListener('load', function () {
     }
   }
 
-  /* 5. Breaking News / Ticker Bar Hydration */
+  /* 5. TV-Style Slow English Latest News Headlines Ticker */
   var tickerTrack = document.querySelector('.ticker-track');
-  if (tickerTrack && Array.isArray(state.tickerItems) && state.cloudLoaded.site_settings) {
-    var doubleItems = state.tickerItems.concat(state.tickerItems);
-    tickerTrack.innerHTML = doubleItems.map(function (t) {
-      var s = document.createElement('span');
-      s.textContent = t;
-      return s.outerHTML;
-    }).join('');
+  if (tickerTrack) {
+    var tickerEntries = [];
+    if (typeof newsArticles !== 'undefined' && Array.isArray(newsArticles)) {
+      newsArticles.filter(function (a) { return a && a.badgeClass !== 'editorial'; }).forEach(function (art) {
+        var hl = String(art && art.headline || '').trim();
+        if (!hl || /[\u0980-\u09FF]/.test(hl)) return;
+        tickerEntries.push({
+          text: (art.topic ? String(art.topic).toUpperCase() + ' · ' : '') + hl,
+          href: 'article.html?id=' + encodeURIComponent(art.id)
+        });
+      });
+    }
+    if (Array.isArray(state.tickerItems) && state.tickerItems.length) {
+      state.tickerItems.forEach(function (t) {
+        var cleanT = String(t || '').trim();
+        if (cleanT && !/[\u0980-\u09FF]/.test(cleanT)) {
+          tickerEntries.push({ text: cleanT, href: 'articles.html' });
+        }
+      });
+    }
+    if (!tickerEntries.length && typeof stories !== 'undefined' && Array.isArray(stories)) {
+      stories.slice(0, 5).forEach(function (st) {
+        var label = String(st && (st.headline || (st.name + ' — ' + st.achievement)) || '').trim();
+        if (label && !/[\u0980-\u09FF]/.test(label)) {
+          tickerEntries.push({
+            text: (st.category ? String(st.category).toUpperCase() + ' · ' : '') + label,
+            href: 'story.html?id=' + encodeURIComponent(st.id)
+          });
+        }
+      });
+    }
+    if (tickerEntries.length) {
+      var half = tickerEntries.slice();
+      while (half.length < 6) { half = half.concat(tickerEntries); }
+      var loopItems = half.concat(half);
+      tickerTrack.innerHTML = loopItems.map(function (entry) {
+        return '<a class="ticker-item" href="' + RiseEscape(entry.href) + '">' +
+          '<span class="ticker-sep" aria-hidden="true">✦</span>' +
+          '<span>' + RiseEscape(entry.text) + '</span>' +
+        '</a>';
+      }).join('');
+    }
   }
 
   document.querySelectorAll('[data-ad-placement],[data-article-sidebar-ad]').forEach(function (slot) { slot.hidden = true; slot.replaceChildren(); slot.onclick = null; delete slot.dataset.cloudAd; });
@@ -3323,7 +3455,7 @@ window.addEventListener('load', function () {
   if (npBody) {
     var npItems = [];
     if (typeof newsArticles !== 'undefined') {
-      newsArticles.slice(0, 3).forEach(function (a) {
+      newsArticles.filter(function (a) { return a && a.badgeClass !== 'editorial'; }).slice(0, 3).forEach(function (a) {
         npItems.push({
           kicker: (a.topic || 'Newsroom') + ' · Article',
           headline: a.headline || 'Latest Report',
@@ -3466,6 +3598,63 @@ window.addEventListener('load', function () {
           '</div>' +
         '</div>' +
         subHtml;
+    }
+  }
+
+  /* 3. Editorial Section (Bongo Wiki-matched Lead Highlight Card + 4 Stacked Rows, below Spotlights) */
+  var edRoot = document.getElementById('home-editorial-body');
+  if (edRoot && typeof newsArticles !== 'undefined') {
+    var edItems = newsArticles.filter(function (a) { return a && a.badgeClass === 'editorial'; });
+    if (!edItems.length) {
+      edRoot.innerHTML =
+        '<div class="ed-empty-box">' +
+          '<p>No editorial pieces published yet. Upload or publish an editorial from the Newsroom Editorial page to display it here.</p>' +
+          '<a class="ed-empty-btn" href="articles.html?view=editorial">Open Editorials <span aria-hidden="true">→</span></a>' +
+        '</div>';
+    } else {
+      var edLead = edItems[0];
+      var edLeadHref = 'article.html?id=' + encodeURIComponent(edLead.id);
+      var edLeadTopic = edLead.topic || 'Analysis & Insights';
+      var edLeadDek = RisePlainText(edLead.dek || (Array.isArray(edLead.body) ? edLead.body[0] : ''), 260);
+      var edLeadAuthor = edLead.author || 'The Rise Editorial Desk';
+      var edLeadRead = edLead.readTime || '5 min read';
+
+      var edSide = edItems.slice(1, 5);
+      var sideHtml = edSide.length
+        ? '<div class="ed-list">' + edSide.map(function (it) {
+            var itHref = 'article.html?id=' + encodeURIComponent(it.id);
+            var itTopic = it.topic || 'Opinion & Commentary';
+            var itImg = it.image || '';
+            var itAuthor = it.author || 'The Rise Editorial Desk';
+            var itRead = it.readTime || '5 min read';
+            var thumb = itImg
+              ? '<img src="' + RiseEscape(RiseSafeMediaUrl(itImg)) + '" alt="' + RiseEscape(it.headline || '') + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\'">'
+              : '<span class="ed-row-mono">TR</span>';
+            return '<a class="ed-row" href="' + itHref + '">' +
+              '<span class="ed-row-thumb">' + thumb + '</span>' +
+              '<div class="ed-row-copy">' +
+                '<p class="ed-row-title"><span class="ed-row-kicker">' + RiseEscape(itTopic) + ' · </span><strong>' + RiseEscape(it.headline || '') + '</strong></p>' +
+                '<p class="ed-row-meta"><strong>' + RiseEscape(itAuthor) + '</strong><span class="ed-dot" aria-hidden="true">·</span><span>' + RiseEscape(itRead) + '</span></p>' +
+              '</div>' +
+            '</a>';
+          }).join('') + '</div>'
+        : '';
+
+      edRoot.innerHTML =
+        '<div class="ed-grid' + (edSide.length ? '' : ' ed-grid-single') + '">' +
+          '<article class="ed-lead-card">' +
+            '<div>' +
+              '<div class="ed-lead-title-wrap">' +
+                '<a class="ed-lead-link" href="' + edLeadHref + '">' +
+                  '<span class="ed-lead-highlight"><span class="ed-lead-kicker">' + RiseEscape(edLeadTopic) + ' · </span>' + RiseEscape(edLead.headline || '') + '</span>' +
+                '</a>' +
+              '</div>' +
+              (edLeadDek ? '<p class="ed-lead-dek">' + RiseEscape(edLeadDek) + '</p>' : '') +
+            '</div>' +
+            '<div class="ed-lead-footer"><strong>' + RiseEscape(edLeadAuthor) + '</strong><span class="ed-dot" aria-hidden="true">·</span><span>' + RiseEscape(edLeadRead) + '</span></div>' +
+          '</article>' +
+          sideHtml +
+        '</div>';
     }
   }
 });
