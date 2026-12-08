@@ -1529,15 +1529,23 @@ const newsAuthors = {
     name: 'Nasir Uddin',
     photo: 'team-nasir.jpg',
     location: 'Dhaka, Bangladesh',
-    role: 'Content Executive — The Rise',
-    tagline: 'Content Executive, OSH Researcher & Community Feature Curator',
-    bio: 'Nasir Uddin serves as Content Executive at The Rise, where he curates achiever spotlights, reviews community nominations, and helps shape research-backed storytelling. He is also an occupational safety and health researcher who earned First Prize at the 2nd Annual International OSH Research Conference 2026.',
+    role: 'Content Executive — The Rise | BM&DC-Registered Medical Assistant & Public Health Professional',
+    tagline: 'Public Health Professional, Volunteer Coordinator & Community Feature Curator',
+    bio: 'Healthcare and public health professional with 6+ years of experience in clinical support, TB control, epidemic response, and maternal & child health, alongside serving as Content Executive at The Rise. Demonstrated success in screening 24,500+ presumptive TB cases, confirming and referring 262 patients, and supporting 10,000+ households during COVID-19 interventions. Proficient in EHR, KoboToolbox, and ODK systems, with BLS, ACLS, PALS, and GCP certifications.',
     history: [
-      'Content Executive — The Rise Newsroom & Editorial Desk',
-      'First Prize — Research Paper Presentation, 2nd Annual International OSH Research Conference 2026',
-      'Research & Feature Curator — Community Achievements & Public Policy Stories'
+      'Content Executive — The Rise Newsroom & Editorial Desk (Achiever Spotlights & Research Storytelling)',
+      'Programme Field Assistant — icddr,b, Dhaka (Jan 2026 – Present): TB screening, diagnostic referrals, digital records & NGO/health authority coordination',
+      'Medical Assistant (Part-Time) & Volunteer Coordinator — Global Street Connect, Dhaka (Apr 2025 – Present): 30+ mobile medical camps, first aid & community outreach',
+      'Community Health Assistant (Vaccine Research Project) — icddr,b, Dhaka (Oct 2025 – Dec 2025): Child enrollment, health screening & adverse event reporting',
+      'Medical Assistant (Part-Time) — Central Hospital, Senbag (Dec 2024 – Jun 2025): Physician assistance, patient care & clinical reporting',
+      'Programme Field Assistant (USAID-funded ACTB Project) — icddr,b (May 2024 – Apr 2025): Screened 24,500+ presumptive TB cases, confirming 232 TB patients',
+      'Community Support Team — FAO Bangladesh, Dhaka (Feb 2020 – Jul 2022): COVID-19 syndromic surveillance reaching 10,000+ households',
+      'Clinical Internships & Training — Senbag Upazila Health Complex (2024), Narsingdi Sadar Hospital (2023–2024), Dhaka Medical College & Hospital (2022–2023), BIHS General Hospital (2022)',
+      'Education — Bachelor of Public Health (BPH), Canadian University of Bangladesh (Ongoing); Diploma in Medical Faculty (DMF), Trauma Center Medical Institute (2022)',
+      'Certifications & Languages — GCP (NIDA, 2025), Stop the Bleed (2025), CCC-TOT (IOM UN Migration, 2025), BLS/ACLS/PALS (NHCPS); fluent in English, Bengali, Chittagong & Rohingya'
     ],
     links: [
+      { label: 'LinkedIn Profile', url: 'https://www.linkedin.com/in/nasir-medicalassistant/' },
       { label: 'Explore Spotlights', url: 'spotlights.html' }
     ]
   }
@@ -2785,14 +2793,19 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       name: 'Nasir Uddin',
       photo: 'team-nasir.jpg',
       location: 'Dhaka, Bangladesh',
-      role: 'Content Executive — The Rise',
-      bio: 'Nasir Uddin serves as Content Executive at The Rise, where he curates achiever spotlights, reviews community nominations, and helps shape research-backed storytelling. He is also an occupational safety and health researcher who earned First Prize at the 2nd Annual International OSH Research Conference 2026.',
+      role: 'Content Executive — The Rise | BM&DC-Registered Medical Assistant & Public Health Professional',
+      bio: 'Healthcare and public health professional with 6+ years of experience in clinical support, TB control, epidemic response, and maternal & child health, alongside serving as Content Executive at The Rise. Demonstrated success in screening 24,500+ presumptive TB cases, confirming and referring 262 patients, and supporting 10,000+ households during COVID-19 interventions.',
       history: [
         'Content Executive — The Rise Newsroom & Editorial Desk',
-        'First Prize — Research Paper Presentation, 2nd Annual International OSH Research Conference 2026',
-        'Research & Feature Curator — Community Achievements & Public Policy Stories'
+        'Programme Field Assistant — icddr,b, Dhaka (Jan 2026 – Present)',
+        'Medical Assistant & Volunteer Coordinator — Global Street Connect, Dhaka (Apr 2025 – Present)',
+        'Community Health Assistant (Vaccine Research Project) — icddr,b (Oct 2025 – Dec 2025)',
+        'Programme Field Assistant (USAID ACTB Project) — icddr,b (May 2024 – Apr 2025)',
+        'Community Support Team — FAO Bangladesh (Feb 2020 – Jul 2022)',
+        'Education — BPH, Canadian University of Bangladesh (Ongoing); DMF, Trauma Center Medical Institute (2022)'
       ],
       links: [
+        { label: 'LinkedIn Profile', url: 'https://www.linkedin.com/in/nasir-medicalassistant/' },
         { label: 'Explore Spotlights', url: 'spotlights.html' }
       ]
     }

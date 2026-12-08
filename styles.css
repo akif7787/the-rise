@@ -3369,3 +3369,21 @@ html #main #home-news-dispatch .home-dispatch-join{background:#91e0d5!important;
 html #main #home-news-dispatch .home-dispatch-filter-btn:hover,
 html #main #home-news-dispatch .home-dispatch-join:hover{background:#b4efe6!important;color:#092a32!important}
 html #main #home-news-dispatch :is(a,button):focus-visible{outline-color:#aaf3df}
+
+.masthead-logo {
+  height: clamp(54px, 7.5vw, 96px);
+  width: auto;
+  max-width: min(360px, 78vw);
+  margin-inline: auto;
+  display: block;
+  object-fit: contain;
+  background: transparent;
+}
+
+.hover-nav-logo-img {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  background: transparent;
+}
