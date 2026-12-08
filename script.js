@@ -756,23 +756,21 @@ function buildEditorialTrustNote() {
   function createSponsoredBanner(variantClass, sizeLabel, titleText, descText, ctaText) {
     const ad = document.createElement('a');
     ad.className = `ad-slot ${variantClass}`;
-    ad.href = 'https://uplcm.com/4/12335958';
-    ad.target = '_blank';
-    ad.rel = 'noopener noreferrer';
-    ad.setAttribute('aria-label', 'Sponsored partner offer');
+    ad.href = 'advertise.html';
+    ad.setAttribute('aria-label', 'Ad Placement Here — Rent this ad space');
     const row = document.createElement('div');
     row.className = 'ad-camp-row';
     const copy = document.createElement('div');
     copy.className = 'ad-camp-copy';
     copy.append(
-      textElement('span', 'SPONSORED', 'ad-label'),
+      textElement('span', 'AD PLACEMENT HERE', 'ad-label'),
       textElement('span', sizeLabel, 'ad-size'),
-      textElement('p', titleText, 'ad-title'),
-      textElement('p', descText, 'ad-text')
+      textElement('p', 'Rent This Ad Space on The Rise', 'ad-title'),
+      textElement('p', 'Available for brands, courses, and sponsors — book this slot for your campaign.', 'ad-text')
     );
     const contact = document.createElement('div');
     contact.className = 'ad-contact';
-    contact.append(textElement('span', ctaText, 'ad-button ad-cta'));
+    contact.append(textElement('span', 'Rent This Space →', 'ad-button ad-cta'));
     row.append(copy, contact);
     ad.append(row);
     return ad;
@@ -1623,18 +1621,16 @@ const newsArticles = [
 function createSponsoredAdCard(variantClass, sizeLabel, titleText, descText, ctaText) {
   const ad = document.createElement('a');
   ad.className = `ad-slot ${variantClass}`;
-  ad.href = 'https://uplcm.com/4/12335958';
-  ad.target = '_blank';
-  ad.rel = 'noopener noreferrer';
-  ad.setAttribute('aria-label', 'Sponsored partner offer');
+  ad.href = 'advertise.html';
+  ad.setAttribute('aria-label', 'Ad Placement Here — Rent this ad space');
   const contact = document.createElement('div');
   contact.className = 'ad-contact';
-  contact.append(textElement('span', ctaText, 'ad-button ad-cta'));
+  contact.append(textElement('span', 'Rent This Space →', 'ad-button ad-cta'));
   ad.append(
-    textElement('span', 'SPONSORED', 'ad-label'),
+    textElement('span', 'AD PLACEMENT HERE', 'ad-label'),
     textElement('span', sizeLabel, 'ad-size'),
-    textElement('p', titleText, 'ad-title'),
-    textElement('p', descText, 'ad-text'),
+    textElement('p', 'Rent This Ad Space on The Rise', 'ad-title'),
+    textElement('p', 'Available for brands, courses, and sponsors — book this slot for your campaign.', 'ad-text'),
     contact
   );
   return ad;

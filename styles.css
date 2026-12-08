@@ -3335,6 +3335,20 @@ html[data-theme="dark"] .about-member-focus{color:#94A3B8}
   .ed-row-title{font-size:14px}
 }
 
+/* Available / Paused Ad Placement Slots ("Ad Placement Here" — shown only when no active Cloud Ad is running) */
+.ad-slot:not([data-cloud-ad]),
+.article-reader-page .ad-slot:not([data-cloud-ad]){background:linear-gradient(135deg,#F0FDFA 0%,#E6F4F5 100%)!important;border:1.5px dashed #0B3B45!important;color:#0F172A!important}
+.ad-slot:not([data-cloud-ad]):hover{background:linear-gradient(135deg,#E6F8F5 0%,#D5EFEF 100%)!important;border-color:#0F766E!important}
+.ad-slot:not([data-cloud-ad]) .ad-label{background:#0B3B45!important;color:#8CE0DB!important;letter-spacing:1.3px}
+.ad-slot:not([data-cloud-ad]) .ad-size{background:#FFFFFF!important;color:#0B3B45!important;border:1px solid #99D5D2!important;padding:3px 10px!important;border-radius:999px!important;font-weight:700!important}
+.ad-slot:not([data-cloud-ad]) .ad-title{color:#0F172A!important}
+.ad-slot:not([data-cloud-ad]) .ad-text{color:#334155!important}
+.ad-slot:not([data-cloud-ad]) .ad-button,
+.ad-slot:not([data-cloud-ad]) .ad-cta{background:#0B3B45!important;color:#FFFFFF!important}
+.ad-slot:not([data-cloud-ad]):hover .ad-button,
+.ad-slot:not([data-cloud-ad]):hover .ad-cta{background:#115E63!important}
+.ad-slot[data-cloud-ad]{background:#FFFFFF!important;border:1.5px solid #E5E7EB!important;color:#0F172A!important}
+
 /* Alternate the white sections with a deep navy/teal news panel. */
 html #main>#home-news-dispatch,
 html[data-theme="dark"] #main>#home-news-dispatch{
