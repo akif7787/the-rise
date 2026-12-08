@@ -13,9 +13,9 @@
   var lockError = document.getElementById('nr-lock-error');
 
   var ROLE_TABS = {
-    Admin: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'recyclebin', 'settings'],
-    Editor: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'recyclebin'],
-    Moderator: ['insights', 'articles', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'recyclebin']
+    Admin: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin', 'settings'],
+    Editor: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin'],
+    Moderator: ['insights', 'articles', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin']
   };
 
   var currentUser = null;
@@ -1715,6 +1715,54 @@
   var addBlockBtn = document.getElementById('nr-add-art-block');
   var rteToolbar = document.getElementById('nr-rte-toolbar');
   var activeBlockEditor = null;
+  var savedRteRange = null;
+
+  function captureRteSelection(ed) {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0);
+    if (ed && ed.contains(range.commonAncestorContainer)) {
+      savedRteRange = range.cloneRange();
+    }
+  }
+
+  document.addEventListener('selectionchange', function () {
+    if (!blocksBox) return;
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    var range = sel.getRangeAt(0);
+    var eds = blocksBox.querySelectorAll('.nr-rte-editor');
+    for (var i = 0; i < eds.length; i++) {
+      if (eds[i].contains(range.commonAncestorContainer)) {
+        activeBlockEditor = eds[i];
+        savedRteRange = range.cloneRange();
+        break;
+      }
+    }
+  });
+
+  function applyRteCommand(cmd, value) {
+    var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+    if (!ed) return;
+    var sel = window.getSelection && window.getSelection();
+    var hasLiveInEd = Boolean(sel && sel.rangeCount && ed.contains(sel.getRangeAt(0).commonAncestorContainer));
+    if (!hasLiveInEd) {
+      ed.focus();
+      if (savedRteRange && ed.contains(savedRteRange.commonAncestorContainer)) {
+        sel.removeAllRanges();
+        sel.addRange(savedRteRange);
+      }
+    }
+    var ok = false;
+    try {
+      ok = document.execCommand(cmd, false, value === undefined ? null : value);
+    } catch (_) {}
+    if (!ok && cmd === 'formatBlock' && value && !String(value).startsWith('<')) {
+      try { document.execCommand(cmd, false, '<' + value + '>'); } catch (_) {}
+    }
+    ed.focus();
+    captureRteSelection(ed);
+  }
 
   function createArticleBlockEl(idx, initial) {
     var data = initial || {};
@@ -1735,6 +1783,12 @@
     var ed = wrap.querySelector('.nr-rte-editor');
     if (data.html) ed.innerHTML = data.html;
     ed.addEventListener('focus', function () { activeBlockEditor = ed; });
+    ['keyup', 'mouseup', 'touchend', 'input', 'blur'].forEach(function (evtName) {
+      ed.addEventListener(evtName, function () {
+        activeBlockEditor = ed;
+        captureRteSelection(ed);
+      });
+    });
 
     var urlIn = wrap.querySelector('.nr-block-img-url');
     var fileIn = wrap.querySelector('.nr-block-img-file');
@@ -1859,35 +1913,47 @@
 
   if (rteToolbar) {
     rteToolbar.querySelectorAll('[data-rte-cmd]').forEach(function (btn) {
-      btn.addEventListener('click', guarded(function () {
-        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-        if (ed) ed.focus();
-        document.execCommand(btn.getAttribute('data-rte-cmd'), false, null);
-      }));
+      btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      btn.addEventListener('click', function () {
+        applyRteCommand(btn.getAttribute('data-rte-cmd'), null);
+      });
     });
     var sizeSel = document.getElementById('nr-rte-size');
-    if (sizeSel) sizeSel.addEventListener('change', guarded(function () {
-      if (!sizeSel.value) return;
-      var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-      if (ed) ed.focus();
-      document.execCommand('fontSize', false, sizeSel.value);
-      sizeSel.value = '';
-    }));
-    var blockSel = document.getElementById('nr-rte-block');
-    if (blockSel) blockSel.addEventListener('change', guarded(function () {
-      var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-      if (ed) ed.focus();
-      document.execCommand('formatBlock', false, blockSel.value);
-    }));
-    var linkBtn = document.getElementById('nr-rte-link-btn');
-    if (linkBtn) linkBtn.addEventListener('click', guarded(function () {
-      var url = prompt('Enter link URL (https://...)');
-      if (url) {
+    if (sizeSel) {
+      sizeSel.addEventListener('mousedown', function () {
         var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-        if (ed) ed.focus();
-        document.execCommand('createLink', false, url);
-      }
-    }));
+        if (ed) captureRteSelection(ed);
+      });
+      sizeSel.addEventListener('change', function () {
+        if (!sizeSel.value) return;
+        applyRteCommand('fontSize', sizeSel.value);
+        sizeSel.value = '';
+      });
+    }
+    var blockSel = document.getElementById('nr-rte-block');
+    if (blockSel) {
+      blockSel.addEventListener('mousedown', function () {
+        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+        if (ed) captureRteSelection(ed);
+      });
+      blockSel.addEventListener('change', function () {
+        applyRteCommand('formatBlock', blockSel.value);
+      });
+    }
+    var linkBtn = document.getElementById('nr-rte-link-btn');
+    if (linkBtn) {
+      linkBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+        if (ed) captureRteSelection(ed);
+      });
+      linkBtn.addEventListener('click', function () {
+        var url = prompt('Enter link URL (https://...)');
+        if (url && /^https?:\/\//i.test(url.trim())) {
+          applyRteCommand('createLink', url.trim());
+        }
+      });
+    }
   }
 
   var artCoverInput = document.getElementById('nr-art-image-file');

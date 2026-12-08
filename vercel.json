@@ -1,6 +1,38 @@
 {
-  "cleanUrls": true,
-  "rewrites": [
-    { "source": "/newsroom-secret", "destination": "/newsroom-secret.html" }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/collage-image.js": {
+      "maxDuration": 120
+    },
+    "api/og-article.js": {
+      "includeFiles": "article.html"
+    },
+    "api/og-story.js": {
+      "includeFiles": "story.html"
+    },
+    "api/og-image.js": {
+      "includeFiles": "{lib/og-brand-bar.png,og-default.jpg,akif-profile.jpg,team-ahanaf.jpg,team-nasir.jpg,favicon-98x98.png}"
+    }
+  },
+  "routes": [
+    {
+      "src": "^/article(?:\\.html)?$",
+      "dest": "/api/og-article"
+    },
+    {
+      "src": "^/story(?:\\.html)?$",
+      "dest": "/api/og-story"
+    },
+    {
+      "src": "^/newsroom-secret$",
+      "dest": "/newsroom-secret.html"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/([a-zA-Z0-9_-]+)$",
+      "dest": "/$1.html"
+    }
   ]
 }

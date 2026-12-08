@@ -323,6 +323,8 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   await viewer.locator('#rise-select:visible').waitFor({timeout:4000});
   await t.page.locator('#nr-riseselect-picker [data-rs-toggle="story:'+story.id+'"]').click();
   await viewer.waitForFunction(()=>document.querySelectorAll('#home-rise-select-grid .rise-select-card').length===2,{timeout:4000});
+  await viewer.locator('#rise-select').scrollIntoViewIfNeeded();
+  await viewer.locator('#rise-select').screenshot({path:'/tmp/rise-select-cards.png'});
   assert.match(await viewer.locator('#home-rise-select-grid .rise-select-card').nth(0).innerText(),/Curated Second Article/);
   await t.page.locator('#nr-riseselect-active [data-rs-move="1:article:art-pick-2"]').click();
   await viewer.waitForFunction(()=>document.querySelectorAll('#home-rise-select-grid .rise-select-card')[0].textContent.includes('AUDIT CLOUD STORY'),{timeout:4000});
@@ -398,6 +400,131 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.deepEqual(t.errors,[]);await t.context.close();
  }
  console.log('PASS: dedicated Editorial dashboard tab, homepage Bongo-Wiki layout below Spotlights, and editorial archive view work');
+ {
+  const t = await setup({admin:true,rows:{news_articles:[art],spotlights:[story]},width:1280});
+  await t.goto('index.html');
+  assert.equal(await t.page.locator('#trending').count(),0);
+  assert.ok(!(await t.page.locator('#why-rise').innerText()).includes('WHY THE RISE MATTERS'));
+  const whyClear = await t.page.evaluate(()=>{
+    const sec=document.getElementById('why-rise').getBoundingClientRect();
+    const cards=[...document.querySelectorAll('#why-rise .why-grid article')].map(el=>el.getBoundingClientRect().bottom);
+    return sec.bottom - Math.max(...cards);
+  });
+  assert.ok(whyClear >= 30, 'why-rise bottom padding too small: '+whyClear);
+  await t.page.locator('#why-rise').scrollIntoViewIfNeeded();
+  await t.page.locator('#why-rise').screenshot({path:'/tmp/rise-why-fixed.png'});
+
+  const checkFaqSync = async (label) => {
+    await t.page.waitForTimeout(120);
+    const diff = await t.page.evaluate(()=>{
+      const q=document.querySelector('#faq .faq-list').getBoundingClientRect().height;
+      const a=document.querySelector('#faq .ad-skyscraper').getBoundingClientRect().height;
+      return Math.abs(q-a);
+    });
+    assert.ok(diff <= 4, label+' diff='+diff);
+  };
+  await checkFaqSync('faq-default-4');
+  await t.page.locator('#faq').scrollIntoViewIfNeeded();
+  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-4.png'});
+  await t.page.evaluate(()=>{
+    const list=document.querySelector('#faq .faq-list');
+    while(list.children.length > 1) list.lastElementChild.remove();
+    list.firstElementChild.removeAttribute('open');
+  });
+  await checkFaqSync('faq-single-closed-1');
+  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-1.png'});
+  await t.page.evaluate(()=>{
+    const list=document.querySelector('#faq .faq-list');
+    for(let i=2;i<=7;i++){
+      const d=list.firstElementChild.cloneNode(true);
+      d.querySelector('summary').textContent='Question '+i;
+      list.appendChild(d);
+    }
+  });
+  await checkFaqSync('faq-7-questions');
+  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-7.png'});
+
+  await t.context.grantPermissions(['clipboard-read','clipboard-write']);
+  await t.goto('article.html?id='+art.id);
+  await t.page.locator('#art-top-copy-btn').click();
+  assert.equal(await t.page.locator('#art-top-copy-btn').innerText(),'✓');
+  await t.page.waitForTimeout(50);
+  assert.match(await t.page.evaluate(()=>navigator.clipboard.readText()),/article\.html\?id=audit-cloud-article/);
+  await t.page.locator('#art-copy-link-btn').click();
+  assert.equal(await t.page.locator('#art-copy-link-btn').innerText(),'✓ Link Copied!');
+
+  await t.goto('story.html?id='+story.id);
+  await t.page.locator('#art-top-copy-btn').click();
+  assert.equal(await t.page.locator('#art-top-copy-btn').innerText(),'✓');
+  await t.page.waitForTimeout(50);
+  assert.match(await t.page.evaluate(()=>navigator.clipboard.readText()),/story\.html\?id=audit-cloud-story/);
+  await t.page.locator('#art-copy-link-btn').click();
+  assert.equal(await t.page.locator('#art-copy-link-btn').innerText(),'✓ Link Copied!');
+
+  await t.goto('newsroom-secret.html');
+  await t.page.locator('[data-nr-tab="articles"]').first().click();
+  const ed = t.page.locator('#nr-art-blocks .nr-rte-editor').first();
+  await ed.click();
+  await t.page.keyboard.type('Hello formatting world');
+  await ed.evaluate(node=>{
+    const r=document.createRange();
+    r.selectNodeContents(node);
+    const s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  });
+  await t.page.locator('#nr-rte-toolbar [data-rte-cmd="bold"]').click();
+  await t.page.locator('#nr-rte-toolbar [data-rte-cmd="italic"]').click();
+  await t.page.locator('#nr-rte-block').selectOption('H2');
+  await t.page.locator('#nr-rte-size').selectOption('5');
+  const htmlAfter = await ed.innerHTML();
+  assert.ok(/<(b|strong)/i.test(htmlAfter), 'bold missing: '+htmlAfter);
+  assert.ok(/<(i|em)/i.test(htmlAfter), 'italic missing: '+htmlAfter);
+  assert.ok(/<h2/i.test(htmlAfter), 'h2 missing: '+htmlAfter);
+  assert.ok(/<font[^>]*size="5"/i.test(htmlAfter), 'font size missing: '+htmlAfter);
+  assert.deepEqual(t.errors,[]);await t.context.close();
+ }
+ console.log('PASS: Top Spotlights removed, Why Rise padding fixed, FAQ ad matches height (1/4/7), Article+Spotlight share/copy works, and RTE toolbar formatting works');
+ {
+  const longAd = {
+    id: 'camp-ielts-faq',
+    name: '10MS IELTS FAQ',
+    advertiser: '10 Minutes School',
+    title: 'IELTS Course by Munzereen Shahid',
+    description: 'Academic IELTS এবং General Training IELTS- এর কমপ্লিট প্রিপারেশন নিন একটি কোর্সেই! দেশসেরা IELTS Instructor এর গাইডলাইনে আপনার কাঙ্ক্ষিত ব্যান্ড স্কোরটি অর্জন করতে আজই জয়েন করুন আমাদের IELTS Course-এ।',
+    cta: 'এই কোর্সের সাথে ফ্রি পাচ্ছেন - Ghore Boshe IELTS Book Gh',
+    media_type: 'image',
+    media_url: 'akif-profile.jpg',
+    banner_size: '300x250',
+    targets: ['home_sidebar'],
+    status: 'active',
+    href: 'https://example.invalid/ielts'
+  };
+  const faqRows = { news_articles: [art], spotlights: [story], ad_campaigns: [longAd] };
+  const t = await setup({ admin: true, rows: faqRows, width: 1280 });
+  await t.goto('index.html');
+  await t.page.locator('#faq').scrollIntoViewIfNeeded();
+  await t.page.waitForTimeout(150);
+  const bounds = await t.page.evaluate(() => {
+    const ad = document.querySelector('#faq .ad-skyscraper').getBoundingClientRect();
+    const img = document.querySelector('#faq .ad-skyscraper .ad-camp-media').getBoundingClientRect();
+    const btn = document.querySelector('#faq .ad-skyscraper .ad-button').getBoundingClientRect();
+    const list = document.querySelector('#faq .faq-list').getBoundingClientRect();
+    return { adTop: ad.top, adBot: ad.bottom, listH: list.height, adH: ad.height, imgTop: img.top, btnBot: btn.bottom };
+  });
+  assert.ok(Math.abs(bounds.listH - bounds.adH) <= 4, 'faq cloud ad height mismatch: '+JSON.stringify(bounds));
+  assert.ok(bounds.imgTop >= bounds.adTop - 1, 'top image clipped: '+JSON.stringify(bounds));
+  assert.ok(bounds.btnBot <= bounds.adBot + 1, 'bottom CTA clipped: '+JSON.stringify(bounds));
+  await t.page.locator('#faq').screenshot({ path: '/tmp/rise-faq-cloud-ad.png' });
+
+  const viewer = await t.context.newPage();
+  await viewer.goto('https://rise.test/newsroom-secret.html');
+  await viewer.waitForFunction(() => window.__RiseReady === true);
+  await viewer.locator('[data-nr-tab="ads"]').first().click();
+  await viewer.locator('[data-toggle-camp="camp-ielts-faq"]').click();
+  await t.page.waitForFunction(() => !document.querySelector('#faq .ad-skyscraper')?.getAttribute('data-cloud-ad'));
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+ }
+ console.log('PASS: long Cloud Ad inside FAQ scales proportionally without top/bottom clipping and restores live on Admin pause');
 
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

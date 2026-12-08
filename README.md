@@ -81,3 +81,50 @@ Validation commands remain `npm test`, `npm run test:database`, `npm run test:br
 The section between the hero area and The Rise Select reads `news_articles` through the existing Supabase bridge. The newest published record is the large lead; the next three are the side list. Articles → Edit/Publish/Delete controls those records; edits preserve their publication order, and deleting the lead promotes the next record. Empty databases do not display invented stories. The synopsis is plain text from the dek or article body, and each image/headline opens the corresponding article.
 
 The sidebar opportunity card reads the first `site_settings.ambassadorCirculars` item, maintained under Recruitment → Ambassador/Volunteer calls. Its title, campus, description and perks come from that saved call. The Join link preselects the corresponding track on the ambassador application page. With no calls, the card is hidden. No additional schema change is needed for this section; it uses the live-update mechanism described above.
+
+### Photo Collage (Newsroom)
+
+Open **Newsroom → Photo Collage**. Admin, Editor and Moderator roles can use it.
+This is separate from the existing Photo Card Studio. It supports up to 40 layers,
+multiple local PNG/JPEG/WebP photos, transparent cutouts and logos, text in Bengali
+or English, typography, shadows/outlines, masks, crop/zoom, rotation, image effects,
+layer visibility/locking/order, Undo/Redo, and full-resolution PNG export.
+Three editable starting layouts are included. Regular photos are not automatically
+cut out: import transparent PNG/WebP portraits for manual cutout collages.
+**Save project** downloads an editable JSON file with embedded photos; **Open
+project** restores it. Drafts are not uploaded or synced to the newsroom database.
+Keep a project download before leaving. Uploaded images are optimized to at most
+1600 px; original full-resolution assets should be kept separately.
+
+AI setup (deployment owner / Antigravity):
+
+1. Set `GEMINI_API_KEY` as a **server-only** environment variable. Never add a real
+   key to HTML, JavaScript, project files, Git, browser storage or chat.
+2. Set `GEMINI_IMAGE_MODEL` to an image-capable Interactions API model available to
+   that Google project (default `gemini-nano-banana-2.1`). Enable Google billing and
+   the required model access. The implementation follows Google's image-generation
+   REST guide: https://aistudio.google.com/docs/image-generation (Api-Revision
+   `2026-05-20`). Model availability must be confirmed on the real account.
+3. The existing `SUPABASE_SERVICE_ROLE_KEY` and `consume_public_request` RPC from
+   the reliability migration are required for persistent rate limiting. The new
+   route verifies the user's Supabase session and newsroom role; no new database
+   migration is needed for this editor. Keep existing Supabase authentication and
+   team-role RLS configured. The key is used only on the server.
+4. Deploy local files with the existing Vercel workflow. `vercel.json` allows 120
+   seconds for `/api/collage-image`. Ensure the hosting plan supports this timeout.
+5. Sign in, open Photo Collage, click **Check AI connection**, then generate one
+   test image. The status check reports configuration presence, not model/billing
+   validation. Confirm generation and download before treating live AI as verified.
+
+AI sends only the entered art direction, two palette colors and the explicitly
+chosen references (up to 4) to Google. Requests use `store:false`. Images are
+normalized before upload; requests are capped at 3.5 MB and limited to 10 per hour
+per member/IP using the existing server rate limiter. Generation has no automatic
+retry. Cancelling stops the browser waiting; Google may still process and charge
+for an in-flight request. AI output is previewed and only added on user action,
+as one image layer; editable text and logos remain separate. This feature does not
+automatically publish an article or post to Facebook.
+
+Local verification: `npm test` covers server validation/auth/rate limits with mocked
+Google calls. `npm run test:collage` runs isolated browser checks with mock content
+and AI responses. Neither test spends credits or writes to the live database.

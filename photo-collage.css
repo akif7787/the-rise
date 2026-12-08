@@ -1,0 +1,39 @@
+/* Photo Collage stays isolated from public-site and legacy Photo Card styles. */
+#nr-tab-collage{--cl-ink:#e9eef7;--cl-muted:#a8b7ca;--cl-panel:#152133;--cl-border:#344359;color:var(--cl-ink);font-family:Inter,"Hind Siliguri",sans-serif}
+#nr-tab-collage *{box-sizing:border-box}
+#nr-tab-collage [hidden]{display:none!important}
+#nr-tab-collage .cl-shell{background:#0c1422;border:1px solid #334155;border-radius:18px;overflow:hidden;min-width:0}
+#nr-tab-collage .cl-head{padding:24px;display:flex;justify-content:space-between;gap:20px;align-items:center;border-bottom:1px solid var(--cl-border)}
+#nr-tab-collage h2,#nr-tab-collage h3,#nr-tab-collage p{margin:0;color:inherit}
+#nr-tab-collage h2{font-size:27px;letter-spacing:-1px}#nr-tab-collage h3{font-size:15px;margin-bottom:14px}
+#nr-tab-collage .cl-kicker{font-size:10px;color:#8cddcf;letter-spacing:2px;margin-bottom:7px}
+#nr-tab-collage .cl-muted,#nr-tab-collage small{color:var(--cl-muted);font-size:12px;line-height:1.6}
+#nr-tab-collage .cl-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#nr-tab-collage button,#nr-tab-collage .cl-upload{appearance:none;border:1px solid var(--cl-border);background:#203149;color:var(--cl-ink);border-radius:7px;padding:9px 11px;font:600 12px Inter,sans-serif;cursor:pointer;line-height:1.3;text-align:center}
+#nr-tab-collage button:hover,#nr-tab-collage .cl-upload:hover{background:#304665}#nr-tab-collage button:disabled{opacity:.4;cursor:not-allowed}
+#nr-tab-collage button.cl-primary{background:#a7ead5;color:#102a2c;border-color:#a7ead5}
+#nr-tab-collage :focus-visible{outline:2px solid #a7ead5;outline-offset:3px}
+#nr-tab-collage .cl-layout{display:grid;grid-template-columns:240px minmax(0,1fr) 260px;align-items:start}
+#nr-tab-collage .cl-side{padding:18px;min-width:0}#nr-tab-collage .cl-side:first-child{border-right:1px solid var(--cl-border)}#nr-tab-collage .cl-side:last-child{border-left:1px solid var(--cl-border)}
+#nr-tab-collage details{border-bottom:1px solid var(--cl-border);padding:0 0 16px;margin-bottom:18px}#nr-tab-collage summary{cursor:pointer;font-weight:700;font-size:13px;margin:0 0 14px}
+#nr-tab-collage label{display:block;font-size:11px;color:var(--cl-muted);line-height:1.5;margin:9px 0 5px}
+#nr-tab-collage input:not([type=checkbox]),#nr-tab-collage select,#nr-tab-collage textarea{width:100%;min-width:0;background:#0d1727;color:var(--cl-ink);border:1px solid var(--cl-border);border-radius:6px;padding:8px;font:12px Inter,"Hind Siliguri",sans-serif}
+#nr-tab-collage input[type=color]{padding:3px;height:35px}#nr-tab-collage textarea{resize:vertical;line-height:1.6}#nr-tab-collage input[type=range]{padding:0}
+#nr-tab-collage .cl-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}#nr-tab-collage .cl-stack{display:grid;gap:8px}
+#nr-tab-collage .cl-center{padding:18px;min-width:0;background:radial-gradient(ellipse at top,#27354c,#101a2a 70%)}
+#nr-tab-collage .cl-canvas-wrap{margin:18px auto;max-width:100%;line-height:0;border:1px solid #506079;box-shadow:0 18px 45px #0005;touch-action:none}
+#nr-tab-collage canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+#nr-tab-collage .cl-status{min-height:45px;padding:10px 18px;background:#172438;border-top:1px solid var(--cl-border);font-size:12px;line-height:1.6;color:#bcdbd5}
+#nr-tab-collage .cl-status[data-error=true]{color:#ffb3ad}
+#nr-tab-collage fieldset{border:0;padding:0;margin:0;min-width:0}#nr-tab-collage fieldset:disabled{opacity:.5}
+#nr-tab-collage .cl-layer-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px;max-height:320px;overflow:auto}
+#nr-tab-collage .cl-layer{display:flex;gap:4px;align-items:center;border:1px solid transparent;border-radius:6px;padding:3px;background:#0d1727}
+#nr-tab-collage .cl-layer[aria-current=true]{border-color:#a7ead5}#nr-tab-collage .cl-layer button{padding:7px 6px;background:none;border:0}
+#nr-tab-collage .cl-layer .cl-layer-name{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#nr-tab-collage .cl-ai{margin:18px 0 0;border:1px solid #436262;border-radius:10px;padding:16px;background:#142d34}
+#nr-tab-collage .cl-ai p{margin-bottom:10px}#nr-tab-collage .cl-ref-list{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}#nr-tab-collage .cl-ref{position:relative;width:64px}#nr-tab-collage .cl-ref img{width:64px;height:55px;object-fit:cover;border-radius:4px}#nr-tab-collage .cl-ref button{position:absolute;right:0;top:0;padding:2px 5px;background:#101727}
+#nr-tab-collage .cl-ai-preview{margin-top:14px}#nr-tab-collage .cl-ai-preview img{max-width:100%;max-height:350px;display:block;margin-bottom:10px;border-radius:5px}
+#nr-tab-collage .cl-preview-note{font-size:11px;margin:8px 0}#nr-tab-collage .cl-template{padding:13px;text-align:left;border-left:3px solid #c5a550}
+#nr-tab-collage .cl-template strong{display:block;margin-bottom:4px}#nr-tab-collage .cl-template span{font-size:10px;font-weight:400;color:var(--cl-muted)}
+@media(max-width:1250px){#nr-tab-collage .cl-layout{grid-template-columns:210px minmax(0,1fr)}#nr-tab-collage .cl-side:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--cl-border);display:grid;grid-template-columns:1fr 1fr;gap:20px}}
+@media(max-width:700px){#nr-tab-collage .cl-head{flex-direction:column;align-items:stretch;padding:16px}#nr-tab-collage .cl-layout{display:flex;flex-direction:column}#nr-tab-collage .cl-side,#nr-tab-collage .cl-center{width:100%}#nr-tab-collage .cl-side:first-child{border-right:0;border-bottom:1px solid var(--cl-border)}#nr-tab-collage .cl-side:last-child{display:block}#nr-tab-collage .cl-center{padding:12px}#nr-tab-collage .cl-template{padding:10px}#nr-tab-collage .cl-head h2{font-size:24px}}

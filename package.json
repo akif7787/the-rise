@@ -1,6 +1,17 @@
 {
   "name": "the-rise",
   "private": true,
-  "scripts": { "test": "node --test tests/server.test.cjs", "test:browser": "node tests/browser.cjs", "test:database": "node tests/database.cjs" },
-  "devDependencies": { "playwright": "1.63.0", "@electric-sql/pglite": "0.3.14" }
+  "scripts": {
+    "test": "node --test tests/server.test.cjs tests/collage-api.test.cjs",
+    "test:browser": "node tests/browser.cjs",
+    "test:database": "node tests/database.cjs",
+    "test:collage": "node tests/collage-browser.cjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "playwright": "1.63.0"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
 }

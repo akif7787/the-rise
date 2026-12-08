@@ -2389,7 +2389,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
 
   function sanitizeRichHtml(raw) {
     const tpl = document.createElement('template'); tpl.innerHTML = String(raw || '');
-    const allowed = new Set(['P','BR','STRONG','B','EM','I','U','S','H2','H3','H4','UL','OL','LI','BLOCKQUOTE','FIGURE','FIGCAPTION','IMG','A','DIV','SPAN']);
+    const allowed = new Set(['P','BR','STRONG','B','EM','I','U','S','FONT','H2','H3','H4','UL','OL','LI','BLOCKQUOTE','FIGURE','FIGCAPTION','IMG','A','DIV','SPAN']);
     tpl.content.querySelectorAll('*').forEach(el => {
       if (!allowed.has(el.tagName)) {
         if (['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','SVG','MATH','TEMPLATE'].includes(el.tagName)) el.remove();
@@ -2399,6 +2399,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       [...el.attributes].forEach(attr => {
         if (attr.name === 'href' && el.tagName === 'A') el.setAttribute('href', RiseSafeUrl(attr.value));
         else if (attr.name === 'src' && el.tagName === 'IMG') el.setAttribute('src', RiseSafeMediaUrl(attr.value));
+        else if (attr.name === 'size' && el.tagName === 'FONT') { if (!/^[1-7]$/.test(attr.value)) el.removeAttribute('size'); }
         else if (!['alt','title'].includes(attr.name)) el.removeAttribute(attr.name);
       });
       if (el.tagName === 'A') el.rel = 'noopener noreferrer';
@@ -3106,6 +3107,15 @@ window.addEventListener('load', function () {
   }
 
   document.querySelectorAll('[data-ad-placement],[data-article-sidebar-ad]').forEach(function (slot) { slot.hidden = true; slot.replaceChildren(); slot.onclick = null; delete slot.dataset.cloudAd; });
+  document.querySelectorAll('.ad-slot[data-cloud-ad]').forEach(function (sl) {
+    if (sl.id === 'nr-lower-ad-slot') { sl.remove(); return; }
+    if (sl._riseOriginalHtml !== undefined) {
+      sl.innerHTML = sl._riseOriginalHtml;
+      sl.href = sl._riseOriginalHref || '#';
+    }
+    sl.onclick = null;
+    delete sl.dataset.cloudAd;
+  });
 
   /* 6. Meta-Style Section-Wise Ad Campaign Targeting & Live Impression/Click Tracking */
   var nowTs = Date.now();
@@ -3223,6 +3233,7 @@ window.addEventListener('load', function () {
   var now = Date.now();
   var boundaries = (state.adCampaigns || []).filter(function (c) { return c.status === 'active'; }).flatMap(function (c) { return [Date.parse(c.startAt), Date.parse(c.endAt)]; }).filter(function (t) { return t > now; });
   if (boundaries.length) window.__riseCampaignTimer = setTimeout(renderPublicWidgets, Math.min(2147483647, Math.min.apply(null, boundaries) - now + 30));
+  if (typeof window.__riseSyncFaqAd === 'function') window.__riseSyncFaqAd();
 
 });
 
@@ -3334,83 +3345,187 @@ window.addEventListener('load', function () {
     return box;
   }
 
-  function renderReaderExtras() {
-  links = nr ? nr.load().socialLinks : links;
-  document.querySelectorAll('.art-share-bar,.art-cat-jump,.reader-follow-box,.art-top-share').forEach(function (el) { el.remove(); });
-  /* Article Reader: Share Bar + Category Dropdown + Follow Us */
-  var artRoot = document.getElementById('article-page-root');
-  if (artRoot && artRoot.querySelector('.story-page-body')) {
+  function copyTextSafely(text) {
+    var copied = false;
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch (_) {}
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).catch(function () {});
+        copied = true;
+      }
+    } catch (_) {}
+    return copied;
+  }
+
+  function attachShareWidgets(rootEl, labelNoun, includeCatDropdown) {
+    if (!rootEl || !rootEl.querySelector('.story-page-body')) return;
     var pageUrl = window.location.href;
-    var artTitle = document.title;
+    var h1El = rootEl.querySelector('h1');
+    var pageTitle = (h1El && h1El.textContent.trim()) || document.title || 'The Rise';
+
     var shareBar = document.createElement('section');
     shareBar.className = 'art-share-bar';
     shareBar.innerHTML =
-      '<div><strong>Share this article</strong><p style="font-size:12px;color:var(--muted)">Send via email, social media, or copy link</p></div>' +
+      '<div><strong>Share this ' + labelNoun + '</strong><p style="font-size:12px;color:var(--muted)">Send via social media or copy the link</p></div>' +
       '<div class="art-share-btns">' +
-      '<a class="art-share-btn" href="mailto:?subject=' + encodeURIComponent(artTitle) + '&body=' + encodeURIComponent(pageUrl) + '">✉ Email</a>' +
-      '<a class="art-share-btn" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener">Facebook</a>' +
-      '<a class="art-share-btn" href="https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener">LinkedIn</a>' +
-      '<a class="art-share-btn" href="https://wa.me/?text=' + encodeURIComponent(artTitle + ' ' + pageUrl) + '" target="_blank" rel="noopener">WhatsApp</a>' +
-      '<a class="art-share-btn" href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(artTitle) + '&url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener">X</a>' +
-      '<button type="button" class="art-share-btn" id="art-copy-link-btn">🔗 Copy Link</button>' +
+      '<a class="art-share-btn" href="mailto:?subject=' + encodeURIComponent(pageTitle) + '&body=' + encodeURIComponent(pageTitle + '\n' + pageUrl) + '">✉ Email</a>' +
+      '<a class="art-share-btn" href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer">Facebook</a>' +
+      '<a class="art-share-btn" href="https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer">LinkedIn</a>' +
+      '<a class="art-share-btn" href="https://wa.me/?text=' + encodeURIComponent(pageTitle + ' ' + pageUrl) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' +
+      '<a class="art-share-btn" href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(pageTitle) + '&url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer">X</a>' +
+      '<button type="button" class="art-share-btn" data-copy-ig="1">Instagram (Copy)</button>' +
+      '<button type="button" class="art-share-btn" id="art-copy-link-btn" data-copy-link="1">🔗 Copy Link</button>' +
       '</div>';
 
-    var catJump = document.createElement('div');
-    catJump.className = 'art-cat-jump';
-    var cats = ['Policy & Society', 'AI & Tech', 'Science & Research', 'Climate & Environment', 'Startups & Business', 'Education & Careers', 'Health & Public Policy', 'Culture & Youth', 'World & Diplomacy', 'Analysis & Opinion'];
-    catJump.innerHTML = '<label for="art-cat-select" style="font-size:13px;font-weight:700">Browse Category:</label>' +
-      '<select id="art-cat-select"><option value="">Select any category…</option>' +
-      cats.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
-      '</select>';
+    rootEl.append(shareBar);
 
-    artRoot.append(shareBar, catJump, buildFollowBox());
-
-    /* Also add compact inline share icons right inside the top byline bar (matching reference) */
-    var bylineBar = artRoot.querySelector('.story-byline-bar');
-    if (bylineBar && !bylineBar.querySelector('.art-top-share')) {
-      var topShare = document.createElement('div');
-      topShare.className = 'art-top-share';
-      topShare.innerHTML =
-        '<a href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener" title="Share on Facebook" aria-label="Share on Facebook">f</a>' +
-        '<a href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(artTitle) + '&url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener" title="Share on X" aria-label="Share on X">𝕏</a>' +
-        '<a href="https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener" title="Share on LinkedIn" aria-label="Share on LinkedIn">in</a>' +
-        '<a href="https://wa.me/?text=' + encodeURIComponent(artTitle + ' ' + pageUrl) + '" target="_blank" rel="noopener" title="Share on WhatsApp" aria-label="Share on WhatsApp">💬</a>' +
-        '<button type="button" id="art-top-copy-btn" title="Copy link" aria-label="Copy link">🔗</button>';
-      bylineBar.appendChild(topShare);
-      var topCopyBtn = document.getElementById('art-top-copy-btn');
-      if (topCopyBtn) {
-        topCopyBtn.addEventListener('click', function () {
-          if (navigator.clipboard) navigator.clipboard.writeText(pageUrl);
-          topCopyBtn.textContent = '✓';
-          setTimeout(function () { topCopyBtn.textContent = '🔗'; }, 2000);
+    if (includeCatDropdown) {
+      var catJump = document.createElement('div');
+      catJump.className = 'art-cat-jump';
+      var cats = ['Policy & Society', 'AI & Tech', 'Science & Research', 'Climate & Environment', 'Startups & Business', 'Education & Careers', 'Health & Public Policy', 'Culture & Youth', 'World & Diplomacy', 'Analysis & Opinion'];
+      catJump.innerHTML = '<label for="art-cat-select" style="font-size:13px;font-weight:700">Browse Category:</label>' +
+        '<select id="art-cat-select"><option value="">Select any category…</option>' +
+        cats.map(function (c) { return '<option value="' + c + '">' + c + '</option>'; }).join('') +
+        '</select>';
+      rootEl.append(catJump);
+      var catSel = document.getElementById('art-cat-select');
+      if (catSel) {
+        catSel.addEventListener('change', function () {
+          if (catSel.value) window.location.href = 'articles.html';
         });
       }
     }
 
-    var copyBtn = document.getElementById('art-copy-link-btn');
+    rootEl.append(buildFollowBox());
+
+    /* Compact inline share icons right inside the top byline bar */
+    var bylineBar = rootEl.querySelector('.story-byline-bar');
+    if (bylineBar && !bylineBar.querySelector('.art-top-share')) {
+      var topShare = document.createElement('div');
+      topShare.className = 'art-top-share';
+      topShare.innerHTML =
+        '<a href="https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer" title="Share on Facebook" aria-label="Share on Facebook">f</a>' +
+        '<a href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(pageTitle) + '&url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer" title="Share on X" aria-label="Share on X">𝕏</a>' +
+        '<a href="https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(pageUrl) + '" target="_blank" rel="noopener noreferrer" title="Share on LinkedIn" aria-label="Share on LinkedIn">in</a>' +
+        '<a href="https://wa.me/?text=' + encodeURIComponent(pageTitle + ' ' + pageUrl) + '" target="_blank" rel="noopener noreferrer" title="Share on WhatsApp" aria-label="Share on WhatsApp">💬</a>' +
+        '<button type="button" id="art-top-copy-btn" data-copy-top="1" title="Copy link" aria-label="Copy link">🔗</button>';
+      bylineBar.appendChild(topShare);
+    }
+
+    var copyBtn = rootEl.querySelector('[data-copy-link]');
     if (copyBtn) {
       copyBtn.addEventListener('click', function () {
-        if (navigator.clipboard) navigator.clipboard.writeText(pageUrl);
+        copyTextSafely(pageUrl);
+        copyBtn.classList.add('is-copied');
         copyBtn.textContent = '✓ Link Copied!';
-        setTimeout(function () { copyBtn.textContent = '🔗 Copy Link'; }, 2200);
+        setTimeout(function () {
+          copyBtn.classList.remove('is-copied');
+          copyBtn.textContent = '🔗 Copy Link';
+        }, 2200);
       });
     }
-    var catSel = document.getElementById('art-cat-select');
-    if (catSel) {
-      catSel.addEventListener('change', function () {
-        if (catSel.value) window.location.href = 'articles.html';
+
+    var igBtn = rootEl.querySelector('[data-copy-ig]');
+    if (igBtn) {
+      igBtn.addEventListener('click', function () {
+        copyTextSafely(pageUrl);
+        igBtn.classList.add('is-copied');
+        igBtn.textContent = '✓ Copied for Instagram!';
+        setTimeout(function () {
+          igBtn.classList.remove('is-copied');
+          igBtn.textContent = 'Instagram (Copy)';
+        }, 2400);
+      });
+    }
+
+    var topCopyBtn = rootEl.querySelector('[data-copy-top]');
+    if (topCopyBtn) {
+      topCopyBtn.addEventListener('click', function () {
+        copyTextSafely(pageUrl);
+        topCopyBtn.classList.add('is-copied');
+        topCopyBtn.textContent = '✓';
+        setTimeout(function () {
+          topCopyBtn.classList.remove('is-copied');
+          topCopyBtn.textContent = '🔗';
+        }, 2000);
       });
     }
   }
 
-  /* Story Reader: Follow Us */
-  var storyRoot = document.getElementById('story-article-root');
-  if (storyRoot && storyRoot.querySelector('.story-page-body')) {
-    storyRoot.append(buildFollowBox());
-  }
+  function renderReaderExtras() {
+    links = nr ? nr.load().socialLinks : links;
+    document.querySelectorAll('.art-share-bar,.art-cat-jump,.reader-follow-box,.art-top-share').forEach(function (el) { el.remove(); });
+    attachShareWidgets(document.getElementById('article-page-root'), 'article', true);
+    attachShareWidgets(document.getElementById('story-article-root'), 'spotlight', false);
   }
   renderReaderExtras();
   window.RiseRenderers.push(renderReaderExtras);
+})();
+
+/* Dynamic FAQ <-> Right Skyscraper Ad Height Sync (scales entire ad proportionally so nothing ever clips) */
+(function () {
+  var faqSection = document.getElementById('faq');
+  if (!faqSection) return;
+  var faqList = faqSection.querySelector('.faq-list');
+  var adBox = faqSection.querySelector('.ad-skyscraper');
+  if (!faqList || !adBox) return;
+
+  function syncFaqAdHeight() {
+    var inner = adBox.querySelector('.ad-camp-row');
+    if (window.innerWidth <= 960) {
+      adBox.style.removeProperty('height');
+      adBox.style.removeProperty('max-height');
+      adBox.classList.remove('is-compact', 'is-ultra-compact');
+      if (inner) inner.style.removeProperty('transform');
+      return;
+    }
+    var h = Math.round(faqList.getBoundingClientRect().height);
+    if (h <= 0) return;
+
+    adBox.style.height = h + 'px';
+    adBox.style.maxHeight = h + 'px';
+    adBox.classList.toggle('is-ultra-compact', h < 190);
+    adBox.classList.toggle('is-compact', h >= 190 && h < 340);
+
+    if (inner) {
+      inner.style.transform = '';
+      inner.style.transformOrigin = 'center center';
+      var cs = window.getComputedStyle(adBox);
+      var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      var availH = Math.max(40, h - padY - 4);
+      var naturalH = inner.scrollHeight;
+      if (naturalH > availH) {
+        var scale = Math.max(0.45, Math.min(1, availH / naturalH));
+        inner.style.transform = 'scale(' + scale.toFixed(3) + ')';
+      }
+      var mediaImg = inner.querySelector('img');
+      if (mediaImg && !mediaImg.dataset.faqBound) {
+        mediaImg.dataset.faqBound = '1';
+        mediaImg.addEventListener('load', syncFaqAdHeight, { once: true });
+      }
+    }
+  }
+
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(syncFaqAdHeight).observe(faqList);
+  }
+  faqList.addEventListener('toggle', function () {
+    requestAnimationFrame(syncFaqAdHeight);
+  }, true);
+  window.addEventListener('resize', syncFaqAdHeight);
+  window.__riseSyncFaqAd = syncFaqAdHeight;
+  if (window.RiseRenderers) window.RiseRenderers.push(syncFaqAdHeight);
+  syncFaqAdHeight();
 })();
 
 /* Homepage 4-Card Select Grids (The Rise Select + Featured Spotlights + Latest Published Articles) */
