@@ -245,7 +245,7 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.equal(await t.page.evaluate(()=>document.documentElement.getAttribute('lang')),'en');
   assert.equal(await t.page.evaluate(()=>document.documentElement.getAttribute('data-theme')),null);
   const navOrder=await t.page.locator('#main-nav > a:not(.mobile-only)').allInnerTexts();
-  assert.deepEqual(navOrder.slice(0,4).map(s=>s.trim()),['Home','Articles','Spotlights','Categories']);
+  assert.deepEqual(navOrder.slice(0,5).map(s=>s.trim()),['Home','Articles','Spotlights','E-Newspaper','Categories']);
   await t.page.locator('header.site-header').screenshot({path:'/tmp/rise-home-nav.png'});
   await t.goto('spotlights.html');
   const tops=await t.page.locator('#story-grid .spotlight-card').evaluateAll(els=>els.slice(0,5).map(el=>Math.round(el.getBoundingClientRect().top)));

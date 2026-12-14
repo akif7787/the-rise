@@ -539,7 +539,7 @@ html{scroll-behavior:auto}
 @media(max-width:700px){.trending-list button{flex-wrap:wrap;gap:8px 14px}.trending-achievement{margin-left:0;width:100%;text-align:left;padding-left:64px}.trending-name{font-size:20px}.ticker-track{animation-duration:26s}}
 @media(prefers-reduced-motion:reduce){.ticker-track{animation:none}.trending-list button,.trending-arrow,#back-to-top{transition:none}}
 
-/* === Ad slots 2026-11-23: Monetag partner & sponsored banners === */
+/* Direct advertiser placement styling. */
 .ad-slot{display:block;text-decoration:none;background:#F5F5F7;border:2px dashed #000000;border-radius:16px;padding:28px 24px;text-align:center;transition:transform .2s ease,box-shadow .2s ease,background .2s ease;cursor:pointer;color:inherit}
 .ad-slot:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(99,53,235,0.18);background:#ECE6FF}
 .ad-label{display:inline-block;font-size:9px;font-weight:800;letter-spacing:2px;color:#fff;background:#000000;border-radius:30px;padding:5px 12px}
@@ -643,7 +643,7 @@ html{scroll-behavior:auto}
 }
 
 /* === Hover-expand floating nav 2026-11-23: collapsed pill on other pages, opens on hover === */
-.hover-nav-page{padding-top:84px}
+.hover-nav-page{padding-top:78px !important}
 .hover-nav{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:80;width:280px;max-width:calc(100vw - 32px)}
 .hover-nav-pill{display:flex;align-items:center;justify-content:space-between;gap:14px;width:fit-content;margin:0 auto;background:#FFFFFF99;backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);border:1px solid #FFFFFFB3;color:#111;border-radius:999px;padding:8px 14px;box-shadow:0 12px 30px #0000001F}
 .hover-nav-logo{font-family:var(--serif);font-size:15px;font-weight:600;color:#111;text-decoration:none}
@@ -900,12 +900,7 @@ html[data-theme="dark"] .ad-link:hover,
 html[data-theme="dark"] .hover-nav-panel>a:hover,
 html[data-theme="dark"] .hover-nav-panel>a.active{color:#A1A1AA}
 
-/* === AD SLOTS: standard IAB banner sizes — added 2026-11-23 ===
-   Monetag has no fixed banner-slot sizes: its Vignette Banner and
-   In-Page Push float over the page and install with one script tag in
-   <head> (see the placeholder comment there). So the slots use the
-   universal IAB sizes every network and brand expects — the same sizes
-   AdSense uses — and any real creative drops straight in. */
+/* Direct advertiser placement styling. */
 .ad-leaderboard{max-width:728px;margin-left:auto;margin-right:auto;min-height:90px;padding:14px 20px;text-align:left;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}
 .ad-leaderboard .ad-title{font-size:18px;margin-top:0;flex:1 1 160px}
 .ad-leaderboard .ad-text{display:none}
@@ -1033,7 +1028,7 @@ body.menu-open{overflow:hidden}
 /* === HERO BROADSHEET NEWSPAPER FRONT PAGE === */
 .hero-visual{padding:32px 28px}
 .np-wrap{width:100%;max-width:560px}
-.hero-newspaper{position:relative;background:#FAF6EE;color:#111111;border:1px solid #1E1E1E;border-radius:4px;padding:18px 20px 16px;transform:rotate(-1deg);box-shadow:6px 6px 0 #E6DEC8,14px 18px 34px rgba(0,0,0,.45)}
+.hero-newspaper{position:relative;background:#FFFFFF;color:#111111;border:1px solid #E2E5E9;border-radius:4px;padding:18px 20px 16px;transform:rotate(-1deg);box-shadow:6px 6px 0 #E5E7EB,14px 18px 34px rgba(0,0,0,.45)}
 .np-masthead-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:6px;border-bottom:3px double #111111}
 .np-masthead{font-family:var(--serif);font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1;color:#111111}
 .np-masthead span{color:var(--red)}
@@ -2154,13 +2149,18 @@ html[data-theme="dark"] .nr-q-body{background:#100E1A;color:#E5E0F5}
 .nr-modern-body{background:#F9FAFB;color:#111827;font-family:var(--sans);margin:0}
 .nr-lock-mark{width:44px;height:44px;border-radius:12px;background:#111827;color:#fff;font-family:var(--serif);font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px}
 .nr-shell{display:grid;grid-template-columns:68px 1fr;min-height:100vh}
-.nr-rail{background:#fff;border-right:1px solid #ECEEF2;display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:20px;position:sticky;top:0;height:100vh}
-.nr-rail-brand{font-family:var(--serif);font-size:24px;font-weight:700;color:#111827;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:#F3F4F6}
+.nr-rail{background:#fff;border-right:1px solid #ECEEF2;display:flex;flex-direction:column;align-items:stretch;padding:18px 12px;gap:16px;position:sticky;top:0;height:100vh;width:64px;z-index:60;overflow-x:hidden;overflow-y:auto;transition:width .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
+.nr-rail:hover,.nr-rail:focus-within{width:228px;box-shadow:12px 0 36px rgba(15,23,42,.12)}
+.nr-rail-brand{font-family:var(--serif);font-size:20px;font-weight:700;color:#111827;height:40px;padding:0 4px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:0;background:transparent;white-space:nowrap;overflow:hidden}
+.nr-rail-brand img{width:32px;height:32px;flex:none}
 .nr-rail-brand span{color:#000000}
-.nr-rail-nav,.nr-rail-bottom{display:flex;flex-direction:column;gap:8px;align-items:center}
+.nr-rail-brand-text,.nr-rail-label{opacity:0;max-width:0;margin-left:0;overflow:hidden;white-space:nowrap;transform:translateX(-6px);transition:opacity .2s ease,max-width .24s cubic-bezier(.22,1,.36,1),margin-left .24s ease,transform .22s ease;font-size:13px;font-weight:600;pointer-events:none}
+.nr-rail-brand-text{font-family:var(--serif);font-size:18px;font-weight:700;color:#111827}
+.nr-rail:hover .nr-rail-label,.nr-rail:focus-within .nr-rail-label,.nr-rail:hover .nr-rail-brand-text,.nr-rail:focus-within .nr-rail-brand-text{opacity:1;max-width:155px;margin-left:11px;transform:translateX(0)}
+.nr-rail-nav,.nr-rail-bottom{display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .nr-rail-bottom{margin-top:auto}
-.nr-rail-btn{width:40px;height:40px;border-radius:10px;background:transparent;color:#6B7280;display:flex;align-items:center;justify-content:center;transition:all .18s}
-.nr-rail-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.nr-rail-btn{width:100%;min-width:40px;height:40px;padding:0 10px;border-radius:10px;background:transparent;color:#6B7280;display:flex;align-items:center;justify-content:flex-start;transition:background .18s ease,color .18s ease}
+.nr-rail-btn svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .nr-rail-btn:hover{background:#F3F4F6;color:#111827}
 .nr-rail-btn.active{background:#111827;color:#fff}
 
@@ -2375,8 +2375,10 @@ html[data-theme="dark"] .nr-btn-primary{background:#000000}
 }
 @media(max-width:720px){
   .nr-shell{grid-template-columns:1fr}
-  .nr-rail{flex-direction:row;height:auto;position:static;padding:10px 14px;overflow-x:auto}
-  .nr-rail-nav,.nr-rail-bottom{flex-direction:row}
+  .nr-rail,.nr-rail:hover,.nr-rail:focus-within{flex-direction:row;height:auto;width:100%;position:static;padding:10px 14px;overflow-x:auto;box-shadow:none}
+  .nr-rail-nav,.nr-rail-bottom{flex-direction:row;align-items:center}
+  .nr-rail-btn{width:40px;padding:0;justify-content:center}
+  .nr-rail-label,.nr-rail-brand-text{display:none!important}
   .nr-canvas{padding:16px}
 }
 
@@ -2900,7 +2902,7 @@ html[data-theme="dark"] .masthead,html[data-theme="dark"] .masthead a,html[data-
 @media(max-width:580px){
   .hero-visual{padding:22px 24px 30px}
   .np-wrap{max-width:370px}
-  .hero-newspaper{padding:13px 14px 12px;transform:rotate(-3deg);box-shadow:4px 5px 0 #E6DEC8,9px 13px 23px #0004}
+  .hero-newspaper{padding:13px 14px 12px;transform:rotate(-3deg);box-shadow:4px 5px 0 #E5E7EB,9px 13px 23px #0004}
   .np-masthead{font-size:27px}
   .np-badge{font-size:7px;letter-spacing:1px;padding:3px 5px}
   .np-dateline{font-size:7px;letter-spacing:.6px}

@@ -79,7 +79,7 @@
             id: r.id, topic: r.topic, badgeClass: r.badge_class || 'policy',
             headline: r.headline, dek: r.dek, authorId: r.author_id || '',
             author: r.author, affiliation: r.affiliation || '',
-            date: r.date_label, readTime: r.read_time || '5 min read',
+            publishedAt: r.created_at, date: r.date_label, readTime: r.read_time || '5 min read',
             image: r.image_url || '', imageCaption: r.image_caption || '',
             body: Array.isArray(r.body) ? r.body : [],
             sources: Array.isArray(r.sources) ? r.sources : []
@@ -96,7 +96,7 @@
             id: r.id, isFeatured: !!r.is_featured, name: r.name, category: r.category, cats: r.cats || r.category,
             achievement: r.achievement, localImage: r.image_url || '',
             monogram: r.monogram || '', color: r.color || '#111827',
-            summary: r.summary, headline: r.headline, featuredDate: r.featured_date,
+            summary: r.summary, headline: r.headline, publishedAt: r.created_at, featuredDate: r.featured_date,
             journey: Array.isArray(r.journey) ? r.journey : [],
             body: Array.isArray(r.body) ? r.body : [],
             sources: Array.isArray(r.sources) ? r.sources : []

@@ -128,3 +128,32 @@ automatically publish an article or post to Facebook.
 Local verification: `npm test` covers server validation/auth/rate limits with mocked
 Google calls. `npm run test:collage` runs isolated browser checks with mock content
 and AI responses. Neither test spends credits or writes to the live database.
+
+### Publication refresh — December 2026
+
+All site mastheads, compact menus, footers and Newsroom marks use the supplied
+`logo-lockup.png` / `logo-mark.png` identity, with versioned references for cached
+browsers. The third-party vignette loader and verification tags were removed from
+all 15 public entry pages. Direct Newsroom ad campaigns, scheduling, targeting,
+media and tracking remain in place. Empty rental invitations use a separate style
+and link to the advertising enquiry form with their size prefilled.
+
+`publication.js` and `publication.css` implement the rental invitations and
+`epaper.html`. The homepage retains its original newspaper hero and the rental
+cards use the original mint/teal palette. E-Newspaper is linked from navigation and reads the same published
+articles, editorials and spotlights as the main website. It is a live two-page
+reading edition, not a stored historical issue: the date uses Asia/Dhaka and
+refreshes at midnight; content follows the existing public refresh pipeline.
+Page one prioritizes news; page two prioritizes profiles and editorials. Original
+story dates are shown, including older stories when that is the latest content.
+Space-limited excerpts link to complete articles. Empty editions show an honest
+empty state, without demo or invented stories. The reader supports page turning,
+25–250% manual zoom, fit-to-width, scrolling/panning and A4 two-page printing.
+
+No database migration or new server service is required for this refresh. Deploy
+the changed static assets and scripts through the existing hosting workflow.
+`npm run test:publication` verifies local pages with mocked content, including
+logo consistency, removed third-party tags, responsive layouts, newspaper updates,
+PNG screenshots, PDF output and retained admin campaign behavior. `npm test`
+continues to cover server and social-preview behavior. These tests do not modify
+production content.

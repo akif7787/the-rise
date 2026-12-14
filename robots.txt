@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /newsroom-secret.html
+Disallow: /newsroom-secret
+
+Sitemap: https://www.therisebd.com/sitemap.xml

@@ -41,6 +41,7 @@ window.RisePlainText = function (value, maxLength) {
     await RiseSupabase.pullPublicContent();
     await loadScript('public-forms.js');
     await loadScript('script.js');
+    await loadScript('publication.js?v=20261213');
     if (admin) { await loadScript('newsroom.js'); await loadScript('photo-collage.js'); }
     window.__RiseReady = true;
     showCloudStatus();

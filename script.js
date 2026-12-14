@@ -2962,10 +2962,11 @@ window.addEventListener('load', function () {
   /* 2. Custom Ad Placements (Top Leaderboard & Secondary Banner) */
   function applyAdToSlot(slotEl, cfg) {
     if (!slotEl || !cfg) return;
+    slotEl.dataset.directAd = 'true'; slotEl.classList.remove('ad-rental');
     if (cfg.disabled) { slotEl.style.display = 'none'; return; }
     if (cfg.href) { slotEl.href = cfg.href; }
-    var left = slotEl.querySelector('.ad-row-left');
-    var copy = slotEl.querySelector('.ad-row-copy');
+    var left = slotEl.querySelector('.ad-row-left, .rental-stamp');
+    var copy = slotEl.querySelector('.ad-row-copy, .rental-copy');
     var cta = slotEl.querySelector('.ad-cta');
     if (cfg.mediaType === 'image' && cfg.mediaUrl) {
       slotEl.innerHTML = '<div style="width:100%;display:flex;align-items:center;gap:18px;flex-wrap:wrap">' +
@@ -3138,7 +3139,7 @@ window.addEventListener('load', function () {
   function renderTargetedCampaign(slotEl, camp) {
     if (!slotEl || !camp) return;
     if (!slotEl.dataset.cloudAd) { slotEl._riseOriginalHtml = slotEl.innerHTML; slotEl._riseOriginalHref = slotEl.href; }
-    slotEl.dataset.cloudAd = camp.id;
+    slotEl.dataset.cloudAd = camp.id; slotEl.classList.remove('ad-rental');
     slotEl.hidden = false;
     slotEl.href = RiseSafeUrl(camp.href || 'https://therisebd.com');
     slotEl.target = '_blank';
@@ -3242,6 +3243,7 @@ window.addEventListener('load', function () {
   var now = Date.now();
   var boundaries = (state.adCampaigns || []).filter(function (c) { return c.status === 'active'; }).flatMap(function (c) { return [Date.parse(c.startAt), Date.parse(c.endAt)]; }).filter(function (t) { return t > now; });
   if (boundaries.length) window.__riseCampaignTimer = setTimeout(renderPublicWidgets, Math.min(2147483647, Math.min.apply(null, boundaries) - now + 30));
+  if (typeof window.RiseDecorateAds === 'function') window.RiseDecorateAds();
   if (typeof window.__riseSyncFaqAd === 'function') window.__riseSyncFaqAd();
 
 });
@@ -3933,6 +3935,28 @@ window.addEventListener('load', function () {
       method: 'POST',
       body: { page: path, item_id: params.get('id') || '', event_type: 'pageview' }
     }).catch(function () {});
+
+    // Live Reach & Impressions telemetry (anonymous daily visitor ID + visible cards)
+    try {
+      var vid = localStorage.getItem('rise_vid_v1');
+      if (!vid) {
+        vid = 'v_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('rise_vid_v1', vid);
+      }
+      var todayTag = new Date().toISOString().slice(0, 10);
+      if (localStorage.getItem('rise_reach_day') !== todayTag) {
+        localStorage.setItem('rise_reach_day', todayTag);
+        sb.restFetch('analytics_events', {
+          method: 'POST',
+          body: { page: path, item_id: vid, event_type: 'reach' }
+        }).catch(function () {});
+      }
+      var impCount = document.querySelectorAll('.ad-slot, .spotlight-card, .news-card, .dual-card, .edition-card, .rise-select-card').length || 3;
+      sb.restFetch('analytics_events', {
+        method: 'POST',
+        body: { page: path, item_id: String(impCount), event_type: 'impression' }
+      }).catch(function () {});
+    } catch (_) {}
   }
 })();
 
@@ -3947,8 +3971,38 @@ window.addEventListener('rise:cloud-synced', function () {
     document.querySelectorAll('.site-footer a[href*="' + platform + '.com"]').forEach(function (link) { footerLinks.push({ link: link, platform: platform }); });
   });
   window.RiseRenderers.push(function () {
-    var links = RiseNewsroom.load().socialLinks;
-    footerLinks.forEach(function (entry) { if (links[entry.platform]) entry.link.href = RiseSafeUrl(links[entry.platform]); });
+    var st = RiseNewsroom.load();
+    var links = st.socialLinks || {};
+    var hasAnyConfigured = Object.keys(links).some(function (k) { return Boolean(String(links[k] || '').trim()); });
+    footerLinks.forEach(function (entry) {
+      var val = String(links[entry.platform] || '').trim();
+      if (val) {
+        entry.link.href = RiseSafeUrl(val);
+        entry.link.hidden = false;
+        entry.link.style.display = '';
+      } else if (hasAnyConfigured || (st.cloudLoaded && st.cloudLoaded.site_settings)) {
+        entry.link.hidden = true;
+        entry.link.style.display = 'none';
+      }
+    });
+    if (String(links.x || '').trim()) {
+      document.querySelectorAll('.site-footer .footer-top > div:last-child').forEach(function (col) {
+        var xLink = col.querySelector('a[data-social-x]');
+        if (!xLink) {
+          xLink = document.createElement('a');
+          xLink.setAttribute('data-social-x', '1');
+          xLink.target = '_blank';
+          xLink.rel = 'noopener noreferrer';
+          xLink.textContent = 'X (Twitter)';
+          col.appendChild(xLink);
+        }
+        xLink.href = RiseSafeUrl(links.x);
+        xLink.hidden = false;
+        xLink.style.display = '';
+      });
+    } else {
+      document.querySelectorAll('.site-footer a[data-social-x]').forEach(function (el) { el.hidden = true; el.style.display = 'none'; });
+    }
     document.querySelectorAll('[data-stat-spotlights]').forEach(function (el) { el.textContent = stories.length; });
     document.querySelectorAll('[data-stat-articles]').forEach(function (el) { el.textContent = newsArticles.length; });
     document.querySelectorAll('[data-stat-total]').forEach(function (el) { el.textContent = stories.length + newsArticles.length; });

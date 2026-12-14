@@ -274,6 +274,13 @@
     return true;
   }
 
+  function deleteArticleSubmission(id) {
+    var state = load();
+    state.articlesQueue = state.articlesQueue.filter(function (a) { return a.id !== id; });
+    save(state);
+    return true;
+  }
+
   function acceptNomination(id) {
     var state = load();
     var item = state.nominationsQueue.find(function (n) { return n.id === id; });
@@ -464,16 +471,25 @@
   function saveCustomAuthor(payload) {
     var state = load();
     var id = payload.id || slugify(payload.name);
+    var prev = state.customAuthors[id] || {};
+    var links = Array.isArray(payload.links)
+      ? payload.links
+      : (payload.website ? [{ label: 'Profile / Website', url: payload.website }] : (Array.isArray(prev.links) ? prev.links : []));
+    var history = Array.isArray(payload.history)
+      ? payload.history
+      : (Array.isArray(prev.history) ? prev.history : []);
     state.customAuthors[id] = {
       id: id,
       name: payload.name,
-      role: payload.role || 'Contributor · The Rise BD',
-      institution: payload.institution || 'Dhaka, Bangladesh',
-      location: payload.institution || 'Dhaka, Bangladesh',
-      photo: payload.photo || 'akif-profile.jpg',
+      role: payload.role || prev.role || 'Contributor · The Rise BD',
+      institution: payload.institution || prev.institution || 'Dhaka, Bangladesh',
+      location: payload.institution || prev.location || 'Dhaka, Bangladesh',
+      photo: payload.photo || prev.photo || 'akif-profile.jpg',
+      tagline: payload.tagline || prev.tagline || '',
       bio: payload.bio || '',
-      email: payload.email || 'hello@therisebd.com',
-      links: payload.website ? [{ label: 'Profile / Website', url: payload.website }] : []
+      email: payload.email || prev.email || 'hello@therisebd.com',
+      history: history,
+      links: links
     };
     state.deletedAuthorIds = state.deletedAuthorIds.filter(function (x) { return x !== id; });
     save(state);
@@ -595,8 +611,15 @@
   function hydrateArticles(items) { hydrateList(items, 'publishedArticles', 'deletedArticleIds', 'news_articles'); }
   function hydrateAuthors(authors) {
     var state = load();
-    if (state.cloudLoaded.authors) Object.keys(authors).forEach(function (id) { delete authors[id]; });
-    Object.assign(authors, state.customAuthors);
+    var builtinIds = { akif: true, nasir: true };
+    if (state.cloudLoaded.authors) {
+      Object.keys(authors).forEach(function (id) {
+        if (!builtinIds[id]) delete authors[id];
+      });
+    }
+    Object.keys(state.customAuthors || {}).forEach(function (id) {
+      authors[id] = Object.assign({}, authors[id] || {}, state.customAuthors[id]);
+    });
     state.deletedAuthorIds.forEach(function (id) { delete authors[id]; });
   }
 
@@ -797,6 +820,7 @@
     addSubscriber: addSubscriber,
     acceptArticle: acceptArticle,
     rejectArticle: rejectArticle,
+    deleteArticleSubmission: deleteArticleSubmission,
     acceptNomination: acceptNomination,
     rejectNomination: rejectNomination,
     updateAdStatus: updateAdStatus,

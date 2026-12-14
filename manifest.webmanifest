@@ -1,0 +1,22 @@
+{
+  "name": "The Rise — Bangladesh Achievers & Newsroom",
+  "short_name": "The Rise",
+  "description": "Independent Bangladesh-first digital magazine celebrating achievers, research, scholarships, and verified newsroom stories.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6335EB",
+  "icons": [
+    {
+      "src": "/favicon-98x98.png",
+      "sizes": "98x98",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo-mark.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

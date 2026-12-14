@@ -1,0 +1,107 @@
+/* Shared identity, direct-ad invitations, the homepage edition and the two-page reader. */
+.brand-lockup{display:block;width:210px!important;height:auto!important;max-width:100%;object-fit:contain!important;background:transparent!important}
+.site-footer .footer-logo,.site-menu-logo,.mobile-sidebar-logo{display:inline-flex;align-items:center;letter-spacing:normal!important;line-height:1!important}
+.site-footer .footer-logo .brand-lockup{background:transparent!important;padding:0!important;border-radius:0!important;width:170px!important}
+.site-menu-logo .brand-lockup,.mobile-sidebar-logo .brand-lockup{width:180px!important}
+.nr-lock-mark img,.nr-rail-brand img{object-fit:contain;background:#fff;border-radius:8px;padding:5px}
+.nr-lock-mark,.nr-rail-brand{background:transparent!important}
+.epaper-nav-link{font-family:'Hind Siliguri',Inter,sans-serif!important;font-weight:700!important;white-space:nowrap}
+.topbar-actions{display:flex;align-items:center;gap:16px}
+.topbar-actions .epaper-nav-link{font-size:14px;color:#104e50}
+#main-nav{gap:clamp(14px,2vw,30px)}
+
+/* A newspaper front page, with published stories taking centre stage. */
+.edition-hero{--ed-ink:#152d32;--ed-accent:#b84428;margin-block:28px 0;border-top:3px solid var(--ed-ink);color:var(--ed-ink);background:#fff}
+.edition-topline{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid #c9d0cc;font:600 11px Inter,sans-serif;letter-spacing:.6px}
+.edition-topline>span{display:flex;align-items:center;gap:9px}.edition-dot{width:7px;height:7px;border-radius:50%;background:#b84428}
+.edition-topline a{color:#176168}.edition-intro{display:flex;align-items:end;justify-content:space-between;gap:24px;padding:25px 0 27px}
+.edition-intro h1{font:600 clamp(25px,3vw,42px)/1.12 'Playfair Display',Georgia,serif;letter-spacing:-1.3px;color:#152d32}
+.edition-intro h1 em{font-weight:500}.edition-intro>p{font:14px/1.8 Inter,sans-serif;color:#5e6e70;text-align:right}
+.edition-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:32px;border-top:1px solid #c9d0cc;padding-top:24px;padding-bottom:28px}
+.edition-card{display:block;min-width:0}.edition-photo{aspect-ratio:16/9;background:#e2e6df;overflow:hidden;display:grid;place-items:center}
+.edition-photo img{width:100%;height:100%;object-fit:cover;transition:transform .35s}.edition-card:hover img{transform:scale(1.025)}
+.edition-fallback{font:bold 32px Inter,sans-serif;color:#617675;letter-spacing:-2px}
+.edition-copy{padding-top:15px}.edition-kicker{font:700 10px/1.6 Inter,'Hind Siliguri',sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:#a33b25;margin-bottom:9px}
+.edition-lead h2{font:700 clamp(26px,3.1vw,42px)/1.14 'Playfair Display','Hind Siliguri',Georgia,serif;letter-spacing:-.7px;color:#152d32;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.edition-dek{font:15px/1.8 Inter,'Hind Siliguri',sans-serif;color:#4d6266;margin-top:13px;max-width:95%}
+.edition-meta{font:500 10px/1.65 Inter,'Hind Siliguri',sans-serif;color:#6b7476;margin-top:12px}
+.edition-side{border-left:1px solid #c9d0cc;padding-left:30px;display:flex;flex-direction:column;gap:17px}
+.edition-secondary{display:grid;grid-template-columns:120px minmax(0,1fr);gap:17px;align-items:start}.edition-secondary .edition-photo{aspect-ratio:1;height:auto}.edition-secondary .edition-copy{padding-top:0}
+.edition-secondary h3{font:600 24px/1.25 'Playfair Display','Hind Siliguri',serif;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.edition-brief{border-top:1px solid #d6dcd7;padding-top:15px}.edition-brief .edition-copy{padding:0}.edition-brief h3{font:600 21px/1.27 'Playfair Display','Hind Siliguri',serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.edition-paper-link{margin-top:auto;background:#f0eee4;border:1px solid #dedacc;padding:18px 20px;display:grid;gap:7px}.edition-paper-link strong{font:600 23px/1.2 'Playfair Display',Georgia,serif}.edition-paper-link>span:last-child{font:600 14px 'Hind Siliguri',sans-serif;color:#176168}.edition-paper-link .edition-kicker{margin:0;color:#7a6240}
+.edition-bottom{display:flex;gap:26px;border-top:1px solid #c9d0cc;border-bottom:3px double #152d32;padding:13px 0;font:600 11px Inter,sans-serif}.edition-bottom>span{margin-right:auto;letter-spacing:1.6px;color:#687d7e}
+.edition-empty{grid-column:1/-1;padding:45px 30px;background:#f1f3ee}.edition-empty h2{font-size:36px;margin-bottom:16px}.edition-read{display:inline-block;margin-top:20px;text-decoration:underline}
+
+/* These selectors never affect a running advertiser campaign. */
+html body #main .ad-slot.ad-rental:not([data-cloud-ad]):not([data-direct-ad]){display:grid!important;grid-template-columns:minmax(145px,.65fr) minmax(0,1.7fr) auto;align-items:center;gap:24px;padding:26px 30px!important;border:1px solid #0B3B45!important;border-radius:14px!important;background:linear-gradient(135deg,#F0FDFA 0%,#E6F4F5 100%)!important;color:#0F172A!important;box-shadow:none!important;text-align:left!important;max-width:100%;height:auto;min-height:145px!important;overflow:hidden}
+html body #main .ad-rental .rental-stamp{display:flex;flex-direction:column;gap:10px;border-right:1px solid #99D5D2;padding-right:20px;align-self:stretch;justify-content:center}
+html body #main .ad-rental .ad-label{display:block!important;padding:0!important;background:#0B3B45!important;color:#8CE0DB!important;font:800 10px/1.5 Inter,sans-serif!important;letter-spacing:1.5px!important;white-space:normal!important}
+html body #main .ad-rental .ad-size{display:block!important;color:#0B3B45!important;font:600 10px/1.6 Inter,sans-serif!important;letter-spacing:.4px!important;margin:0!important}
+html body #main .ad-rental .rental-eyebrow{font:700 9px/1.4 Inter,sans-serif;letter-spacing:1.4px;color:#0F766E}
+html body #main .ad-rental .ad-title{color:#0F172A!important;font:700 clamp(20px,2vw,28px)/1.18 'Playfair Display','Hind Siliguri',serif!important;letter-spacing:-.4px!important;margin:7px 0 9px!important}
+html body #main .ad-rental .ad-text{display:block!important;color:#334155!important;font:12px/1.7 Inter,sans-serif!important;max-width:470px;margin:0!important}
+html body #main .ad-rental .ad-contact{display:flex!important;flex-direction:column;gap:9px!important;align-items:flex-start;margin:0!important}
+html body #main .ad-rental .ad-button{display:inline-flex!important;align-items:center;justify-content:center;background:#0B3B45!important;color:#fff!important;padding:12px 19px!important;border:0!important;border-radius:7px!important;font:700 12px Inter,sans-serif!important;white-space:nowrap}
+html body #main .ad-rental:hover .ad-button{background:#115E63!important}.rental-note{font:10px/1.6 Inter,sans-serif;color:#537879;max-width:160px}
+html body #main .ad-slot.ad-rental[data-rental-kind=box]:not([data-cloud-ad]):not([data-direct-ad]),html body #main .ad-slot.ad-rental[data-rental-kind=sidebar]:not([data-cloud-ad]):not([data-direct-ad]),html body #main .ad-slot.ad-rental.ad-skyscraper:not([data-cloud-ad]):not([data-direct-ad]){grid-template-columns:1fr!important;align-content:space-between;gap:18px!important;min-height:310px!important;padding:24px 22px!important}
+html body #main .ad-slot.ad-rental[data-rental-kind=sidebar]:not([data-cloud-ad]):not([data-direct-ad]){min-height:480px!important;background:linear-gradient(135deg,#F0FDFA 0%,#E6F4F5 100%)!important}
+html body #main .ad-slot.ad-rental.ad-skyscraper:not([data-cloud-ad]):not([data-direct-ad]){height:auto;min-height:0!important;background:linear-gradient(135deg,#F0FDFA 0%,#E6F4F5 100%)!important}
+html body #main .ad-slot.ad-rental[data-rental-kind=box] .rental-stamp,html body #main .ad-slot.ad-rental[data-rental-kind=sidebar] .rental-stamp,html body #main .ad-slot.ad-rental.ad-skyscraper .rental-stamp{border-right:0!important;border-bottom:1px solid #99D5D2;padding:0 0 14px!important;align-items:flex-start}
+html body #main .ad-slot.ad-rental[data-rental-kind=sidebar] .ad-label,html body #main .ad-slot.ad-rental.ad-skyscraper .ad-label,html body #main .ad-slot.ad-rental[data-rental-kind=box] .ad-label{display:inline-block!important;width:fit-content;padding:4px 10px!important;border-radius:999px}
+html body #main .ad-slot.ad-rental[data-rental-kind=sidebar] .ad-title,html body #main .ad-slot.ad-rental.ad-skyscraper .ad-title{font-size:clamp(22px,2.2vw,28px)!important;line-height:1.18!important}
+html body #main .ad-slot.ad-rental[data-rental-kind=sidebar] .ad-contact,html body #main .ad-slot.ad-rental.ad-skyscraper .ad-contact{width:100%!important;align-items:flex-start!important}
+html body .story-content .ad-rental,html body .story-article-body .ad-rental{grid-template-columns:1fr!important}
+html body .story-content .ad-rental .rental-stamp{border:0}
+
+html body #main .ad-slot.ad-rental:not([data-cloud-ad]):not([data-direct-ad]):hover{background:linear-gradient(135deg,#E6F8F5 0%,#D5EFEF 100%)!important;border-color:#0F766E!important}
+
+/* Fixed paper geometry, scaled inside a scrollable reader rather than reflowing columns. */
+.epaper-body{background:#edf0ee;color:#192d2f}.ep-site-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:22px;border-bottom:1px solid #cdd5d0}
+.ep-site-header .brand-lockup{width:195px!important;mix-blend-mode:multiply}.ep-site-header nav{display:flex;gap:25px;font:600 13px Inter,'Hind Siliguri',sans-serif}.ep-site-header [aria-current]{color:#177176}
+.ep-main{padding-block:36px}.ep-reader-heading{display:flex;align-items:end;justify-content:space-between;gap:22px;margin-bottom:25px}.ep-reader-heading h1{font:700 31px 'Hind Siliguri',sans-serif;color:#163e42;margin:8px 0}.ep-reader-heading h1 span{font:400 17px 'Playfair Display',serif;color:#536d70}.ep-reader-heading time{font-size:12px}.ep-reader-heading>p{font-size:12px;max-width:290px;text-align:right;color:#5c7475}
+.ep-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:13px 18px;background:#163f43;color:white;border-radius:9px 9px 0 0;position:sticky;top:0;z-index:5}
+.ep-control-group{display:flex;align-items:center;gap:12px;font:500 12px Inter,sans-serif}.ep-toolbar button{background:#ffffff12;color:#fff;border:1px solid #ffffff36;border-radius:4px;padding:8px 12px;font:600 12px Inter,sans-serif;min-height:36px}.ep-toolbar button:disabled{opacity:.3;cursor:default}.ep-toolbar output{min-width:40px;text-align:center}.ep-toolbar button:hover:enabled{background:#ffffff25}
+.ep-help{background:#dde5df;padding:10px 18px;font:14px/1.5 'Hind Siliguri',sans-serif;color:#3e6061}
+.ep-reader-stage{position:relative}
+.ep-reader-stage.ep-is-fullscreen,.ep-reader-stage:fullscreen{position:fixed!important;inset:0!important;z-index:9999!important;background:#1c2220!important;display:flex!important;flex-direction:column!important;width:100vw!important;height:100vh!important;margin:0!important;padding:0!important}
+.ep-reader-stage.ep-is-fullscreen .ep-toolbar,.ep-reader-stage:fullscreen .ep-toolbar{border-radius:0!important;flex:none}
+.ep-reader-stage.ep-is-fullscreen .ep-viewer,.ep-reader-stage:fullscreen .ep-viewer{flex:1!important;height:auto!important;min-height:0!important;max-height:none!important;border:0!important;background:#262d2a!important;padding:20px 16px!important}
+body.ep-is-fullscreen{overflow:hidden!important}
+.ep-viewer{height:min(1150px,calc(100vh - 160px));min-height:420px;overflow:auto;overscroll-behavior:contain;background:#c8d0c9;padding:24px 16px;scroll-behavior:auto;touch-action:pan-x pan-y pinch-zoom;border:1px solid #b8c3bb}
+.ep-sheet-space{position:relative;margin:0 auto;flex:none;box-shadow:0 8px 32px #17251c2b}.ep-sheet{position:absolute;left:0;top:0;transform-origin:0 0;width:1000px;height:1414px;padding:32px 40px 28px;background:#faf8f1;color:#212723;overflow:hidden;display:flex;flex-direction:column;font-family:Georgia,'Hind Siliguri',serif}
+.ep-masthead{flex:none}.ep-dateline{display:flex;justify-content:space-between;border-top:1px solid #283b32;border-bottom:1px solid #283b32;padding:9px 0;font:600 10px Inter,sans-serif;text-transform:uppercase;letter-spacing:1px}
+.ep-logo{width:340px;height:auto;object-fit:contain;margin:18px auto 6px;mix-blend-mode:multiply;background:none}.ep-tagline{text-align:center;letter-spacing:4px;font:600 9px Inter,sans-serif;margin-bottom:18px}.ep-section-title{border-top:4px solid #23392f;border-bottom:1px solid #23392f;padding:10px 0;font:700 13px Inter,sans-serif;letter-spacing:2px}
+.ep-content{flex:1;min-height:0;padding-top:20px;display:flex;flex-direction:column;gap:18px}.ep-foot{display:flex;justify-content:space-between;gap:12px;border-top:2px solid #23392f;padding-top:10px;margin-top:18px;font:500 9px Inter,sans-serif;flex:none}
+.ep-story{display:block;overflow:hidden;min-width:0;color:#212723}.ep-story:hover h2{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}.ep-kicker{font:700 10px/1.6 Inter,'Hind Siliguri',sans-serif;color:#8b3d27;letter-spacing:1.2px;text-transform:uppercase;margin-bottom:10px}
+.ep-photo{width:100%;height:285px;margin-bottom:14px;display:grid;place-items:center;background:#e1e4dc;overflow:hidden}.ep-photo img{width:100%;height:100%;object-fit:cover}.ep-story h2{font-family:'Playfair Display','Hind Siliguri',Georgia,serif;font-weight:700;font-size:25px;line-height:1.22;margin:0 0 10px;letter-spacing:-.3px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ep-story .edition-meta{font-size:9px;margin:8px 0 12px;color:#59655c}.ep-excerpt{font:16px/1.55 Georgia,'Hind Siliguri',serif;text-align:justify;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:9;overflow:hidden}
+.ep-read{display:block;font:700 9px/1.5 Inter,sans-serif;letter-spacing:.6px;text-transform:uppercase;margin-top:12px;color:#365f49}
+.ep-front-row{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:24px;flex:1;min-height:0}.ep-lead h2{font-size:34px;-webkit-line-clamp:3}.ep-lead .ep-excerpt{-webkit-line-clamp:9}.ep-rail{border-left:1px solid #b6bdb1;padding-left:22px;display:flex;flex-direction:column;gap:24px}.ep-rail-story+.ep-rail-story{border-top:1px solid #b6bdb1;padding-top:20px}.ep-rail-story h2{-webkit-line-clamp:4;font-size:23px}.ep-rail-story .ep-excerpt{-webkit-line-clamp:10;font-size:15px}.ep-section-note{font:italic 23px/1.5 'Playfair Display',serif;color:#76806d;border-top:1px solid #b6bdb1;padding-top:20px}
+.ep-briefs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;border-top:2px solid #23392f;padding-top:16px;flex:none;height:230px}.ep-briefs:empty{display:none}.ep-brief+.ep-brief{border-left:1px solid #b6bdb1;padding-left:20px}.ep-brief h2{font-size:19px;-webkit-line-clamp:3}.ep-brief .ep-excerpt{font-size:14px;-webkit-line-clamp:3}.ep-brief .edition-meta{margin:5px 0 8px;font-size:8px}.ep-brief .ep-kicker{font-size:9px;margin-bottom:7px}.ep-brief .ep-read{font-size:8px;margin-top:8px}
+.ep-feature{display:grid;grid-template-columns:1fr 1fr;column-gap:25px;flex:none;height:475px;grid-template-rows:auto auto auto 1fr auto}.ep-feature .ep-kicker{grid-column:1/-1}.ep-feature .ep-photo{grid-column:1;grid-row:2/6;height:100%;margin:0}.ep-feature h2{grid-column:2;font-size:28px;-webkit-line-clamp:4}.ep-feature .edition-meta,.ep-feature .ep-excerpt,.ep-feature .ep-read{grid-column:2}.ep-feature .ep-excerpt{-webkit-line-clamp:10}.ep-perspectives{display:grid;grid-template-columns:1fr 1fr;gap:25px;border-top:1px solid #b6bdb1;padding-top:18px;flex:1;min-height:0;overflow:hidden}.ep-perspectives:empty{display:none}.ep-perspectives .ep-story+.ep-story{border-top:0;border-left:1px solid #b6bdb1;padding-top:0;padding-left:25px}.ep-perspectives .ep-excerpt{-webkit-line-clamp:5}
+.ep-empty{margin:60px auto;text-align:center;max-width:600px}.ep-empty h2{font-size:40px;margin-bottom:25px}.ep-empty p{font-size:20px;line-height:1.8}
+.ep-page-tabs{display:flex;justify-content:center;gap:12px;margin:22px 0}.ep-page-tabs button{background:#fff;border:1px solid #bac9c3;padding:14px 18px;border-radius:6px;color:#284949;font:500 12px Inter,sans-serif}.ep-page-tabs b{display:inline-block;margin-right:8px}.ep-page-tabs button[aria-pressed=true]{background:#163f43;color:#fff}.ep-note{font:12px/1.8 Inter,sans-serif;color:#6b7f76;max-width:780px;margin:auto;text-align:center}
+.ep-site-footer{border-top:1px solid #ccd4cb;padding-block:25px;display:flex;align-items:center;justify-content:space-between;gap:25px;font-size:12px;color:#526b60}.ep-site-footer .brand-lockup{width:135px!important;mix-blend-mode:multiply}
+@media(max-width:1000px){.edition-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px}.edition-side{padding-left:20px}.edition-secondary{grid-template-columns:85px minmax(0,1fr)}.edition-secondary h3{font-size:21px}.edition-intro>p{font-size:12px}html body #main .ad-slot.ad-rental:not([data-cloud-ad]):not([data-direct-ad]){grid-template-columns:1fr 2fr;gap:20px}html body #main .ad-rental .ad-contact{grid-column:2}.ep-reader-heading{align-items:start}.ep-site-header nav{gap:16px}}
+@media(max-width:650px){.edition-topline{font-size:9px;gap:12px;flex-wrap:wrap}.edition-topline time{order:3;width:100%;color:#65726a}.edition-intro{display:block;padding:20px 0}.edition-intro h1{font-size:30px}.edition-intro>p{text-align:left;margin-top:12px}.edition-grid{grid-template-columns:1fr;gap:24px;padding-top:18px}.edition-side{padding:22px 0 0;border-left:0;border-top:1px solid #c9d0cc}.edition-secondary{grid-template-columns:100px minmax(0,1fr)}.edition-lead h2{font-size:28px}.edition-dek{font-size:13px}.edition-bottom{flex-wrap:wrap;gap:13px;font-size:10px}.edition-bottom>span{width:100%}.edition-paper-link strong{font-size:23px}html body #main .ad-slot.ad-rental:not([data-cloud-ad]):not([data-direct-ad]){grid-template-columns:1fr;gap:17px;padding:23px!important;min-height:260px!important}html body #main .ad-rental .rental-stamp{border:0;border-bottom:1px solid #a291c350;padding:0 0 13px}html body #main .ad-rental .ad-contact{grid-column:auto;flex-direction:row;align-items:center}.rental-note{font-size:9px}.topbar-actions{gap:8px}.topbar-actions .epaper-nav-link{font-size:12px}.brand-lockup{max-width:100%}.ep-site-header{flex-direction:column;gap:18px;padding-block:20px}.ep-site-header nav{font-size:12px;gap:17px;flex-wrap:wrap;justify-content:center}.ep-reader-heading{display:block}.ep-reader-heading>p{text-align:left;margin-top:12px}.ep-reader-heading h1{font-size:26px}.ep-reader-heading h1 span{font-size:15px}.ep-toolbar{padding:12px;gap:9px}.ep-control-group{gap:6px;font-size:11px}.ep-toolbar button{padding:8px 10px;font-size:11px}.ep-help{font-size:12px}.ep-viewer{padding:16px;min-height:370px;height:72vh}.ep-page-tabs button{padding:10px;font-size:10px}.ep-site-footer{flex-wrap:wrap;font-size:11px}.ep-site-footer>span{display:none}.ep-main{padding-top:24px}}
+@media(prefers-reduced-motion:reduce){.edition-photo img{transition:none}}
+@page{size:A4 portrait;margin:0}
+@media print{
+ body.epaper-body{background:white!important;margin:0!important}
+ .epaper-body>*:not(main),.ep-reader-heading,.ep-toolbar,.ep-help,.ep-page-tabs,.ep-note,.rise-service-status{display:none!important}
+ .epaper-body .ep-main{margin:0!important;padding:0!important;width:auto!important;max-width:none!important}
+ .epaper-body .ep-viewer{padding:0!important;border:0!important;height:auto!important;min-height:0!important;overflow:visible!important;background:white!important}
+ .epaper-body .ep-sheet-space,.epaper-body .ep-sheet-space[hidden]{display:block!important;position:relative!important;width:210mm!important;height:297mm!important;box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always;overflow:hidden}
+ .epaper-body .ep-sheet-space:last-child{break-after:auto;page-break-after:auto}
+ .epaper-body .ep-sheet{transform:none!important;zoom:.7937!important;position:relative!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+/* Keep both rail stories inside their allotted newspaper column, including in print. */
+.ep-rail{min-height:0;overflow:hidden}
+.ep-rail>.ep-story{flex:1;min-height:0;display:flex;flex-direction:column}
+.ep-rail .ep-kicker,.ep-rail h2,.ep-rail .edition-meta,.ep-rail .ep-read{flex-shrink:0}
+.ep-rail .ep-excerpt{flex:0 1 auto;min-height:0;max-height:163px;-webkit-line-clamp:7}
+.ep-rail .ep-read{margin-top:8px}
+
+/* Retain the current brand inside the restored newspaper hero. */
+.hero-newspaper .np-brand-logo{width:230px;height:auto;max-width:100%;object-fit:contain;background:transparent;mix-blend-mode:multiply}

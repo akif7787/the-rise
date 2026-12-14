@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-Newspaper — The Rise Daily Reading Edition</title>
+  <meta name="description" content="Read The Rise as a two-page digital newspaper. Latest news, ideas and spotlights from Bangladesh, with zoom and print controls.">
+  <meta name="theme-color" content="#123f44">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213"><link rel="apple-touch-icon" href="favicon-98x98.png?v=20261213">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=20261213"><link rel="stylesheet" href="publication.css?v=20261213">
+  <script src="supabase-bridge.js" defer></script><script src="newsroom-store.js" defer></script><script src="site-bootstrap.js?v=20261213" defer></script>
+  <link rel="canonical" href="https://www.therisebd.com/epaper.html">
+  <meta property="og:site_name" content="The Rise">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="E-Newspaper (E-Newspaper) — The Rise">
+  <meta property="og:description" content="Read The Rise digital newspaper edition featuring verified newsroom dispatches, editorials, and Bangladesh achiever stories.">
+  <meta property="og:url" content="https://www.therisebd.com/epaper.html">
+  <meta property="og:image" content="https://www.therisebd.com/og-default.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="E-Newspaper (E-Newspaper) — The Rise">
+  <meta name="twitter:description" content="Read The Rise digital newspaper edition featuring verified newsroom dispatches, editorials, and Bangladesh achiever stories.">
+  <meta name="twitter:image" content="https://www.therisebd.com/og-default.jpg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <!-- Google Search Console Verification: replace YOUR_VERIFICATION_CODE after registering therisebd.com -->
+  <!-- <meta name="google-site-verification" content="YOUR_VERIFICATION_CODE"> -->
+  <!-- Google AdSense Verification: replace ca-pub-XXXXXXXXXXXXXXXX with your approved Publisher ID -->
+  <!-- <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script> -->
+  <!-- Google Analytics 4: replace G-XXXXXXXXXX with your GA4 Measurement ID -->
+  <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script> -->
+</head>
+<body class="epaper-body">
+  <a class="skip-link" href="#main">Skip to newspaper</a>
+  <header class="ep-site-header wrap"><a href="index.html" aria-label="The Rise home"><img src="logo-lockup.png?v=20261214" alt="The Rise." class="brand-lockup"></a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="spotlights.html">Spotlights</a><a href="epaper.html" aria-current="page">E-Newspaper</a><a href="categories.html">Categories</a></nav></header>
+  <main id="main" class="ep-main wrap">
+    <div class="ep-reader-heading"><div><p class="edition-kicker">THE DAILY READING EDITION</p><h1>E-Newspaper <span>/ Digital Reading Edition</span></h1><time id="ep-edition-date"></time></div><p id="ep-update" role="status">Preparing your newspaper…</p></div>
+    <div id="ep-reader-stage" class="ep-reader-stage">
+      <div class="ep-toolbar" aria-label="Newspaper controls">
+        <div class="ep-control-group"><button id="ep-prev" type="button" aria-label="Previous page">←</button><span id="ep-page-count" aria-live="polite">Page 1 of 2</span><button id="ep-next" type="button" aria-label="Next page">→</button></div>
+        <div class="ep-control-group"><button id="ep-minus" type="button" aria-label="Zoom out">−</button><output id="ep-zoom-value">100%</output><button id="ep-plus" type="button" aria-label="Zoom in">+</button><button id="ep-fit" type="button">Fit width</button></div>
+        <div class="ep-control-group"><button id="ep-fullscreen" type="button" aria-pressed="false">⛶ Full Screen</button><button id="ep-print" type="button">Print / Save PDF</button></div>
+      </div>
+      <div id="ep-viewer" class="ep-viewer" tabindex="0" role="region" aria-label="Newspaper viewer. Zoom with the buttons; scroll to pan. Left and right arrow keys turn pages." data-lenis-prevent>
+        <div id="ep-pages"><p class="ep-loading">Loading published stories…</p></div>
+      </div>
+    </div>
+    <p class="ep-help">Click + to zoom in, use Full Screen for distraction-free reading, or click any headline to read the full report.</p>
+    <nav class="ep-page-tabs" aria-label="Choose newspaper page"><button type="button" data-ep-page="0" aria-pressed="true"><b>01</b> News &amp; ideas</button><button type="button" data-ep-page="1" aria-pressed="false"><b>02</b> People &amp; perspectives</button></nav>
+    <p class="ep-note">This live two-page edition updates from published Newsroom content. Story dates remain visible. These are edited excerpts; the linked articles contain the full reports. Printed copies are snapshots, not an archive.</p>
+  </main>
+  <footer class="ep-site-footer wrap"><a href="index.html"><img class="brand-lockup" src="logo-lockup.png?v=20261214" alt="The Rise."></a><span>From Bangladesh, to the world.</span><a href="advertise.html">Partner with The Rise ↗</a></footer>
+</body>
+</html>

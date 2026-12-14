@@ -155,7 +155,7 @@
         sb.readAll('newsletter_subscribers?select=*&order=subscribed_at.desc,id.asc', tok),
         sb.readAll('team_roles?select=*&order=created_at.asc,id.asc', tok),
         sb.readAll('ad_campaigns?select=*&order=created_at.desc,id.asc', tok),
-        sb.restFetch('analytics_events?select=*&order=created_at.desc&limit=500', { token: tok }),
+        sb.restFetch('analytics_events?select=*&order=created_at.desc&limit=2000', { token: tok }),
         sb.restFetch('newsroom_settings?select=*', { token: tok })
       ]).then(function (res) {
         if (res.slice(1).some(function (r) { return r.status === "rejected"; })) throw new Error("Some Newsroom data could not load. Apply the database migration and reload before editing.");
@@ -216,22 +216,27 @@
           });
         }
         if (res[7].status === 'fulfilled' && Array.isArray(res[7].value)) {
+          var rawEvents = res[7].value;
           var pageViews = {};
           var storyViews = {}, articleReads = {}, storyReads = {};
           var daily = {};
-          var totalVisits = 0;
-          res[7].value.forEach(function (ev) {
+          var uniqueSet = {};
+          var totalVisits = 0, totalImpressions = 0;
+          rawEvents.forEach(function (ev) {
             var pg = ev.page || ev.target_id;
             var day = (ev.created_at || '').slice(0, 10);
+            if (day && !daily[day]) daily[day] = { visits: 0, impressions: 0, unique: 0 };
             if (ev.event_type === 'pageview' && pg) {
               totalVisits += 1;
               pageViews[pg] = (pageViews[pg] || 0) + 1;
-              if (day) {
-                if (!daily[day]) daily[day] = { visits: 0, impressions: 0, unique: 0 };
-                daily[day].visits += 1;
-
-
-              }
+              if (day) daily[day].visits += 1;
+            } else if (ev.event_type === 'reach' && ev.item_id) {
+              uniqueSet[ev.item_id] = true;
+              if (day) daily[day].unique += 1;
+            } else if (ev.event_type === 'impression') {
+              var nImp = Math.max(1, parseInt(ev.item_id, 10) || 1);
+              totalImpressions += nImp;
+              if (day) daily[day].impressions += nImp;
             }
             if (ev.event_type === 'pageview' && ev.item_id) {
               var sid = ev.item_id || ev.target_id;
@@ -240,8 +245,18 @@
               if (pg === 'story.html' || pg === 'story') storyReads[sid] = (storyReads[sid] || 0) + 1;
             }
           });
-          state.analytics = { totalVisits: totalVisits, uniqueVisitors: null, totalImpressions: null, pageViews: pageViews, storyViews: storyViews, articleReads: articleReads, storyReads: storyReads, daily: daily };
-
+          var uniqueCount = Object.keys(uniqueSet).length;
+          state.analytics = {
+            totalVisits: totalVisits,
+            uniqueVisitors: uniqueCount,
+            totalImpressions: totalImpressions,
+            pageViews: pageViews,
+            storyViews: storyViews,
+            articleReads: articleReads,
+            storyReads: storyReads,
+            daily: daily,
+            events: rawEvents
+          };
         }
         var binStories = (state.recycleBin || []).filter(function (e) { return e.kind === 'story' && e.item && e.item.id; }).map(function (e) { return e.item.id; });
         var binArticles = (state.recycleBin || []).filter(function (e) { return e.kind === 'article' && e.item && e.item.id; }).map(function (e) { return e.item.id; });
@@ -638,8 +653,92 @@
     sbSaveSetting('recycleBin', st.recycleBin);
   }
 
+  var analyticsRange = 'weekly';
+  var rangeBar = document.getElementById('nr-analytics-range-bar');
+  if (rangeBar) {
+    rangeBar.querySelectorAll('[data-analytics-range]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        analyticsRange = btn.getAttribute('data-analytics-range') || 'weekly';
+        rangeBar.querySelectorAll('[data-analytics-range]').forEach(function (b) {
+          var active = b === btn;
+          b.classList.toggle('nr-btn-primary', active);
+          b.classList.toggle('nr-btn-ghost', !active);
+        });
+        renderInsights(nr.load());
+      });
+    });
+  }
+
   function renderInsights(state) {
-    var a = state.analytics || {};
+    var rawA = state.analytics || {};
+    var allEvents = Array.isArray(rawA.events) ? rawA.events : [];
+    var nowMs = Date.now();
+    var rangeDaysMap = { daily: 1, weekly: 7, monthly: 30, yearly: 365, all: 99999 };
+    var rangeNames = { daily: 'Last 24 Hours (Daily)', weekly: 'Last 7 Days (Weekly)', monthly: 'Last 30 Days (Monthly)', yearly: 'Last 12 Months (Yearly)', all: 'All Recorded Time' };
+    var cutoffMs = analyticsRange === 'all' ? 0 : nowMs - (rangeDaysMap[analyticsRange] || 7) * 86400000;
+    var rangeLbl = document.getElementById('nr-analytics-range-label');
+    if (rangeLbl) rangeLbl.textContent = 'Showing live telemetry for: ' + (rangeNames[analyticsRange] || 'Last 7 Days');
+
+    var a;
+    var dailyCount = 0, weeklyCount = 0, monthlyCount = 0, yearlyCount = 0;
+    if (allEvents.length) {
+      var pageViews = {}, articleReads = {}, storyReads = {}, daily = {}, uniqueSet = {};
+      var totalVisits = 0, totalImpressions = 0;
+      allEvents.forEach(function (ev) {
+        var ts = Date.parse(ev.created_at || '') || 0;
+        if (ev.event_type === 'pageview') {
+          if (ts >= nowMs - 86400000) dailyCount += 1;
+          if (ts >= nowMs - 7 * 86400000) weeklyCount += 1;
+          if (ts >= nowMs - 30 * 86400000) monthlyCount += 1;
+          if (ts >= nowMs - 365 * 86400000) yearlyCount += 1;
+        }
+        if (cutoffMs && ts < cutoffMs) return;
+        var pg = ev.page || ev.target_id;
+        var day = (ev.created_at || '').slice(0, 10);
+        if (day && !daily[day]) daily[day] = { visits: 0, impressions: 0, unique: 0 };
+        if (ev.event_type === 'pageview' && pg) {
+          totalVisits += 1;
+          pageViews[pg] = (pageViews[pg] || 0) + 1;
+          if (day) daily[day].visits += 1;
+          if (ev.item_id) {
+            if (pg === 'article.html' || pg === 'article') articleReads[ev.item_id] = (articleReads[ev.item_id] || 0) + 1;
+            if (pg === 'story.html' || pg === 'story') storyReads[ev.item_id] = (storyReads[ev.item_id] || 0) + 1;
+          }
+        } else if (ev.event_type === 'reach' && ev.item_id) {
+          uniqueSet[ev.item_id] = true;
+          if (day) daily[day].unique += 1;
+        } else if (ev.event_type === 'impression') {
+          var nImp = Math.max(1, parseInt(ev.item_id, 10) || 1);
+          totalImpressions += nImp;
+          if (day) daily[day].impressions += nImp;
+        }
+      });
+      var uniqueVal = Object.keys(uniqueSet).length;
+      a = {
+        totalVisits: totalVisits,
+        uniqueVisitors: uniqueVal,
+        totalImpressions: totalImpressions,
+        hasLiveImpressions: totalImpressions > 0,
+        hasLiveReach: uniqueVal > 0,
+        pageViews: pageViews,
+        articleReads: articleReads,
+        storyReads: storyReads,
+        daily: daily
+      };
+    } else {
+      a = {
+        totalVisits: rawA.totalVisits || 0,
+        uniqueVisitors: rawA.uniqueVisitors || 0,
+        totalImpressions: rawA.totalImpressions || 0,
+        hasLiveImpressions: Boolean(rawA.totalImpressions),
+        hasLiveReach: Boolean(rawA.uniqueVisitors),
+        pageViews: rawA.pageViews || {},
+        articleReads: rawA.articleReads || {},
+        storyReads: rawA.storyReads || {},
+        daily: rawA.daily || {}
+      };
+    }
+
     var pubCount = (typeof stories !== 'undefined' ? stories.length : 0) + (typeof newsArticles !== 'undefined' ? newsArticles.length : 0);
     var pendingCount = state.articlesQueue.filter(function (x) { return x.status === 'pending'; }).length +
       state.nominationsQueue.filter(function (x) { return x.status === 'pending'; }).length;
@@ -647,10 +746,13 @@
     /* 5-Column KPI Row matching reference */
     var kpiGrid = document.getElementById('nr-kpi-grid');
     if (kpiGrid) {
+      var viewsSub = allEvents.length
+        ? ('D:' + dailyCount + ' · W:' + weeklyCount + ' · M:' + monthlyCount + ' · Y:' + yearlyCount)
+        : 'Live event log';
       var kpis = [
-        { label: 'Recent Page Views', value: a.totalVisits || 0, badge: 'Recorded', pos: true, sub: 'Latest 500 events' },
-        { label: 'Unique Reach', value: 'Not measured', badge: 'Unavailable', pos: false, sub: 'No visitor tracking' },
-        { label: 'Impressions', value: 'Not measured', badge: 'Unavailable', pos: false, sub: 'No impression tracking' },
+        { label: 'Page Views (' + analyticsRange.toUpperCase() + ')', value: a.totalVisits || 0, badge: 'Live', pos: true, sub: viewsSub },
+        { label: 'Unique Reach', value: a.uniqueVisitors || 0, badge: a.hasLiveReach ? 'Live Tracked' : 'Ready', pos: a.hasLiveReach, sub: a.hasLiveReach ? 'Real unique visitors' : 'Starts on new visits' },
+        { label: 'Impressions', value: a.totalImpressions || 0, badge: a.hasLiveImpressions ? 'Live Tracked' : 'Ready', pos: a.hasLiveImpressions, sub: a.hasLiveImpressions ? 'Real card/page views' : 'Starts on new views' },
         { label: 'Published Items', value: pubCount, badge: pendingCount + ' pending', pos: pendingCount === 0, sub: 'Articles + Spotlights' },
         { label: 'Mail Subscribers', value: state.subscribers.length, badge: 'Active List', pos: true, sub: 'Newsletter reach' }
       ];
@@ -705,17 +807,32 @@
       }
     }
 
-    /* Top Performing Content (Holdings-style table) */
+    /* Top Performing Content (only live published items; excludes deleted/recycled) */
+    var deletedArtSet = {};
+    (state.deletedArticleIds || []).forEach(function (id) { deletedArtSet[id] = true; });
+    var deletedStorySet = {};
+    (state.deletedStoryIds || []).forEach(function (id) { deletedStorySet[id] = true; });
+    (state.recycleBin || []).forEach(function (entry) {
+      if (entry && entry.item && entry.item.id) {
+        if (entry.kind === 'article') deletedArtSet[entry.item.id] = true;
+        if (entry.kind === 'story') deletedStorySet[entry.item.id] = true;
+      }
+    });
+
     var topReads = document.getElementById('nr-top-reads');
     if (topReads) {
       var rows = [];
       Object.keys(a.articleReads || {}).forEach(function (id) {
+        if (deletedArtSet[id]) return;
         var f = typeof newsArticles !== 'undefined' ? newsArticles.find(function (x) { return x.id === id; }) : null;
-        rows.push({ title: f ? f.headline : id, tag: 'ART', color: '#6335EB', reads: a.articleReads[id], href: 'article.html?id=' + encodeURIComponent(id) });
+        if (!f) return;
+        rows.push({ title: f.headline, tag: 'ART', color: '#6335EB', reads: a.articleReads[id], href: 'article.html?id=' + encodeURIComponent(id) });
       });
       Object.keys(a.storyReads || {}).forEach(function (id) {
+        if (deletedStorySet[id]) return;
         var s = typeof stories !== 'undefined' ? stories.find(function (x) { return x.id === id; }) : null;
-        rows.push({ title: s ? s.name : id, tag: 'SPT', color: '#10B981', reads: a.storyReads[id], href: 'story.html?id=' + encodeURIComponent(id) });
+        if (!s) return;
+        rows.push({ title: s.name, tag: 'SPT', color: '#10B981', reads: a.storyReads[id], href: 'story.html?id=' + encodeURIComponent(id) });
       });
       rows.sort(function (x, y) { return y.reads - x.reads; });
       if (!rows.length) {
@@ -751,6 +868,30 @@
         '<div><span><i style="background:#F59E0B"></i>Articles</span><strong>' + artN + '</strong></div>' +
         '<div><span><i style="background:#8B5CF6"></i>Subscribers &amp; Ads</span><strong>' + (subN + adN) + '</strong></div>' +
         '</div>';
+    }
+
+    /* Most Read Topics / Categories */
+    var topicBreak = document.getElementById('nr-topic-breakdown');
+    if (topicBreak) {
+      var topicCounts = {};
+      Object.keys(a.articleReads || {}).forEach(function (id) {
+        if (deletedArtSet[id]) return;
+        var f = typeof newsArticles !== 'undefined' ? newsArticles.find(function (x) { return x.id === id; }) : null;
+        if (!f) return;
+        var t = f.topic || 'General Newsroom';
+        topicCounts[t] = (topicCounts[t] || 0) + a.articleReads[id];
+      });
+      Object.keys(a.storyReads || {}).forEach(function (id) {
+        if (deletedStorySet[id]) return;
+        var s = typeof stories !== 'undefined' ? stories.find(function (x) { return x.id === id; }) : null;
+        if (!s) return;
+        var t = s.category || s.topic || 'Achiever Spotlights';
+        topicCounts[t] = (topicCounts[t] || 0) + a.storyReads[id];
+      });
+      var topics = Object.keys(topicCounts).map(function (t) { return { topic: t, reads: topicCounts[t] }; }).sort(function (x, y) { return y.reads - x.reads; });
+      topicBreak.innerHTML = topics.length
+        ? topics.slice(0, 6).map(function (tp) { return '<div class="nr-clean-row"><span><strong>' + esc(tp.topic) + '</strong></span><strong>' + tp.reads + ' reads</strong></div>'; }).join('')
+        : '<p class="nr-empty">No topic read data in this range yet.</p>';
     }
 
     /* Page Traffic */
@@ -794,11 +935,16 @@
       } else {
         qBox.innerHTML = state.articlesQueue.map(function (item) {
           var revBtn = '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-review-art="' + esc(item.id) + '">👁 Review &amp; Edit</button>';
+          var delBtn = '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-art-q="' + esc(item.id) + '">Delete</button>';
           var actions = item.status === 'pending'
             ? revBtn +
               '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' +
-              '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-reject-art="' + esc(item.id) + '">Reject</button>'
-            : revBtn + '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>';
+              '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-reject-art="' + esc(item.id) + '">Reject</button>' +
+              delBtn
+            : revBtn +
+              (item.status === 'rejected' ? '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' : '') +
+              '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' +
+              delBtn;
           return '<div class="nr-q-card"><div><strong>' + esc(item.headline) + '</strong><p class="nr-sub-caption">By ' + esc(item.author) + ' · ' + esc(item.topic) + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
         }).join('');
         qBox.querySelectorAll('[data-review-art]').forEach(function (b) {
@@ -817,6 +963,18 @@
             nr.rejectArticle(id);
             sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
             renderAll();
+          }));
+        });
+        qBox.querySelectorAll('[data-del-art-q]').forEach(function (b) {
+          b.addEventListener('click', guarded(function () {
+            var id = b.getAttribute('data-del-art-q');
+            var item = nr.load().articlesQueue.find(function (x) { return x.id === id; });
+            confirmDelete(item ? item.headline : 'this submitted article', function () {
+              if (item) moveToRecycleBin('submission', item.headline || 'Submitted Article', 'By ' + (item.author || 'Guest'), Object.assign({}, item));
+              nr.deleteArticleSubmission(id);
+              sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+              renderAll();
+            });
           }));
         });
       }
@@ -1074,9 +1232,38 @@
     var keys = Object.keys(newsAuthors);
     box.innerHTML = keys.length ? keys.map(function (id) {
       var au = newsAuthors[id];
-      return '<div class="nr-clean-row"><div><a href="author.html?id=' + encodeURIComponent(id) + '" target="_blank"><strong>' + esc(au.name) + '</strong></a><br><small>' + esc(au.role) + ' · ' + esc(au.institution) + '</small></div>' +
-        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-author="' + esc(id) + '">Delete</button></div>';
+      return '<div class="nr-clean-row"><div><a href="author.html?id=' + encodeURIComponent(id) + '" target="_blank"><strong>' + esc(au.name) + '</strong></a><br><small>' + esc(au.role || '') + (au.institution || au.location ? ' · ' + esc(au.institution || au.location) : '') + '</small></div>' +
+        '<div class="nr-row-actions">' +
+        '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-author="' + esc(id) + '">Edit</button>' +
+        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-author="' + esc(id) + '">Delete</button>' +
+        '</div></div>';
     }).join('') : '<p class="nr-empty">No authors yet.</p>';
+    box.querySelectorAll('[data-edit-author]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-edit-author');
+        var au = newsAuthors[id];
+        if (!au) return;
+        var editIdEl = document.getElementById('nr-auth-edit-id');
+        if (editIdEl) editIdEl.value = id;
+        document.getElementById('nr-auth-name').value = au.name || '';
+        document.getElementById('nr-auth-role').value = au.role || '';
+        document.getElementById('nr-auth-inst').value = au.institution || au.location || '';
+        document.getElementById('nr-auth-email').value = au.email || '';
+        document.getElementById('nr-auth-photo').value = au.photo || '';
+        var firstLink = Array.isArray(au.links) && au.links[0] ? au.links[0].url : '';
+        document.getElementById('nr-auth-web').value = firstLink || '';
+        document.getElementById('nr-auth-bio').value = au.bio || '';
+        var histEl = document.getElementById('nr-auth-history');
+        if (histEl) histEl.value = Array.isArray(au.history) ? au.history.join('\n') : '';
+        var titleEl = document.getElementById('nr-auth-form-title');
+        if (titleEl) titleEl.textContent = 'Edit Author Profile';
+        var subBtn = document.getElementById('nr-auth-submit-btn');
+        if (subBtn) subBtn.textContent = 'Update Author Profile →';
+        var cancelBtn = document.getElementById('nr-auth-cancel-edit');
+        if (cancelBtn) cancelBtn.hidden = false;
+        document.getElementById('nr-auth-name').focus();
+      });
+    });
     box.querySelectorAll('[data-del-author]').forEach(function (b) {
       b.addEventListener('click', guarded(function () {
         var id = b.getAttribute('data-del-author');
@@ -1314,19 +1501,56 @@
     if (!box) return;
     box.innerHTML = state.team.map(function (t) {
       return '<div class="nr-clean-row"><div><strong>' + esc(t.name) + '</strong> <span class="nr-pill-soft">' + esc(t.role) + '</span><br><small>' + esc(t.email) + '</small></div>' +
-        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-tm="' + esc(t.id) + '">Remove</button></div>';
+        '<div class="nr-row-actions">' +
+        '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-tm="' + esc(t.id) + '">Edit</button>' +
+        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-tm="' + esc(t.id) + '">Remove</button>' +
+        '</div></div>';
     }).join('');
+    box.querySelectorAll('[data-edit-tm]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-edit-tm');
+        var tm = (nr.load().team || []).find(function (x) { return String(x.id) === String(id); });
+        if (!tm) return;
+        var editIdEl = document.getElementById('nr-tm-edit-id');
+        var prevEmailEl = document.getElementById('nr-tm-prev-email');
+        if (editIdEl) editIdEl.value = tm.id;
+        if (prevEmailEl) prevEmailEl.value = tm.email || '';
+        document.getElementById('nr-tm-name').value = tm.name || '';
+        document.getElementById('nr-tm-email').value = tm.email || '';
+        document.getElementById('nr-tm-role').value = tm.role || 'Editor';
+        var passEl = document.getElementById('nr-tm-password');
+        if (passEl) passEl.value = '';
+        var titleEl = document.getElementById('nr-tm-form-title');
+        if (titleEl) titleEl.textContent = 'Edit Team Member';
+        var subBtn = document.getElementById('nr-tm-submit-btn');
+        if (subBtn) subBtn.textContent = 'Update Team Member →';
+        var cancelBtn = document.getElementById('nr-tm-cancel-edit');
+        if (cancelBtn) cancelBtn.hidden = false;
+        document.getElementById('nr-tm-name').focus();
+      });
+    });
     box.querySelectorAll('[data-del-tm]').forEach(function (b) {
-      b.addEventListener('click', guarded(function () {
+      b.addEventListener('click', function () {
         var id = b.getAttribute('data-del-tm');
-        var tm = (nr.load().team || []).find(function (x) { return x.id === id; });
-        confirmDelete(tm ? tm.name : 'this team member', function () {
-          if (tm) moveToRecycleBin('teamMember', tm.name, (tm.role || '') + ' · ' + (tm.email || ''), Object.assign({}, tm));
-          if (!nr.deleteTeamMember(id)) throw new Error('At least one team member must remain.');
-          sbRest('team_roles?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
-          renderAll();
+        var tm = (nr.load().team || []).find(function (x) { return String(x.id) === String(id); });
+        confirmDelete(tm ? tm.name : 'this team member', async function () {
+          try {
+            var tok = sb && sb.getAccessToken ? await sb.getAccessToken() : '';
+            var resp = await fetch('/api/team-member', {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+              body: JSON.stringify({ id: id })
+            });
+            var result = await resp.json().catch(function () { return {}; });
+            if (!resp.ok || !result.ok) throw new Error(result.error || 'Could not remove team member.');
+            if (tm) moveToRecycleBin('teamMember', tm.name, (tm.role || '') + ' · ' + (tm.email || ''), Object.assign({}, tm));
+            nr.deleteTeamMember(id);
+            renderAll();
+          } catch (err) {
+            showActionError(err);
+          }
         });
-      }));
+      });
     });
   }
 
@@ -2135,16 +2359,40 @@
   }
 
   var authForm = document.getElementById('nr-author-form');
+  var authCancelBtn = document.getElementById('nr-auth-cancel-edit');
+  function resetAuthFormMode() {
+    var editIdEl = document.getElementById('nr-auth-edit-id');
+    if (editIdEl) editIdEl.value = '';
+    var titleEl = document.getElementById('nr-auth-form-title');
+    if (titleEl) titleEl.textContent = 'Create Author Profile';
+    var subBtn = document.getElementById('nr-auth-submit-btn');
+    if (subBtn) subBtn.textContent = 'Save Author Profile →';
+    if (authCancelBtn) authCancelBtn.hidden = true;
+    if (authForm) authForm.reset();
+  }
+  if (authCancelBtn) authCancelBtn.addEventListener('click', resetAuthFormMode);
   if (authForm) {
     authForm.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
+      var editIdEl = document.getElementById('nr-auth-edit-id');
+      var editId = editIdEl ? editIdEl.value.trim() : '';
+      var histEl = document.getElementById('nr-auth-history');
+      var historyLines = histEl && histEl.value.trim()
+        ? histEl.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)
+        : (editId && typeof newsAuthors !== 'undefined' && newsAuthors[editId] && Array.isArray(newsAuthors[editId].history) ? newsAuthors[editId].history : []);
+      var webVal = document.getElementById('nr-auth-web').value.trim();
+      var existingLinks = (editId && typeof newsAuthors !== 'undefined' && newsAuthors[editId] && Array.isArray(newsAuthors[editId].links)) ? newsAuthors[editId].links : [];
+      var links = webVal ? [{ label: 'Profile / Website', url: webVal }].concat(existingLinks.filter(function (l) { return l.url !== webVal; })) : existingLinks;
       var au = nr.saveCustomAuthor({
+        id: editId || undefined,
         name: document.getElementById('nr-auth-name').value.trim(),
         role: document.getElementById('nr-auth-role').value.trim(),
         institution: document.getElementById('nr-auth-inst').value.trim(),
         email: document.getElementById('nr-auth-email').value.trim(),
         photo: document.getElementById('nr-auth-photo').value.trim(),
-        website: document.getElementById('nr-auth-web').value.trim(),
+        website: webVal,
+        links: links,
+        history: historyLines,
         bio: document.getElementById('nr-auth-bio').value.trim()
       });
       sbRest('authors?on_conflict=id', {
@@ -2152,12 +2400,13 @@
         headers: { Prefer: 'resolution=merge-duplicates' },
         body: {
           id: au.id, name: au.name, role: au.role, institution: au.institution || '',
-          photo_url: au.photo || '', bio: au.bio || '', email: au.email || '', links: au.links || []
+          photo_url: au.photo || '', bio: au.bio || '', email: au.email || '',
+          history: au.history || [], links: au.links || []
         }
       });
       if (typeof newsAuthors !== 'undefined') newsAuthors[au.id] = au;
-      afterCommit(function () { document.getElementById('nr-auth-msg').textContent = 'Author profile created!'; });
-      afterCommit(function () { authForm.reset(); });
+      afterCommit(function () { document.getElementById('nr-auth-msg').textContent = editId ? 'Author profile updated!' : 'Author profile created!'; });
+      afterCommit(resetAuthFormMode);
       renderAll();
     }));
   }
@@ -2430,24 +2679,70 @@
   }
 
   var teamForm = document.getElementById('nr-team-form');
+  var teamCancelBtn = document.getElementById('nr-tm-cancel-edit');
+  function resetTeamFormMode() {
+    var editIdEl = document.getElementById('nr-tm-edit-id');
+    var prevEmailEl = document.getElementById('nr-tm-prev-email');
+    if (editIdEl) editIdEl.value = '';
+    if (prevEmailEl) prevEmailEl.value = '';
+    var titleEl = document.getElementById('nr-tm-form-title');
+    if (titleEl) titleEl.textContent = 'Add Admin, Editor, or Moderator';
+    var subBtn = document.getElementById('nr-tm-submit-btn');
+    if (subBtn) subBtn.textContent = 'Save Team Member & Create Login →';
+    if (teamCancelBtn) teamCancelBtn.hidden = true;
+    if (teamForm) teamForm.reset();
+  }
+  if (teamCancelBtn) teamCancelBtn.addEventListener('click', resetTeamFormMode);
   if (teamForm) {
-    teamForm.addEventListener('submit', guarded(function (e) {
+    teamForm.addEventListener('submit', async function (e) {
       e.preventDefault();
-      var tm = {
-        name: document.getElementById('nr-tm-name').value.trim(),
-        email: document.getElementById('nr-tm-email').value.trim(),
-        role: document.getElementById('nr-tm-role').value
-      };
-      var member = nr.saveTeamMember(tm);
-      sbRest('team_roles?on_conflict=email', {
-        method: 'POST',
-        headers: { Prefer: 'resolution=merge-duplicates' },
-        body: { id: member.id, name: member.name, email: member.email, role: member.role }
-      });
-      afterCommit(function () { document.getElementById('nr-tm-msg').textContent = 'Team member saved! Also invite/add them in Supabase Auth -> Users so they can sign in.'; });
-      afterCommit(function () { teamForm.reset(); });
-      renderAll();
-    }));
+      var msgEl = document.getElementById('nr-tm-msg');
+      var btnEl = document.getElementById('nr-tm-submit-btn');
+      var editIdEl = document.getElementById('nr-tm-edit-id');
+      var prevEmailEl = document.getElementById('nr-tm-prev-email');
+      var editId = editIdEl ? editIdEl.value.trim() : '';
+      var prevEmail = prevEmailEl ? prevEmailEl.value.trim().toLowerCase() : '';
+      var nameVal = document.getElementById('nr-tm-name').value.trim();
+      var emailVal = document.getElementById('nr-tm-email').value.trim().toLowerCase();
+      var roleVal = document.getElementById('nr-tm-role').value;
+      var passEl = document.getElementById('nr-tm-password');
+      var passVal = passEl ? passEl.value.trim() : '';
+      if (btnEl) btnEl.disabled = true;
+      if (msgEl) msgEl.textContent = editId ? 'Updating team member & notifying official email…' : 'Creating login account & notifying official email…';
+      try {
+        var tok = sb && sb.getAccessToken ? await sb.getAccessToken() : '';
+        var resp = await fetch('/api/team-member', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+          body: JSON.stringify({ id: editId || undefined, previousEmail: prevEmail || undefined, name: nameVal, email: emailVal, role: roleVal, password: passVal })
+        });
+        var result = await resp.json().catch(function () { return {}; });
+        if (!resp.ok || !result.ok) throw new Error(result.error || 'Could not save team member.');
+        var savedMember = result.member || { id: editId || undefined, name: nameVal, email: emailVal, role: roleVal };
+        if (editId) {
+          var st = nr.load();
+          st.team = (st.team || []).map(function (t) { return String(t.id) === String(editId) ? Object.assign({}, t, savedMember) : t; });
+          nr.save(st);
+        } else {
+          nr.saveTeamMember(savedMember);
+        }
+        var alertTxt = result.alertSent ? ' Security alert emailed to hello@therisebd.com.' : '';
+        var statusNote = editId
+          ? 'Team member updated!' + alertTxt
+          : result.authStatus === 'created'
+            ? 'Team member saved & login account created!' + alertTxt
+            : result.authStatus === 'invited'
+              ? 'Team member saved & login invite sent to ' + emailVal + '!' + alertTxt
+              : 'Team member saved & synced!' + alertTxt;
+        if (msgEl) msgEl.textContent = statusNote;
+        resetTeamFormMode();
+        renderAll();
+      } catch (err) {
+        if (msgEl) msgEl.textContent = err && err.message ? err.message : 'Failed to save team member.';
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    });
   }
 
   var exportBtn = document.getElementById('nr-export-subs');
@@ -2463,28 +2758,95 @@
   }
 
   var socialForm = document.getElementById('nr-social-form');
-  if (socialForm) {
+  function syncSocialInputs() {
     var curLinks = nr.load().socialLinks || {};
-    var setSoc = function (id, val) { var el = document.getElementById(id); if (el && val) el.value = val; };
-    setSoc('nr-soc-facebook', curLinks.facebook);
-    setSoc('nr-soc-linkedin', curLinks.linkedin);
-    setSoc('nr-soc-instagram', curLinks.instagram);
-    setSoc('nr-soc-youtube', curLinks.youtube);
-    setSoc('nr-soc-x', curLinks.x);
-
+    ['facebook', 'linkedin', 'instagram', 'youtube', 'x'].forEach(function (p) {
+      var el = document.getElementById('nr-soc-' + p);
+      if (el) el.value = curLinks[p] || '';
+    });
+  }
+  function saveCurrentSocialLinks(customMsg) {
+    var socPayload = {
+      facebook: (document.getElementById('nr-soc-facebook') || {}).value ? document.getElementById('nr-soc-facebook').value.trim() : '',
+      linkedin: (document.getElementById('nr-soc-linkedin') || {}).value ? document.getElementById('nr-soc-linkedin').value.trim() : '',
+      instagram: (document.getElementById('nr-soc-instagram') || {}).value ? document.getElementById('nr-soc-instagram').value.trim() : '',
+      youtube: (document.getElementById('nr-soc-youtube') || {}).value ? document.getElementById('nr-soc-youtube').value.trim() : '',
+      x: (document.getElementById('nr-soc-x') || {}).value ? document.getElementById('nr-soc-x').value.trim() : ''
+    };
+    nr.saveSocialLinks(socPayload);
+    sbSaveSetting('socialLinks', socPayload);
+    afterCommit(function () {
+      var msg = document.getElementById('nr-soc-msg');
+      if (msg) msg.textContent = customMsg || 'Social links synced! Only saved links will appear in the website footer.';
+    });
+  }
+  if (socialForm) {
+    syncSocialInputs();
+    socialForm.querySelectorAll('[data-clear-soc]').forEach(function (btn) {
+      btn.addEventListener('click', guarded(function () {
+        var plat = btn.getAttribute('data-clear-soc');
+        var inp = document.getElementById('nr-soc-' + plat);
+        if (inp) inp.value = '';
+        saveCurrentSocialLinks(plat.toUpperCase() + ' removed and hidden from website footer!');
+      }));
+    });
     socialForm.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
-      var socPayload = {
-        facebook: document.getElementById('nr-soc-facebook').value.trim(),
-        linkedin: document.getElementById('nr-soc-linkedin').value.trim(),
-        instagram: document.getElementById('nr-soc-instagram').value.trim(),
-        youtube: document.getElementById('nr-soc-youtube').value.trim(),
-        x: document.getElementById('nr-soc-x').value.trim()
-      };
-      nr.saveSocialLinks(socPayload);
-      sbSaveSetting('socialLinks', socPayload);
-      afterCommit(function () { document.getElementById('nr-soc-msg').textContent = 'Social links updated across the entire website!'; });
+      saveCurrentSocialLinks();
     }));
+  }
+
+  function renderSystemHealth() {
+    var box = document.getElementById('nr-system-health');
+    if (!box) return;
+    var st = nr.load();
+    var artCount = typeof newsArticles !== 'undefined' ? newsArticles.length : (st.publishedArticles || []).length;
+    var spotCount = typeof stories !== 'undefined' ? stories.length : (st.publishedStories || []).length;
+    var teamCount = (st.team || []).length;
+    var subCount = (st.subscribers || []).length;
+    box.innerHTML =
+      '<div class="nr-clean-row"><span><strong>Published Content</strong></span><strong>' + artCount + ' Articles · ' + spotCount + ' Spotlights</strong></div>' +
+      '<div class="nr-clean-row"><span><strong>Team &amp; Subscribers</strong></span><strong>' + teamCount + ' Members · ' + subCount + ' Subscribers</strong></div>' +
+      '<div class="nr-clean-row"><span><strong>Security Alerts Email</strong></span><strong>hello@therisebd.com</strong></div>' +
+      '<div class="nr-clean-row"><span><strong>AI Collage Studio</strong></span><strong id="nr-health-ai-status">Checking…</strong></div>';
+    if (location.protocol !== 'file:' && sb && sb.getAccessToken) {
+      sb.getAccessToken().then(function (tok) {
+        if (!tok) return;
+        return fetch('/api/collage-image', { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { return r.json(); });
+      }).then(function (d) {
+        var el = document.getElementById('nr-health-ai-status');
+        if (el) el.textContent = d && d.configured ? 'Connected (Gemini API)' : 'Add GEMINI_API_KEY in Vercel';
+      }).catch(function () {
+        var el = document.getElementById('nr-health-ai-status');
+        if (el) el.textContent = 'Hosted API only';
+      });
+    }
+  }
+  renderSystemHealth();
+
+  var exportBackupBtn = document.getElementById('nr-export-backup-btn');
+  if (exportBackupBtn) {
+    exportBackupBtn.addEventListener('click', function () {
+      var snapshot = { exportedAt: new Date().toISOString(), site: 'therisebd.com', state: nr.load() };
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }));
+      a.download = 'therisebd-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      var m = document.getElementById('nr-settings-util-msg');
+      if (m) m.textContent = 'Full Newsroom backup downloaded!';
+    });
+  }
+
+  var forceSyncBtn = document.getElementById('nr-force-sync-btn');
+  if (forceSyncBtn) {
+    forceSyncBtn.addEventListener('click', async function () {
+      var m = document.getElementById('nr-settings-util-msg');
+      if (m) m.textContent = 'Syncing fresh data from Supabase…';
+      await pullCloudData();
+      syncSocialInputs();
+      renderSystemHealth();
+      if (m) m.textContent = 'Cloud data synced successfully!';
+    });
   }
 
   var resetBtn = document.getElementById('nr-reset-data-btn');

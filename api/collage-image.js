@@ -36,15 +36,32 @@ module.exports = async function handler(req, res) {
     const images = data.images.map(imageInput);
     await rateLimit(req, 'collage:' + user.email, 10, 3600);
     const prompt = [STYLES[data.style], `Background palette ${data.background}; accent ${data.accent}.`, 'Create one composition. Do not add headlines, captions, watermarks or logos; these are added separately by the editor. Preserve the subjects of supplied references. Leave some negative space for a headline.', data.prompt.trim()].join('\n');
-    const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-      method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key,'Api-Revision':'2026-05-20'},
-      body:JSON.stringify({model,store:false,input:[{type:'text',text:prompt},...images],response_format:{type:'image',mime_type:'image/jpeg',aspect_ratio:data.aspect,image_size:'1K'}}),
-      signal:AbortSignal.timeout(105000)
-    });
-    if (!upstream.ok) throw httpError(upstream.status === 429 ? 429 : 502, upstream.status === 429 ? 'AI quota is reached. Please try later or check your Google billing.' : 'Google could not generate this image. Check the server model, API access and billing, or adjust your prompt.');
-    const result = await upstream.json();
-    const outputs = (result.steps || []).filter(s=>s.type === 'model_output').flatMap(s=>s.content || []);
-    const generated = [...outputs, result.output_image].filter(Boolean).find(p=>p.data && ['image/png','image/jpeg','image/webp'].includes(p.mime_type));
+    const useGenerateContent = /flash-image|image-generation/i.test(model);
+    let generated = null;
+    if (useGenerateContent) {
+      const parts = [{ text: prompt }, ...images.map(im => ({ inline_data: { mime_type: im.mime_type, data: im.data } }))];
+      const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['IMAGE', 'TEXT'] } }),
+        signal: AbortSignal.timeout(105000)
+      });
+      if (!upstream.ok) throw httpError(upstream.status === 429 ? 429 : 502, upstream.status === 429 ? 'AI quota is reached. Please try later or check your Google billing.' : 'Google could not generate this image. Check the server model, API access and billing, or adjust your prompt.');
+      const result = await upstream.json();
+      const candParts = (result.candidates || []).flatMap(c => (c.content && c.content.parts) || []);
+      const imgPart = candParts.find(p => p.inlineData && p.inlineData.data && ['image/png','image/jpeg','image/webp'].includes(p.inlineData.mimeType));
+      if (imgPart) generated = { mime_type: imgPart.inlineData.mimeType, data: imgPart.inlineData.data };
+    } else {
+      const upstream = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':key,'Api-Revision':'2026-05-20'},
+        body:JSON.stringify({model,store:false,input:[{type:'text',text:prompt},...images],response_format:{type:'image',mime_type:'image/jpeg',aspect_ratio:data.aspect,image_size:'1K'}}),
+        signal:AbortSignal.timeout(105000)
+      });
+      if (!upstream.ok) throw httpError(upstream.status === 429 ? 429 : 502, upstream.status === 429 ? 'AI quota is reached. Please try later or check your Google billing.' : 'Google could not generate this image. Check the server model, API access and billing, or adjust your prompt.');
+      const result = await upstream.json();
+      const outputs = (result.steps || []).filter(s=>s.type === 'model_output').flatMap(s=>s.content || []);
+      generated = [...outputs, result.output_image].filter(Boolean).find(p=>p.data && ['image/png','image/jpeg','image/webp'].includes(p.mime_type));
+    }
     if (!generated) throw httpError(422, 'AI returned no image. Try changing the prompt or reference images.');
     if (generated.data.length > 4000000) throw httpError(502, 'The generated image is too large. Please try a simpler composition.');
     return res.status(200).json({ok:true,image:{mimeType:generated.mime_type,data:generated.data}});
