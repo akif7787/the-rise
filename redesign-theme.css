@@ -1521,6 +1521,9 @@ html.rise-maint-active,
 html.rise-maint-active body {
   overflow: hidden !important;
 }
+html.rise-maint-active body > *:not(#rise-maintenance-overlay) {
+  display: none !important;
+}
 .rise-maint-overlay {
   position: fixed;
   inset: 0;

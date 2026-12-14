@@ -4106,7 +4106,7 @@ window.addEventListener('rise:cloud-synced', function () {
       followCol.style.display = 'none';
     }
   });
-  window.RiseRenderers.push(function () {
+  function renderTail() {
     var st = RiseNewsroom.load();
     var links = st.socialLinks || {};
     var hasAnyConfigured = Object.keys(links).some(function (k) { return Boolean(String(links[k] || '').trim()); });
@@ -4369,5 +4369,7 @@ window.addEventListener('rise:cloud-synced', function () {
       leadSection.hidden = hideWhole;
       leadSection.style.display = hideWhole ? 'none' : '';
     }
-  });
+  }
+  window.RiseRenderers.push(renderTail);
+  renderTail();
 })();
