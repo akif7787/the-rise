@@ -74,6 +74,9 @@
       recycleBin: [],
       jobCirculars: [],
       ambassadorCirculars: [],
+      aboutLeadershipConfig: { hideSection: false, hiddenIds: [] },
+      articleCategories: null,
+      maintenanceMode: { enabled: false, launchDate: '', headline: '', message: '' },
       cloudLoaded: {}
     };
   }
@@ -115,6 +118,9 @@
         recycleBin: Array.isArray(parsed.recycleBin) ? parsed.recycleBin : [],
         jobCirculars: Array.isArray(parsed.jobCirculars) ? parsed.jobCirculars : [],
         ambassadorCirculars: Array.isArray(parsed.ambassadorCirculars) ? parsed.ambassadorCirculars : [],
+        aboutLeadershipConfig: parsed.aboutLeadershipConfig && typeof parsed.aboutLeadershipConfig === 'object' ? parsed.aboutLeadershipConfig : def.aboutLeadershipConfig,
+        articleCategories: Array.isArray(parsed.articleCategories) ? parsed.articleCategories : null,
+        maintenanceMode: parsed.maintenanceMode && typeof parsed.maintenanceMode === 'object' ? parsed.maintenanceMode : def.maintenanceMode,
         cloudLoaded: parsed.cloudLoaded || {}
       };
     } catch (e) {

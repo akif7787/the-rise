@@ -1919,6 +1919,11 @@
     renderTeamTab(state);
     renderRecruitmentTab(state);
     renderContactsTab(state);
+    if (typeof syncMaintenanceForm === 'function') syncMaintenanceForm();
+    if (typeof renderCategoriesManager === 'function') renderCategoriesManager();
+    if (typeof renderLeadershipVisibility === 'function') renderLeadershipVisibility();
+    if (typeof syncSocialInputs === 'function') syncSocialInputs();
+    if (typeof renderSystemHealth === 'function') renderSystemHealth();
     if (currentUser && currentUser.role === 'Moderator') document.querySelectorAll('[data-accept-art],[data-accept-nom],[data-sel-art],[data-sel-story]').forEach(function (button) { button.hidden = true; });
     refreshPhotoCardAutofill();
     renderRecycleBinTab(state);
