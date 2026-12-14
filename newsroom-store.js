@@ -496,6 +496,39 @@
     return state.customAuthors[id];
   }
 
+  var DEFAULT_ARTICLE_CATEGORIES = [
+    'Policy & Society',
+    'AI & Tech',
+    'Science & Research',
+    'Climate & Environment',
+    'Startups & Business',
+    'Education & Careers',
+    'Health & Public Policy',
+    'Culture & Youth',
+    'World & Diplomacy',
+    'Analysis & Opinion'
+  ];
+
+  function getCategories() {
+    var state = load();
+    if (Array.isArray(state.articleCategories) && state.articleCategories.length) {
+      return state.articleCategories.slice();
+    }
+    return DEFAULT_ARTICLE_CATEGORIES.slice();
+  }
+
+  function saveCategories(list) {
+    var state = load();
+    var cleaned = [];
+    (Array.isArray(list) ? list : []).forEach(function (item) {
+      var v = String(item || '').trim();
+      if (v && cleaned.indexOf(v) === -1) cleaned.push(v);
+    });
+    state.articleCategories = cleaned.length ? cleaned : DEFAULT_ARTICLE_CATEGORIES.slice();
+    save(state);
+    return state.articleCategories.slice();
+  }
+
   function deleteAuthor(id) {
     var state = load();
     delete state.customAuthors[id];
@@ -833,6 +866,8 @@
     setFeaturedSpotlight: setFeaturedSpotlight,
     saveCustomAuthor: saveCustomAuthor,
     deleteAuthor: deleteAuthor,
+    getCategories: getCategories,
+    saveCategories: saveCategories,
     saveAdPlacement: saveAdPlacement,
     deleteAdPlacement: deleteAdPlacement,
     createAdCampaign: createAdCampaign,

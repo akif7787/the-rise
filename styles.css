@@ -2150,13 +2150,13 @@ html[data-theme="dark"] .nr-q-body{background:#100E1A;color:#E5E0F5}
 .nr-lock-mark{width:44px;height:44px;border-radius:12px;background:#111827;color:#fff;font-family:var(--serif);font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px}
 .nr-shell{display:grid;grid-template-columns:68px 1fr;min-height:100vh}
 .nr-rail{background:#fff;border-right:1px solid #ECEEF2;display:flex;flex-direction:column;align-items:stretch;padding:18px 12px;gap:16px;position:sticky;top:0;height:100vh;width:64px;z-index:60;overflow-x:hidden;overflow-y:auto;transition:width .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
-.nr-rail:hover,.nr-rail:focus-within{width:228px;box-shadow:12px 0 36px rgba(15,23,42,.12)}
+.nr-rail:hover{width:228px;box-shadow:12px 0 36px rgba(15,23,42,.12)}
 .nr-rail-brand{font-family:var(--serif);font-size:20px;font-weight:700;color:#111827;height:40px;padding:0 4px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:0;background:transparent;white-space:nowrap;overflow:hidden}
 .nr-rail-brand img{width:32px;height:32px;flex:none}
 .nr-rail-brand span{color:#000000}
 .nr-rail-brand-text,.nr-rail-label{opacity:0;max-width:0;margin-left:0;overflow:hidden;white-space:nowrap;transform:translateX(-6px);transition:opacity .2s ease,max-width .24s cubic-bezier(.22,1,.36,1),margin-left .24s ease,transform .22s ease;font-size:13px;font-weight:600;pointer-events:none}
 .nr-rail-brand-text{font-family:var(--serif);font-size:18px;font-weight:700;color:#111827}
-.nr-rail:hover .nr-rail-label,.nr-rail:focus-within .nr-rail-label,.nr-rail:hover .nr-rail-brand-text,.nr-rail:focus-within .nr-rail-brand-text{opacity:1;max-width:155px;margin-left:11px;transform:translateX(0)}
+.nr-rail:hover .nr-rail-label,.nr-rail:hover .nr-rail-brand-text{opacity:1;max-width:155px;margin-left:11px;transform:translateX(0)}
 .nr-rail-nav,.nr-rail-bottom{display:flex;flex-direction:column;gap:6px;align-items:stretch}
 .nr-rail-bottom{margin-top:auto}
 .nr-rail-btn{width:100%;min-width:40px;height:40px;padding:0 10px;border-radius:10px;background:transparent;color:#6B7280;display:flex;align-items:center;justify-content:flex-start;transition:background .18s ease,color .18s ease}
@@ -3388,4 +3388,193 @@ html #main #home-news-dispatch :is(a,button):focus-visible{outline-color:#aaf3df
   display: block;
   object-fit: contain;
   background: transparent;
+}
+
+/* Fancy Royal Violet Envelope Newsletter Card */
+.newsletter.nl-fancy{
+  position:relative!important;
+  overflow:hidden!important;
+  border-radius:28px!important;
+  padding:64px 32px 54px!important;
+  margin-block:56px!important;
+  text-align:center!important;
+  border:1px solid rgba(167,139,250,.45)!important;
+  background:
+    radial-gradient(ellipse 60% 55% at 8% 12%, rgba(236,227,255,.72) 0%, rgba(167,139,250,0) 68%),
+    radial-gradient(ellipse 55% 45% at 92% 8%, rgba(221,214,254,.55) 0%, rgba(167,139,250,0) 65%),
+    linear-gradient(180deg, #9873FF 0%, #6335EB 38%, #3B18E8 100%)!important;
+  box-shadow:0 28px 70px rgba(99,53,235,.22), 0 8px 24px rgba(15,23,42,.08)!important;
+  color:#FFFFFF!important;
+}
+.nl-fancy-inner{
+  position:relative;
+  z-index:2;
+  max-width:600px;
+  margin:0 auto;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+.newsletter.nl-fancy .eyebrow{
+  color:rgba(255,255,255,.82)!important;
+  letter-spacing:2.4px;
+  font-size:11px;
+  margin-bottom:14px;
+}
+.newsletter.nl-fancy h2{
+  font-family:var(--sans)!important;
+  font-size:clamp(32px,4.4vw,54px)!important;
+  font-weight:700!important;
+  line-height:1.08!important;
+  letter-spacing:-1.4px!important;
+  color:#FFFFFF!important;
+  margin:0 0 14px!important;
+}
+.newsletter.nl-fancy h2 em{
+  font-family:var(--serif)!important;
+  font-style:italic!important;
+  font-weight:500!important;
+  color:#FFFFFF!important;
+  letter-spacing:-0.5px!important;
+}
+.nl-fancy-sub{
+  max-width:440px;
+  color:rgba(255,255,255,.88)!important;
+  font-size:15px!important;
+  line-height:1.6!important;
+  margin:0 auto 24px!important;
+}
+.newsletter.nl-fancy .nl-fancy-form{
+  width:100%!important;
+  max-width:480px!important;
+  background:rgba(255,255,255,.16)!important;
+  backdrop-filter:blur(14px)!important;
+  -webkit-backdrop-filter:blur(14px)!important;
+  border:1px solid rgba(255,255,255,.32)!important;
+  border-radius:14px!important;
+  padding:6px!important;
+  margin:0 auto!important;
+}
+.newsletter.nl-fancy .nl-fancy-row{
+  display:flex!important;
+  align-items:center!important;
+  gap:8px!important;
+  width:100%!important;
+}
+.newsletter.nl-fancy .nl-fancy-row input{
+  flex:1!important;
+  min-width:0!important;
+  background:#FFFFFF!important;
+  color:#111827!important;
+  border:0!important;
+  border-radius:10px!important;
+  padding:13px 16px!important;
+  font-size:14px!important;
+}
+.newsletter.nl-fancy .nl-fancy-row input::placeholder{
+  color:#6B7280!important;
+}
+.newsletter.nl-fancy .nl-fancy-btn{
+  background:#09090B!important;
+  color:#FFFFFF!important;
+  border:0!important;
+  border-radius:10px!important;
+  padding:13px 20px!important;
+  font-size:13px!important;
+  font-weight:600!important;
+  white-space:nowrap!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.28)!important;
+}
+.newsletter.nl-fancy .nl-fancy-btn:hover{
+  background:#18181B!important;
+  transform:translateY(-2px)!important;
+}
+.nl-fancy-topics{
+  margin-top:18px;
+  width:100%;
+  max-width:520px;
+}
+.nl-fancy-topic-head{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  font-size:12px;
+  color:rgba(255,255,255,.85)!important;
+  margin-bottom:10px;
+}
+.nl-fancy-topic-head strong{color:#fff!important}
+.newsletter.nl-fancy .nl-select-all{
+  color:#fff!important;
+  background:rgba(255,255,255,.16)!important;
+  border:1px solid rgba(255,255,255,.28)!important;
+  border-radius:999px!important;
+  padding:4px 12px!important;
+  font-size:11px!important;
+  font-weight:600!important;
+}
+.newsletter.nl-fancy .nl-fancy-pills{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  justify-content:center!important;
+  gap:8px!important;
+}
+.newsletter.nl-fancy .nl-fancy-pills .nl-topic-card{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:7px!important;
+  padding:7px 14px!important;
+  border-radius:999px!important;
+  background:rgba(255,255,255,.14)!important;
+  border:1px solid rgba(255,255,255,.28)!important;
+  color:#FFFFFF!important;
+  font-size:12px!important;
+  cursor:pointer!important;
+  transition:all .18s ease!important;
+}
+.newsletter.nl-fancy .nl-fancy-pills .nl-topic-card.active{
+  background:#FFFFFF!important;
+  color:#1E1B4B!important;
+  border-color:#FFFFFF!important;
+}
+.newsletter.nl-fancy .nl-fancy-pills .nl-topic-card strong{
+  font-size:12px!important;
+  color:inherit!important;
+}
+.newsletter.nl-fancy .nl-fancy-pills .nl-topic-card input{
+  accent-color:#6335EB;
+  width:14px;
+  height:14px;
+  margin:0;
+}
+.newsletter.nl-fancy .newsletter-note{
+  margin-top:16px!important;
+  font-size:11px!important;
+  color:rgba(255,255,255,.76)!important;
+}
+.newsletter.nl-fancy .form-success{
+  color:#FEF08A!important;
+  margin-top:10px!important;
+}
+.nl-env{
+  position:absolute;
+  bottom:-46px;
+  width:clamp(190px,24vw,310px);
+  height:auto;
+  pointer-events:none;
+  z-index:1;
+  filter:drop-shadow(0 18px 28px rgba(24,10,72,.28));
+  transition:transform .45s cubic-bezier(.22,1,.36,1);
+}
+.nl-env-left{left:-34px;transform:rotate(11deg)}
+.nl-env-right{right:-34px;transform:rotate(-11deg)}
+.newsletter.nl-fancy:hover .nl-env-left{transform:rotate(8deg) translateY(-6px)}
+.newsletter.nl-fancy:hover .nl-env-right{transform:rotate(-8deg) translateY(-6px)}
+@media(max-width:780px){
+  .newsletter.nl-fancy{padding:44px 18px 40px!important;border-radius:22px!important}
+  .newsletter.nl-fancy .nl-fancy-row{flex-direction:column!important}
+  .newsletter.nl-fancy .nl-fancy-row input,.newsletter.nl-fancy .nl-fancy-btn{width:100%!important}
+  .nl-env{width:130px;bottom:-36px;opacity:.45}
+  .nl-env-left{left:-42px}
+  .nl-env-right{right:-42px}
 }

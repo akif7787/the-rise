@@ -3966,9 +3966,98 @@ window.addEventListener('rise:cloud-synced', function () {
 });
 
 (function () {
+  var socialIcons = {
+    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 9h3V6h-3c-2.2 0-4 1.8-4 4v2H8v3h2v7h3v-7h3l1-3h-4v-2c0-.6.4-1 1-1z"/></svg>',
+    linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 8.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM5 10h3v9H5v-9zm5 0h2.9v1.3h.1c.4-.8 1.4-1.6 3-1.6 3.2 0 3.8 2.1 3.8 4.8V19h-3v-4c0-1 0-2.2-1.4-2.2s-1.6 1-1.6 2.1V19h-3v-9z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3h9A4.5 4.5 0 0 1 21 7.5v9a4.5 4.5 0 0 1-4.5 4.5h-9A4.5 4.5 0 0 1 3 16.5v-9A4.5 4.5 0 0 1 7.5 3zm0 2A2.5 2.5 0 0 0 5 7.5v9A2.5 2.5 0 0 0 7.5 19h9a2.5 2.5 0 0 0 2.5-2.5v-9A2.5 2.5 0 0 0 16.5 5h-9zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm5.2-3a1 1 0 1 1 0 2 1 1 0 0 1 0-2z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.8 2.8 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8zM10 15.2V8.8L15.5 12 10 15.2z"/></svg>',
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.2 4h2.9l-6.3 7.2L22 20h-5.8l-4.5-5.9L6.5 20H3.6l6.7-7.7L2 4h5.9l4.1 5.4L18.2 4zm-1 14.4h1.6L7.1 5.5H5.4l11.8 12.9z"/></svg>'
+  };
   var footerLinks = [];
   ['facebook','linkedin','instagram','youtube','x'].forEach(function (platform) {
-    document.querySelectorAll('.site-footer a[href*="' + platform + '.com"]').forEach(function (link) { footerLinks.push({ link: link, platform: platform }); });
+    document.querySelectorAll('.site-footer a[href*="' + platform + '.com"]').forEach(function (link) {
+      link.classList.add('footer-social-btn');
+      var label = platform === 'x' ? 'X (Twitter)' : platform.charAt(0).toUpperCase() + platform.slice(1);
+      link.setAttribute('aria-label', label);
+      link.setAttribute('title', label);
+      if (socialIcons[platform]) link.innerHTML = socialIcons[platform];
+      var parentCol = link.parentElement;
+      if (parentCol && !parentCol.querySelector('.footer-social-icons')) {
+        var iconRow = document.createElement('div');
+        iconRow.className = 'footer-social-icons';
+        parentCol.appendChild(iconRow);
+      }
+      if (parentCol) {
+        var row = parentCol.querySelector('.footer-social-icons');
+        if (row && link.parentElement !== row) row.appendChild(link);
+      }
+      footerLinks.push({ link: link, platform: platform });
+    });
+  });
+  // Ensure every footer has:
+  // 1) Balanced 2 columns for Submit & Join + About & Legal (identical tight vertical spacing like Explore)
+  // 2) Circular social buttons (including X/Twitter) moved down to the bottom-right HONK!-style bar
+  document.querySelectorAll('.site-footer').forEach(function (footer) {
+    var wrap = footer.querySelector('.wrap');
+    var top = footer.querySelector('.footer-top');
+    if (!wrap || !top) return;
+
+    var cols = Array.from(top.children);
+    var submitCol = cols[2];
+    var followCol = cols[3];
+
+    if (submitCol && !top.querySelector('[data-legal-col]')) {
+      var allLinks = Array.from(submitCol.querySelectorAll('a'));
+      if (allLinks.length > 5) {
+        var legalCol = document.createElement('div');
+        legalCol.setAttribute('data-legal-col', '1');
+        var legalH2 = document.createElement('h2');
+        legalH2.textContent = 'About & Legal';
+        legalCol.appendChild(legalH2);
+        allLinks.slice(5).forEach(function (a) { legalCol.appendChild(a); });
+        top.insertBefore(legalCol, followCol || null);
+      }
+    }
+
+    var row = footer.querySelector('.footer-social-icons');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'footer-social-icons';
+    }
+    var existingX = footer.querySelector('a[data-social-x], a[href*="x.com"], a[href*="twitter.com"]');
+    if (!existingX) {
+      existingX = document.createElement('a');
+      existingX.href = 'https://x.com/';
+      existingX.target = '_blank';
+      existingX.rel = 'noopener noreferrer';
+      row.appendChild(existingX);
+    } else if (existingX.parentElement !== row) {
+      row.appendChild(existingX);
+    }
+    existingX.setAttribute('data-social-x', '1');
+    existingX.classList.add('footer-social-btn');
+    existingX.setAttribute('aria-label', 'X (Twitter)');
+    existingX.setAttribute('title', 'X (Twitter)');
+    existingX.innerHTML = socialIcons.x;
+    if (!footerLinks.some(function (e) { return e.link === existingX; })) {
+      footerLinks.push({ link: existingX, platform: 'x' });
+    }
+
+    var honkBar = wrap.querySelector('.footer-honk-bar');
+    if (!honkBar) {
+      honkBar = document.createElement('div');
+      honkBar.className = 'footer-honk-bar';
+      var copySpan = document.createElement('span');
+      copySpan.className = 'footer-honk-copy';
+      copySpan.textContent = '© 2026 The Rise. All rights reserved.';
+      honkBar.appendChild(copySpan);
+      honkBar.appendChild(row);
+      top.insertAdjacentElement('afterend', honkBar);
+    }
+    if (followCol) {
+      followCol.hidden = true;
+      followCol.style.display = 'none';
+    }
   });
   window.RiseRenderers.push(function () {
     var st = RiseNewsroom.load();
@@ -3983,29 +4072,188 @@ window.addEventListener('rise:cloud-synced', function () {
       } else if (hasAnyConfigured || (st.cloudLoaded && st.cloudLoaded.site_settings)) {
         entry.link.hidden = true;
         entry.link.style.display = 'none';
+      } else {
+        entry.link.hidden = false;
+        entry.link.style.display = '';
       }
     });
-    if (String(links.x || '').trim()) {
-      document.querySelectorAll('.site-footer .footer-top > div:last-child').forEach(function (col) {
-        var xLink = col.querySelector('a[data-social-x]');
-        if (!xLink) {
-          xLink = document.createElement('a');
-          xLink.setAttribute('data-social-x', '1');
-          xLink.target = '_blank';
-          xLink.rel = 'noopener noreferrer';
-          xLink.textContent = 'X (Twitter)';
-          col.appendChild(xLink);
-        }
-        xLink.href = RiseSafeUrl(links.x);
-        xLink.hidden = false;
-        xLink.style.display = '';
-      });
-    } else {
-      document.querySelectorAll('.site-footer a[data-social-x]').forEach(function (el) { el.hidden = true; el.style.display = 'none'; });
-    }
     document.querySelectorAll('[data-stat-spotlights]').forEach(function (el) { el.textContent = stories.length; });
     document.querySelectorAll('[data-stat-articles]').forEach(function (el) { el.textContent = newsArticles.length; });
     document.querySelectorAll('[data-stat-total]').forEach(function (el) { el.textContent = stories.length + newsArticles.length; });
+    /* Dynamic Category Sync: Homepage Newsletter topics + Submit Article topic dropdown */
+    if (window.RiseNewsroom && window.RiseNewsroom.getCategories) {
+      var liveCats = window.RiseNewsroom.getCategories();
+      var homeNlCards = document.getElementById('nl-topic-cards');
+      if (homeNlCards && liveCats.length) {
+        var prevChecked = Array.from(homeNlCards.querySelectorAll('input[name="nl-topic"]:checked')).map(function (c) { return c.value; });
+        if (!prevChecked.length) prevChecked = ['All Topics'];
+        var allTopicOpts = ['All Topics'].concat(liveCats);
+        homeNlCards.innerHTML = allTopicOpts.map(function (t) {
+          var isOn = prevChecked.indexOf(t) !== -1;
+          return '<label class="nl-topic-card' + (isOn ? ' active' : '') + '"><input type="checkbox" name="nl-topic" value="' + t.replace(/"/g, '&quot;') + '"' + (isOn ? ' checked' : '') + '><div><strong>' + t.replace(/</g, '&lt;') + '</strong></div></label>';
+        }).join('');
+        var cntEl = document.getElementById('nl-selected-count');
+        if (cntEl) cntEl.textContent = prevChecked.length + ' of ' + allTopicOpts.length + ' selected';
+      }
+      var subTopicSel = document.getElementById('sa-topic');
+      if (subTopicSel && liveCats.length) {
+        var prevSub = subTopicSel.value;
+        subTopicSel.innerHTML = liveCats.map(function (c) { return '<option value="' + c.replace(/"/g, '&quot;') + '">' + c.replace(/</g, '&lt;') + '</option>'; }).join('');
+        if (prevSub && liveCats.indexOf(prevSub) !== -1) subTopicSel.value = prevSub;
+      }
+    }
+    (function initCalendarWidget() {
+      var timeEl = document.getElementById('today');
+      if (!timeEl || timeEl.dataset.calEnhanced) return;
+      timeEl.dataset.calEnhanced = '1';
+      var wrap = document.createElement('div');
+      wrap.className = 'rise-cal-wrap';
+      var badge = document.createElement('div');
+      badge.className = 'rise-cal-badge';
+      badge.setAttribute('aria-hidden', 'true');
+      var dow = document.createElement('span');
+      dow.className = 'rise-cal-dow';
+      var dayNum = document.createElement('span');
+      dayNum.className = 'rise-cal-day';
+      badge.appendChild(dow);
+      badge.appendChild(dayNum);
+      var meta = document.createElement('div');
+      meta.className = 'rise-cal-meta';
+      var clock = document.createElement('span');
+      clock.className = 'rise-cal-time';
+      timeEl.parentNode.insertBefore(wrap, timeEl);
+      meta.appendChild(timeEl);
+      meta.appendChild(clock);
+      wrap.appendChild(badge);
+      wrap.appendChild(meta);
+      function tickCal() {
+        var now = new Date();
+        try {
+          dow.textContent = now.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Dhaka' });
+          dayNum.textContent = now.toLocaleDateString('en-US', { day: 'numeric', timeZone: 'Asia/Dhaka' });
+          clock.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dhaka' }) + ' BST';
+        } catch (_) {
+          dow.textContent = now.toLocaleDateString('en-US', { weekday: 'short' });
+          dayNum.textContent = String(now.getDate());
+        }
+      }
+      tickCal();
+      setInterval(tickCal, 30000);
+    })();
+
+    /* Subpage Newsletter Modal Popup: stay on current page instead of redirecting to index.html#newsletter */
+    (function initSubpageNewsletterModal() {
+      if (document.getElementById('newsletter') || window.__riseNlModalBound) return;
+      window.__riseNlModalBound = true;
+      var modal = null;
+      function buildModalTopicsHtml() {
+        var cats = (window.RiseNewsroom && window.RiseNewsroom.getCategories) ? window.RiseNewsroom.getCategories() : ['Policy & Society', 'AI & Tech', 'Science & Research', 'Startups & Business'];
+        var allItems = ['All Topics'].concat(cats);
+        return allItems.map(function (topic, idx) {
+          var checked = idx === 0 ? ' checked' : '';
+          var activeCls = idx === 0 ? ' active' : '';
+          return '<label class="rise-nl-chip' + activeCls + '"><input type="checkbox" name="rise-nl-modal-topic" value="' + topic.replace(/"/g, '&quot;') + '"' + checked + '><span>' + topic.replace(/</g, '&lt;') + '</span></label>';
+        }).join('');
+      }
+      function ensureModal() {
+        if (modal) {
+          var chipBoxExisting = modal.querySelector('#rise-nl-modal-topics');
+          if (chipBoxExisting) chipBoxExisting.innerHTML = buildModalTopicsHtml();
+          return modal;
+        }
+        modal = document.createElement('div');
+        modal.id = 'rise-nl-modal';
+        modal.className = 'rise-nl-modal-backdrop';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'rise-nl-modal-title');
+        modal.innerHTML =
+          '<div class="rise-nl-modal-card">' +
+            '<button type="button" class="rise-nl-modal-close" aria-label="Close newsletter signup">✕</button>' +
+            '<div class="rise-nl-modal-hero" aria-hidden="true">' +
+              '<svg viewBox="0 0 260 190" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+                '<path d="M22 76 L130 14 L238 76 L238 172 Q238 184 226 184 L34 184 Q22 184 22 172 Z" fill="#FFFFFF"/>' +
+                '<rect x="46" y="42" width="168" height="114" rx="10" fill="#F8FAFC" stroke="#E5E7EB" stroke-width="1.5"/>' +
+                '<circle cx="66" cy="64" r="7" fill="#E2E8F0"/>' +
+                '<rect x="82" y="59" width="108" height="8" rx="4" fill="#E2E8F0"/>' +
+                '<rect x="58" y="82" width="144" height="7" rx="3.5" fill="#EDF2F7"/>' +
+                '<rect x="58" y="98" width="124" height="7" rx="3.5" fill="#EDF2F7"/>' +
+                '<path d="M22 76 L130 144 L238 76 L238 172 Q238 184 226 184 L34 184 Q22 184 22 172 Z" fill="#FFFFFF" stroke="#F1F5F9" stroke-width="1.5"/>' +
+                '<path d="M26 178 L112 122 Q130 110 148 122 L234 178" fill="#FFFFFF" stroke="#F1F5F9" stroke-width="1.5"/>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="rise-nl-modal-body">' +
+              '<h2 id="rise-nl-modal-title">Sign Up For<br>Our Newsletter</h2>' +
+              '<p class="rise-nl-modal-sub">Pick the categories you want delivered straight to your inbox.</p>' +
+              '<div class="rise-nl-modal-topics" id="rise-nl-modal-topics">' + buildModalTopicsHtml() + '</div>' +
+              '<form id="rise-nl-modal-form" class="rise-nl-modal-form">' +
+                '<label class="sr-only" for="rise-nl-modal-email">Your Email</label>' +
+                '<input id="rise-nl-modal-email" type="email" placeholder="Your Email" required autocomplete="email">' +
+                '<button type="submit" class="rise-nl-modal-submit">Sign up</button>' +
+              '</form>' +
+              '<p id="rise-nl-modal-status" class="rise-nl-modal-status" role="status"></p>' +
+              '<p class="rise-nl-modal-note">Don’t worry, we won’t send you spam or sell your data.</p>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(modal);
+        modal.addEventListener('change', function (ev) {
+          var cb = ev.target;
+          if (!cb || cb.name !== 'rise-nl-modal-topic') return;
+          var allBoxes = Array.from(modal.querySelectorAll('input[name="rise-nl-modal-topic"]'));
+          if (cb.value === 'All Topics' && cb.checked) {
+            allBoxes.forEach(function (x) { if (x !== cb) { x.checked = false; x.parentElement.classList.remove('active'); } });
+          } else if (cb.value !== 'All Topics' && cb.checked) {
+            var allCb = allBoxes.find(function (x) { return x.value === 'All Topics'; });
+            if (allCb) { allCb.checked = false; allCb.parentElement.classList.remove('active'); }
+          }
+          cb.parentElement.classList.toggle('active', cb.checked);
+        });
+        var closeBtn = modal.querySelector('.rise-nl-modal-close');
+        var closeModal = function () { modal.classList.remove('is-open'); };
+        closeBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', function (ev) { if (ev.target === modal) closeModal(); });
+        document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && modal.classList.contains('is-open')) closeModal(); });
+        var form = modal.querySelector('#rise-nl-modal-form');
+        var statusEl = modal.querySelector('#rise-nl-modal-status');
+        form.addEventListener('submit', async function (ev) {
+          ev.preventDefault();
+          if (!form.reportValidity()) return;
+          var emailEl = modal.querySelector('#rise-nl-modal-email');
+          var addr = emailEl ? emailEl.value.trim() : '';
+          var chosen = Array.from(modal.querySelectorAll('input[name="rise-nl-modal-topic"]:checked')).map(function (c) { return c.value; });
+          var activeTopics = chosen.length ? chosen : ['All Topics'];
+          var btn = form.querySelector('button[type="submit"]');
+          if (btn) btn.disabled = true;
+          if (statusEl) statusEl.textContent = 'Subscribing…';
+          try {
+            var subscribed = window.RiseNewsroom
+              ? await window.RiseNewsroom.addSubscriber(addr, window.RisePagePath(), activeTopics)
+              : null;
+            var warningMsg = subscribed && typeof subscribed === 'object' ? (subscribed.warning || '') : '';
+            form.reset();
+            if (statusEl) statusEl.textContent = '';
+            closeModal();
+            if (typeof showNewsletterSuccessPopup === 'function') {
+              showNewsletterSuccessPopup(addr, activeTopics, warningMsg);
+            }
+          } catch (err) {
+            if (statusEl) statusEl.textContent = (err && err.message) || 'Could not save subscription. Please try again.';
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+        return modal;
+      }
+      document.addEventListener('click', function (ev) {
+        var link = ev.target && ev.target.closest ? ev.target.closest('a[href*="index.html#newsletter"]') : null;
+        if (!link) return;
+        ev.preventDefault();
+        var m = ensureModal();
+        m.classList.add('is-open');
+        var inp = m.querySelector('#rise-nl-modal-email');
+        if (inp) setTimeout(function () { inp.focus(); }, 80);
+      });
+    })();
     var leadSection = document.getElementById('leadership');
     if (leadSection) {
       var lcfg = st.aboutLeadershipConfig || { hideSection: false, hiddenIds: [] };

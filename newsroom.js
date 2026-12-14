@@ -917,6 +917,7 @@
   }
 
   function renderArticlesTab(state) {
+    if (typeof renderCategoriesManager === 'function') renderCategoriesManager();
     /* Author select dropdown */
     var sel = document.getElementById('nr-art-author-select');
     if (sel && typeof newsAuthors !== 'undefined') {
@@ -1536,7 +1537,7 @@
         var tm = (nr.load().team || []).find(function (x) { return String(x.id) === String(id); });
         confirmDelete(tm ? tm.name : 'this team member', async function () {
           try {
-            var tok = sb && sb.getAccessToken ? await sb.getAccessToken() : '';
+            var tok = window.RiseSupabase && window.RiseSupabase.getAccessToken ? await window.RiseSupabase.getAccessToken() : '';
             var resp = await fetch('/api/team-member', {
               method: 'DELETE',
               headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
@@ -2617,7 +2618,8 @@
       var body = document.getElementById('nr-camp-body').value.trim();
       var targets = state.subscribers.filter(function (s) {
         if (topicFilter === 'ALL') return true;
-        return Array.isArray(s.topics) ? s.topics.indexOf(topicFilter) !== -1 : topicFilter === 'Latest Stories';
+        if (!Array.isArray(s.topics) || !s.topics.length) return topicFilter === 'Latest Stories' || topicFilter === 'All Topics';
+        return s.topics.indexOf(topicFilter) !== -1 || s.topics.indexOf('All Topics') !== -1;
       });
       var msgEl = document.getElementById('nr-camp-msg');
       var emails = targets.map(function (s) { return s.email; });
@@ -2711,7 +2713,7 @@
       if (btnEl) btnEl.disabled = true;
       if (msgEl) msgEl.textContent = editId ? 'Updating team member & notifying official email…' : 'Creating login account & notifying official email…';
       try {
-        var tok = sb && sb.getAccessToken ? await sb.getAccessToken() : '';
+        var tok = window.RiseSupabase && window.RiseSupabase.getAccessToken ? await window.RiseSupabase.getAccessToken() : '';
         var resp = await fetch('/api/team-member', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
@@ -2810,8 +2812,8 @@
       '<div class="nr-clean-row"><span><strong>Team &amp; Subscribers</strong></span><strong>' + teamCount + ' Members · ' + subCount + ' Subscribers</strong></div>' +
       '<div class="nr-clean-row"><span><strong>Security Alerts Email</strong></span><strong>hello@therisebd.com</strong></div>' +
       '<div class="nr-clean-row"><span><strong>AI Collage Studio</strong></span><strong id="nr-health-ai-status">Checking…</strong></div>';
-    if (location.protocol !== 'file:' && sb && sb.getAccessToken) {
-      sb.getAccessToken().then(function (tok) {
+    if (location.protocol !== 'file:' && window.RiseSupabase && window.RiseSupabase.getAccessToken) {
+      window.RiseSupabase.getAccessToken().then(function (tok) {
         if (!tok) return;
         return fetch('/api/collage-image', { headers: { Authorization: 'Bearer ' + tok } }).then(function (r) { return r.json(); });
       }).then(function (d) {
@@ -2847,6 +2849,7 @@
       syncSocialInputs();
       renderSystemHealth();
       renderLeadershipVisibility();
+      renderCategoriesManager();
       if (m) m.textContent = 'Cloud data synced successfully!';
     });
   }
@@ -2910,6 +2913,95 @@
     }));
   }
   renderLeadershipVisibility();
+
+  function renderCategoriesManager() {
+    var cats = nr.getCategories ? nr.getCategories() : [];
+    var artTopicSel = document.getElementById('nr-art-topic');
+    if (artTopicSel && cats.length) {
+      var prevArt = artTopicSel.value;
+      artTopicSel.innerHTML = cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join('');
+      if (prevArt && cats.indexOf(prevArt) !== -1) artTopicSel.value = prevArt;
+    }
+    var campTopicSel = document.getElementById('nr-camp-topic');
+    if (campTopicSel && cats.length) {
+      var prevCamp = campTopicSel.value;
+      campTopicSel.innerHTML =
+        '<option value="ALL">Send to: All Subscribers</option>' +
+        '<option value="All Topics">Send to: All Topics subscribers</option>' +
+        cats.map(function (c) { return '<option value="' + esc(c) + '">Send to: ' + esc(c) + ' subscribers</option>'; }).join('');
+      if (prevCamp && Array.from(campTopicSel.options).some(function (o) { return o.value === prevCamp; })) campTopicSel.value = prevCamp;
+    }
+    var listBox = document.getElementById('nr-categories-manage-list');
+    if (!listBox) return;
+    listBox.innerHTML = cats.map(function (c) {
+      return '<div class="nr-clean-row"><div><strong>' + esc(c) + '</strong></div>' +
+        '<div class="nr-row-actions">' +
+        '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-cat="' + esc(c) + '">Edit</button>' +
+        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-cat="' + esc(c) + '">Delete</button>' +
+        '</div></div>';
+    }).join('');
+    listBox.querySelectorAll('[data-edit-cat]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var oldName = b.getAttribute('data-edit-cat');
+        var oldEl = document.getElementById('nr-cat-edit-old');
+        var nameEl = document.getElementById('nr-cat-name');
+        var subBtn = document.getElementById('nr-cat-submit-btn');
+        var cancelBtn = document.getElementById('nr-cat-cancel-edit');
+        if (oldEl) oldEl.value = oldName;
+        if (nameEl) { nameEl.value = oldName; nameEl.focus(); }
+        if (subBtn) subBtn.textContent = 'Rename Category';
+        if (cancelBtn) cancelBtn.hidden = false;
+      });
+    });
+    listBox.querySelectorAll('[data-del-cat]').forEach(function (b) {
+      b.addEventListener('click', guarded(function () {
+        var targetName = b.getAttribute('data-del-cat');
+        var cur = nr.getCategories();
+        if (cur.length <= 1) throw new Error('At least one category must remain.');
+        confirmDelete('category "' + targetName + '"', function () {
+          var next = nr.saveCategories(cur.filter(function (x) { return x !== targetName; }));
+          sbSaveSetting('articleCategories', next);
+          renderCategoriesManager();
+          var m = document.getElementById('nr-cat-msg');
+          if (m) m.textContent = 'Category "' + targetName + '" deleted and synced site-wide!';
+        });
+      }));
+    });
+  }
+  var catForm = document.getElementById('nr-category-form');
+  var catCancelBtn = document.getElementById('nr-cat-cancel-edit');
+  function resetCatForm() {
+    var oldEl = document.getElementById('nr-cat-edit-old');
+    if (oldEl) oldEl.value = '';
+    var subBtn = document.getElementById('nr-cat-submit-btn');
+    if (subBtn) subBtn.textContent = 'Add Category';
+    if (catCancelBtn) catCancelBtn.hidden = true;
+    if (catForm) catForm.reset();
+  }
+  if (catCancelBtn) catCancelBtn.addEventListener('click', resetCatForm);
+  if (catForm) {
+    catForm.addEventListener('submit', guarded(function (e) {
+      e.preventDefault();
+      var oldName = (document.getElementById('nr-cat-edit-old') || {}).value || '';
+      var newName = (document.getElementById('nr-cat-name') || {}).value.trim();
+      if (!newName) return;
+      var cur = nr.getCategories();
+      var nextList;
+      if (oldName) {
+        nextList = cur.map(function (x) { return x === oldName ? newName : x; });
+      } else {
+        if (cur.indexOf(newName) === -1) cur.push(newName);
+        nextList = cur;
+      }
+      var saved = nr.saveCategories(nextList);
+      sbSaveSetting('articleCategories', saved);
+      resetCatForm();
+      renderCategoriesManager();
+      var m = document.getElementById('nr-cat-msg');
+      if (m) m.textContent = oldName ? 'Category renamed to "' + newName + '" site-wide!' : 'Category "' + newName + '" added to articles & newsletter!';
+    }));
+  }
+  renderCategoriesManager();
 
   var resetBtn = document.getElementById('nr-reset-data-btn');
   if (resetBtn) {
