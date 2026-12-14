@@ -146,6 +146,7 @@
           if (row.key === 'partnershipConfig' && row.value) state.partnershipConfig = row.value;
           if (row.key === 'aboutLeadershipConfig' && row.value) state.aboutLeadershipConfig = row.value;
           if (row.key === 'articleCategories' && Array.isArray(row.value)) state.articleCategories = row.value;
+          if (row.key === 'maintenanceMode' && row.value) state.maintenanceMode = row.value;
           if (row.key === 'deletedAuthorIds' && Array.isArray(row.value)) state.deletedAuthorIds = row.value;
           if (row.key === 'jobCirculars' && Array.isArray(row.value)) state.jobCirculars = row.value;
           if (row.key === 'ambassadorCirculars' && Array.isArray(row.value)) state.ambassadorCirculars = row.value;

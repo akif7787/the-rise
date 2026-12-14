@@ -2850,8 +2850,53 @@
       renderSystemHealth();
       renderLeadershipVisibility();
       renderCategoriesManager();
+      syncMaintenanceForm();
       if (m) m.textContent = 'Cloud data synced successfully!';
     });
+  }
+
+  function syncMaintenanceForm() {
+    var st = nr.load();
+    var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, st.maintenanceMode || {});
+    var enEl = document.getElementById('nr-maint-enabled');
+    var dtEl = document.getElementById('nr-maint-date');
+    var hdEl = document.getElementById('nr-maint-headline');
+    var msEl = document.getElementById('nr-maint-message');
+    var pill = document.getElementById('nr-maint-status-pill');
+    if (enEl) enEl.checked = Boolean(m.enabled);
+    if (dtEl) dtEl.value = m.launchDate || '';
+    if (hdEl) hdEl.value = m.headline || '';
+    if (msEl) msEl.value = m.message || '';
+    if (pill) {
+      pill.textContent = m.enabled ? 'ON (Under Construction)' : 'OFF (Site Live)';
+      pill.style.background = m.enabled ? '#FFE7DC' : '';
+      pill.style.color = m.enabled ? '#C92905' : '';
+    }
+  }
+  syncMaintenanceForm();
+
+  var maintForm = document.getElementById('nr-maintenance-form');
+  if (maintForm) {
+    maintForm.addEventListener('submit', guarded(function (e) {
+      e.preventDefault();
+      var payload = {
+        enabled: Boolean((document.getElementById('nr-maint-enabled') || {}).checked),
+        launchDate: ((document.getElementById('nr-maint-date') || {}).value || '').trim(),
+        headline: ((document.getElementById('nr-maint-headline') || {}).value || '').trim(),
+        message: ((document.getElementById('nr-maint-message') || {}).value || '').trim()
+      };
+      var cur = nr.load();
+      cur.maintenanceMode = payload;
+      nr.save(cur);
+      sbSaveSetting('maintenanceMode', payload);
+      syncMaintenanceForm();
+      afterCommit(function () {
+        var msg = document.getElementById('nr-maint-msg');
+        if (msg) msg.textContent = payload.enabled
+          ? 'Under Construction mode is now ON for live visitors!'
+          : 'Under Construction mode turned OFF — website is live for everyone.';
+      });
+    }));
   }
 
   function renderLeadershipVisibility() {

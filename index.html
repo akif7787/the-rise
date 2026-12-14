@@ -182,10 +182,14 @@
         </div>
         <div class="home-dispatch-controls">
           <div class="home-dispatch-filters" id="home-dispatch-filters" role="group" aria-label="Filter stories by topic"></div>
-          <a class="home-dispatch-all" href="articles.html">All Articles <span aria-hidden="true">→</span></a>
+          <div class="home-dispatch-nav-arrows" aria-label="Scroll articles">
+            <button type="button" class="home-dispatch-arrow" id="home-dispatch-prev" aria-label="Previous articles">←</button>
+            <button type="button" class="home-dispatch-arrow" id="home-dispatch-next" aria-label="Next articles">→</button>
+          </div>
+          <a class="home-dispatch-all fancy-all-btn" href="articles.html">All Articles <span aria-hidden="true">↗</span></a>
         </div>
       </div>
-      <div class="home-dispatch-grid">
+      <div class="home-dispatch-grid" id="home-dispatch-track">
         <div class="home-dispatch-lead" id="home-dispatch-lead"></div>
         <aside class="home-dispatch-sidebar" aria-label="More from The Rise">
           <div class="home-dispatch-more">
@@ -194,8 +198,8 @@
           </div>
           <section class="home-dispatch-campus" id="home-dispatch-campus" aria-label="Campus opportunities" hidden></section>
         </aside>
+        <ol class="home-dispatch-bottom-strip" id="home-dispatch-bottom-strip" hidden></ol>
       </div>
-      <ol class="home-dispatch-bottom-strip" id="home-dispatch-bottom-strip" hidden></ol>
     </section>
 
     <section class="section wrap spotlight-showcase-section" id="editors-pick" aria-labelledby="featured-title">

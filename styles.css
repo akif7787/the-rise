@@ -2148,7 +2148,7 @@ html[data-theme="dark"] .nr-q-body{background:#100E1A;color:#E5E0F5}
 /* Minimal White SaaS Newsroom UI (Reference-Inspired) + Dark Mode + Popup + Custom Sections */
 .nr-modern-body{background:#F9FAFB;color:#111827;font-family:var(--sans);margin:0}
 .nr-lock-mark{width:44px;height:44px;border-radius:12px;background:#111827;color:#fff;font-family:var(--serif);font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px}
-.nr-shell{display:grid;grid-template-columns:68px 1fr;min-height:100vh}
+.nr-shell{display:grid;grid-template-columns:auto 1fr;min-height:100vh}
 .nr-rail{background:#fff;border-right:1px solid #ECEEF2;display:flex;flex-direction:column;align-items:stretch;padding:18px 12px;gap:16px;position:sticky;top:0;height:100vh;width:64px;z-index:60;overflow-x:hidden;overflow-y:auto;transition:width .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
 .nr-rail:hover{width:228px;box-shadow:12px 0 36px rgba(15,23,42,.12)}
 .nr-rail-brand{font-family:var(--serif);font-size:20px;font-weight:700;color:#111827;height:40px;padding:0 4px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:0;background:transparent;white-space:nowrap;overflow:hidden}

@@ -1711,34 +1711,39 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       : dispatchPool;
     const displayList = visibleArticles.length ? visibleArticles : dispatchPool;
 
-    // 1. Lead story (left column)
+    // 1. Lead story (Card 1 in swipeable deck)
     const lead = displayList[0];
     const leadArticle = document.createElement('article');
+    leadArticle.className = 'rise-swipe-card';
     const photoLink = document.createElement('a'); photoLink.href = articleUrl(lead);
     photoLink.className = 'home-dispatch-photo-link'; photoLink.setAttribute('aria-label', 'Read: ' + lead.headline);
     photoLink.append(cover(lead, 'home-dispatch-cover'));
 
+    const leadOverlay = document.createElement('div'); leadOverlay.className = 'rise-swipe-card-body';
     const leadMeta = document.createElement('p'); leadMeta.className = 'home-dispatch-meta home-dispatch-lead-meta';
     leadMeta.append(textElement('span', lead.topic || 'Newsroom'));
     if (lead.date) leadMeta.append(textElement('span', '·', 'home-dispatch-dot'), textElement('span', lead.date, 'home-dispatch-date'));
 
     const title = document.createElement('h2'); title.id = 'home-dispatch-title';
     const titleLink = textElement('a', lead.headline); titleLink.href = articleUrl(lead); title.append(titleLink);
-    leadArticle.append(photoLink, leadMeta, title);
+    leadOverlay.append(leadMeta, title);
 
     const excerpt = RisePlainText(lead.dek || (lead.body || []).join(' '), 300);
     if (excerpt) {
       const summary = document.createElement('div'); summary.className = 'home-dispatch-summary';
       summary.append(textElement('p', excerpt));
-      leadArticle.append(summary);
+      leadOverlay.append(summary);
     }
+    leadArticle.append(photoLink, leadOverlay);
     leadRoot.append(leadArticle);
 
-    // 2. Right 2x2 photo card grid (keeps 3 <li> items for secondary cards + Campus card in slot 4)
+    // 2. Cards 2..4 in the same horizontal swipeable deck
     displayList.slice(1, 4).forEach(article => {
-      const item = document.createElement('li'), link = document.createElement('a');
+      const item = document.createElement('li');
+      item.className = 'rise-swipe-card';
+      const link = document.createElement('a');
       link.href = articleUrl(article); link.className = 'home-dispatch-row';
-      const copy = document.createElement('div'); copy.className = 'home-dispatch-row-copy';
+      const copy = document.createElement('div'); copy.className = 'home-dispatch-row-copy rise-swipe-card-body';
       const meta = document.createElement('p'); meta.className = 'home-dispatch-meta';
       meta.append(textElement('span', article.topic || 'Newsroom'));
       if (article.date) meta.append(textElement('span', '·', 'home-dispatch-dot'), textElement('span', article.date, 'home-dispatch-date'));
@@ -1748,21 +1753,63 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     });
     document.getElementById('home-dispatch-empty').hidden = displayList.length > 1;
 
-    // 3. Bottom 4-column headline strip for articles 5..8 (like bottom row in screenshot)
+    // 3. Cards 5..14 in the same horizontal swipeable deck
     if (bottomStrip && displayList.length > 4) {
       bottomStrip.hidden = false;
-      displayList.slice(4, 8).forEach(article => {
+      displayList.slice(4, 14).forEach(article => {
         const li = document.createElement('li');
+        li.className = 'rise-swipe-card';
         const link = document.createElement('a');
         link.href = articleUrl(article);
         link.className = 'home-dispatch-strip-card';
+        const copy = document.createElement('div'); copy.className = 'rise-swipe-card-body';
         const meta = document.createElement('p'); meta.className = 'home-dispatch-meta';
         meta.append(textElement('span', article.topic || 'Newsroom'));
         if (article.date) meta.append(textElement('span', '·', 'home-dispatch-dot'), textElement('span', article.date, 'home-dispatch-date'));
-        link.append(meta, textElement('h3', article.headline));
+        copy.append(meta, textElement('h3', article.headline));
+        link.append(cover(article, 'home-dispatch-thumb'), copy);
         li.append(link);
         bottomStrip.append(li);
       });
+    }
+
+    // Bind swipe drag, arrow buttons & press-to-focus blur
+    const swipeTrack = document.getElementById('home-dispatch-track');
+    if (swipeTrack && !swipeTrack.dataset.swipeBound) {
+      swipeTrack.dataset.swipeBound = '1';
+      let isDown = false, startX = 0, scrollLeft = 0, moved = false;
+      swipeTrack.addEventListener('pointerdown', (e) => {
+        const card = e.target.closest('.rise-swipe-card');
+        if (card) {
+          swipeTrack.classList.add('is-pressing');
+          swipeTrack.querySelectorAll('.rise-swipe-card.is-pressed').forEach(c => c.classList.remove('is-pressed'));
+          card.classList.add('is-pressed');
+        }
+        if (e.pointerType === 'mouse') {
+          isDown = true; moved = false;
+          startX = e.pageX; scrollLeft = swipeTrack.scrollLeft;
+        }
+      });
+      swipeTrack.addEventListener('pointermove', (e) => {
+        if (!isDown) return;
+        const dx = e.pageX - startX;
+        if (Math.abs(dx) > 6) moved = true;
+        if (moved) swipeTrack.scrollLeft = scrollLeft - dx;
+      });
+      const release = () => {
+        isDown = false;
+        swipeTrack.classList.remove('is-pressing');
+        swipeTrack.querySelectorAll('.rise-swipe-card.is-pressed').forEach(c => c.classList.remove('is-pressed'));
+      };
+      swipeTrack.addEventListener('pointerup', release);
+      swipeTrack.addEventListener('pointercancel', release);
+      swipeTrack.addEventListener('pointerleave', release);
+      swipeTrack.addEventListener('click', (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+
+      const prevBtn = document.getElementById('home-dispatch-prev');
+      const nextBtn = document.getElementById('home-dispatch-next');
+      if (prevBtn) prevBtn.addEventListener('click', () => swipeTrack.scrollBy({ left: -320, behavior: 'smooth' }));
+      if (nextBtn) nextBtn.addEventListener('click', () => swipeTrack.scrollBy({ left: 320, behavior: 'smooth' }));
     }
 
     // 4. Campus opportunities card (fits neatly in 4th slot or beneath right cards)
@@ -4080,6 +4127,56 @@ window.addEventListener('rise:cloud-synced', function () {
     document.querySelectorAll('[data-stat-spotlights]').forEach(function (el) { el.textContent = stories.length; });
     document.querySelectorAll('[data-stat-articles]').forEach(function (el) { el.textContent = newsArticles.length; });
     document.querySelectorAll('[data-stat-total]').forEach(function (el) { el.textContent = stories.length + newsArticles.length; });
+    /* Website Under Construction / Maintenance Mode Overlay for Live Visitors */
+    (function renderMaintenanceGate() {
+      if (document.getElementById('nr-lock-screen') || /newsroom-secret/i.test(location.pathname)) return;
+      var params = new URLSearchParams(location.search);
+      var forcePreview = params.get('maintenance') === '1';
+      var isLocalDesktop = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      var m = st.maintenanceMode || {};
+      var shouldBlock = forcePreview || (Boolean(m.enabled) && !isLocalDesktop);
+      var existing = document.getElementById('rise-maintenance-overlay');
+      if (!shouldBlock) {
+        if (existing) existing.remove();
+        document.documentElement.classList.remove('rise-maint-active');
+        return;
+      }
+      if (!existing) {
+        existing = document.createElement('div');
+        existing.id = 'rise-maintenance-overlay';
+        existing.className = 'rise-maint-overlay';
+        existing.setAttribute('role', 'dialog');
+        existing.setAttribute('aria-modal', 'true');
+        existing.setAttribute('aria-label', 'Website Under Construction');
+        document.body.appendChild(existing);
+      }
+      document.documentElement.classList.add('rise-maint-active');
+      var dateStr = '';
+      if (m.launchDate) {
+        try {
+          var parsed = new Date(m.launchDate + 'T00:00:00');
+          dateStr = isNaN(parsed.getTime()) ? m.launchDate : parsed.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        } catch (_) { dateStr = m.launchDate; }
+      }
+      var headline = m.headline || 'Website is Under Construction.';
+      var bodyMsg = m.message || 'We are currently upgrading The Rise with a cleaner, faster reading experience. Our new edition will be published very soon.';
+      existing.innerHTML =
+        '<div class="rise-maint-card">' +
+          '<img class="rise-maint-logo" src="logo-lockup.png?v=20261214" alt="The Rise.">' +
+          '<span class="rise-maint-pill">UNDER CONSTRUCTION · MAINTENANCE</span>' +
+          '<h1>' + headline.replace(/</g, '&lt;') + '</h1>' +
+          '<p class="rise-maint-lead">' + bodyMsg.replace(/</g, '&lt;') + '</p>' +
+          (dateStr ? '<div class="rise-maint-date-box"><span>EXPECTED PUBLISH DATE</span><strong>' + dateStr.replace(/</g, '&lt;') + '</strong></div>' : '') +
+          '<div class="rise-maint-about">' +
+            '<h2>About The Rise</h2>' +
+            '<p>The Rise is an independent, Bangladesh-first digital magazine celebrating achievers, researchers, innovators, and changemakers. Every story is verified against primary proof—rooted in Bangladesh, open to the world.</p>' +
+          '</div>' +
+          '<div class="rise-maint-foot">' +
+            '<span>Editorial &amp; Partnerships: <a href="mailto:hello@therisebd.com">hello@therisebd.com</a></span>' +
+            (forcePreview ? '<button type="button" class="rise-maint-close-preview" onclick="this.closest(\'#rise-maintenance-overlay\').remove();document.documentElement.classList.remove(\'rise-maint-active\');">Exit Preview</button>' : '') +
+          '</div>' +
+        '</div>';
+    })();
     /* Dynamic Category Sync: Homepage Newsletter topics + Submit Article topic dropdown */
     if (window.RiseNewsroom && window.RiseNewsroom.getCategories) {
       var liveCats = window.RiseNewsroom.getCategories();
