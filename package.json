@@ -6,7 +6,8 @@
     "test:browser": "node tests/browser.cjs",
     "test:database": "node tests/database.cjs",
     "test:collage": "node tests/collage-browser.cjs",
-    "test:publication": "node tests/publication-browser.cjs"
+    "test:publication": "node tests/publication-browser.cjs",
+    "test:spotlight": "node tests/spotlight-browser.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.3.14",

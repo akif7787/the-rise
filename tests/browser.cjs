@@ -184,15 +184,17 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
  }
  console.log('PASS: dashboard article edit/delete and recruitment publication update the homepage in another tab');
  {
-  const spRows={spotlights:[{...story,id:'sp-lead',name:'Lead Person',headline:'Lead Spotlight Feature',is_featured:true},...Array.from({length:4},(_,i)=>({...story,id:'sp-'+i,name:'Sub '+i,headline:'Spotlight Card '+i,is_featured:false}))]};
+  const spRows={spotlights:[{...story,id:'sp-lead',name:'Lead Person',headline:'Lead Spotlight Feature',is_featured:true,sources:[{label:'__rise_cutout',url:'spotlight-demo-1.png'},{label:'__rise_gallery',url:'nasir%20.jpg'}]},...Array.from({length:4},(_,i)=>({...story,id:'sp-'+i,name:'Sub '+i,headline:'Spotlight Card '+i,is_featured:false}))]};
   const t=await setup({rows:spRows});await t.goto('index.html');
-  assert.equal(await t.page.locator('#editors-pick .sp-lead-title').innerText(),'Lead Spotlight Feature');
-  assert.equal(await t.page.locator('#editors-pick .sp-sub-card').count(),4);
+  assert.equal(await t.page.locator('#editors-pick .sp-hang-card').count(),5);
+  assert.equal(await t.page.locator('#editors-pick .sp-hang-name').first().innerText(),'Lead Person');
+  assert.match(await t.page.locator('#editors-pick .sp-hang-card').first().getAttribute('href'),/story\.html\?id=sp-lead/);
+  assert.ok(await t.page.locator('#sp-hang-next').isVisible());
   await t.page.locator('#editors-pick').scrollIntoViewIfNeeded();
   await t.page.locator('#editors-pick').screenshot({path:'/tmp/rise-spotlights-showcase.png'});
   await t.context.close();
  }
- console.log('PASS: homepage Spotlights showcase renders featured lead banner and 4 sub-cards');
+ console.log('PASS: homepage Spotlights hanging wire cards render with story links and drag/nav controls');
  {
   const mkCamp=(id,target)=>({id,name:'Camp '+target,advertiser:'Brand '+target,title:'Title '+target,targets:[target],status:'active',href:'https://example.invalid'});
   const rows={news_articles:[art],spotlights:[story],ad_campaigns:[mkCamp('c-top','home_top'),mkCamp('c-mid','home_mid'),mkCamp('c-side','home_sidebar'),mkCamp('c-low','home_lower'),mkCamp('c-art-side','article_sidebar'),mkCamp('c-st-in','story_inline'),mkCamp('c-st-side','story_sidebar'),mkCamp('c-st-end','story_end'),mkCamp('c-arts','articles_front'),mkCamp('c-spots','spotlights_page')]};
@@ -414,35 +416,12 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   await t.page.locator('#why-rise').scrollIntoViewIfNeeded();
   await t.page.locator('#why-rise').screenshot({path:'/tmp/rise-why-fixed.png'});
 
-  const checkFaqSync = async (label) => {
-    await t.page.waitForTimeout(120);
-    const diff = await t.page.evaluate(()=>{
-      const q=document.querySelector('#faq .faq-list').getBoundingClientRect().height;
-      const a=document.querySelector('#faq .ad-skyscraper').getBoundingClientRect().height;
-      return Math.abs(q-a);
-    });
-    assert.ok(diff <= 4, label+' diff='+diff);
-  };
-  await checkFaqSync('faq-default-4');
   await t.page.locator('#faq').scrollIntoViewIfNeeded();
-  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-4.png'});
-  await t.page.evaluate(()=>{
-    const list=document.querySelector('#faq .faq-list');
-    while(list.children.length > 1) list.lastElementChild.remove();
-    list.firstElementChild.removeAttribute('open');
-  });
-  await checkFaqSync('faq-single-closed-1');
-  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-1.png'});
-  await t.page.evaluate(()=>{
-    const list=document.querySelector('#faq .faq-list');
-    for(let i=2;i<=7;i++){
-      const d=list.firstElementChild.cloneNode(true);
-      d.querySelector('summary').textContent='Question '+i;
-      list.appendChild(d);
-    }
-  });
-  await checkFaqSync('faq-7-questions');
-  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-7.png'});
+  assert.ok(await t.page.locator('#faq .faq-ask-card').isVisible());
+  assert.equal(await t.page.locator('#faq .faq-item').count(), 6);
+  await t.page.locator('#faq .faq-item').nth(1).locator('summary').click();
+  assert.ok(await t.page.locator('#faq .faq-item').nth(1).evaluate(el => el.hasAttribute('open')));
+  await t.page.locator('#faq').screenshot({path:'/tmp/rise-faq-new.png'});
 
   await t.context.grantPermissions(['clipboard-read','clipboard-write']);
   await t.goto('article.html?id='+art.id);
@@ -525,6 +504,73 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   await t.context.close();
  }
  console.log('PASS: long Cloud Ad inside FAQ scales proportionally without top/bottom clipping and restores live on Admin pause');
+
+ {
+  const mRows={site_settings:[],news_articles:[art],spotlights:[story]};
+  const t=await setup({admin:true,rows:mRows});
+  await t.goto('newsroom-secret.html');
+  await t.page.waitForFunction(()=>!document.getElementById('nr-workspace').inert);
+  await t.page.locator('[data-nr-tab="settings"]').first().click();
+  await t.page.locator('#nr-maint-enabled').check();
+  await t.page.locator('#nr-maint-date').fill('2026-12-25');
+  await t.page.locator('#nr-maintenance-form button[type="submit"]').click();
+  await t.page.waitForFunction(()=>(document.getElementById('nr-maint-msg').textContent||'').includes('ON'));
+
+  // Reload Admin dashboard and verify checkbox & date persist from Supabase site_settings
+  await t.goto('newsroom-secret.html');
+  await t.page.waitForFunction(()=>!document.getElementById('nr-workspace').inert);
+  await t.page.locator('[data-nr-tab="settings"]').first().click();
+  assert.equal(await t.page.locator('#nr-maint-enabled').isChecked(),true,'maintenance checkbox must stay checked after reload');
+  assert.equal(await t.page.locator('#nr-maint-date').inputValue(),'2026-12-25');
+
+  // Public visitor opens index.html -> ONLY Under Construction overlay visible, header/main/footer hidden
+  const pub=await t.context.newPage();
+  await pub.goto('https://rise.test/index.html');
+  await pub.waitForFunction(()=>document.documentElement.classList.contains('rise-maint-active'));
+  const view=await pub.evaluate(()=>({
+    overlayText:document.getElementById('rise-maintenance-overlay')?.innerText||'',
+    mainDisplay:getComputedStyle(document.getElementById('main')).display,
+    headerDisplay:getComputedStyle(document.querySelector('header')).display,
+    footerDisplay:getComputedStyle(document.querySelector('footer')).display
+  }));
+  assert.equal(view.mainDisplay,'none');
+  assert.equal(view.headerDisplay,'none');
+  assert.equal(view.footerDisplay,'none');
+  assert.ok(view.overlayText.includes('UNDER CONSTRUCTION'));
+  assert.ok(view.overlayText.includes('December 25, 2026'));
+
+  // Turn Maintenance Mode OFF and verify public site restores
+  await t.page.locator('#nr-maint-enabled').uncheck();
+  await t.page.locator('#nr-maintenance-form button[type="submit"]').click();
+  await t.page.waitForFunction(()=>(document.getElementById('nr-maint-msg').textContent||'').includes('OFF'));
+  await pub.reload();
+  await pub.waitForFunction(()=>window.__RiseReady===true);
+  assert.equal(await pub.evaluate(()=>document.documentElement.classList.contains('rise-maint-active')),false);
+  assert.deepEqual(t.errors,[]);
+  await t.context.close();
+ }
+ console.log('PASS: Admin Maintenance Mode persists across reload, blocks all public pages, and restores when turned OFF');
+ {
+  const rows = { news_articles: [art], spotlights: [story] };
+  const t = await setup({ admin: true, rows });
+  await t.goto('newsroom-secret.html');
+  await t.page.locator('[data-nr-tab="ads"]').first().click();
+  await t.page.locator('#nr-hide-ads-btn').click();
+  await t.page.waitForFunction(() => document.getElementById('nr-hide-ads-status')?.textContent === 'Hidden Across Site');
+  const viewer = await t.context.newPage();
+  await viewer.goto('https://rise.test/index.html');
+  await viewer.waitForFunction(() => window.__RiseReady === true);
+  assert.ok(await viewer.evaluate(() => document.documentElement.classList.contains('rise-ads-hidden')));
+  assert.equal(await viewer.evaluate(() => Array.from(document.querySelectorAll('.ad-slot, .ad-row')).filter(el => getComputedStyle(el).display !== 'none').length), 0);
+  await t.page.locator('#nr-hide-ads-btn').click();
+  await t.page.waitForFunction(() => document.getElementById('nr-hide-ads-status')?.textContent === 'Visible on Website');
+  await viewer.reload();
+  await viewer.waitForFunction(() => window.__RiseReady === true);
+  assert.ok(await viewer.evaluate(() => !document.documentElement.classList.contains('rise-ads-hidden')));
+  assert.ok((await viewer.evaluate(() => Array.from(document.querySelectorAll('.ad-slot')).filter(el => getComputedStyle(el).display !== 'none').length)) >= 1);
+  await t.context.close();
+ }
+ console.log('PASS: Admin 1-click Hide All Ad Placements hides all ad boxes across site and restores cleanly');
 
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

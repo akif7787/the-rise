@@ -75,6 +75,7 @@
       jobCirculars: [],
       ambassadorCirculars: [],
       aboutLeadershipConfig: { hideSection: false, hiddenIds: [] },
+      hideAdPlacements: false,
       articleCategories: null,
       maintenanceMode: { enabled: false, launchDate: '', headline: '', message: '' },
       cloudLoaded: {}
@@ -119,6 +120,7 @@
         jobCirculars: Array.isArray(parsed.jobCirculars) ? parsed.jobCirculars : [],
         ambassadorCirculars: Array.isArray(parsed.ambassadorCirculars) ? parsed.ambassadorCirculars : [],
         aboutLeadershipConfig: parsed.aboutLeadershipConfig && typeof parsed.aboutLeadershipConfig === 'object' ? parsed.aboutLeadershipConfig : def.aboutLeadershipConfig,
+        hideAdPlacements: !!parsed.hideAdPlacements,
         articleCategories: Array.isArray(parsed.articleCategories) ? parsed.articleCategories : null,
         maintenanceMode: parsed.maintenanceMode && typeof parsed.maintenanceMode === 'object' ? parsed.maintenanceMode : def.maintenanceMode,
         cloudLoaded: parsed.cloudLoaded || {}
@@ -429,31 +431,57 @@
   function publishSpotlightDirect(payload) {
     var state = load();
     var id = payload.id || crypto.randomUUID();
+    var existing = state.publishedStories.find(function (s) { return s.id === id; });
+    if (payload.id && !existing) throw new Error('This spotlight no longer exists. Refresh the list before editing.');
     var paragraphs = String(payload.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
     if (!paragraphs.length) paragraphs = [payload.summary || payload.achievement];
+    var galleryList = Array.isArray(payload.galleryImages)
+      ? payload.galleryImages.map(function (u, idx) {
+          var src = typeof u === 'string' ? u.trim() : (u && u.src ? u.src : '');
+          if (!src) return null;
+          var previousPhoto = existing && (existing.gallery || []).find(function (g) { return g.src === src; });
+          if (previousPhoto) return previousPhoto;
+          return { src: src, alt: (payload.name || 'Spotlight') + ' photo ' + (idx + 1), caption: payload.achievement || '' };
+        }).filter(Boolean)
+      : [];
     var story = {
       id: id,
       name: payload.name,
       category: payload.category || 'Research',
       cats: (payload.category || 'Research') + ' Awards',
       achievement: payload.achievement,
+      color: payload.color || '#FF4D1A',
       isFeatured: !!payload.setFeatured,
-      localImage: payload.image || 'nasir%20.jpg',
+      cutoutImage: payload.cutoutImage || '',
+      localImage: payload.image || payload.cutoutImage || '',
       sample: false,
       alt: payload.name + ' — ' + payload.achievement,
-      summary: payload.summary || payload.achievement,
-      headline: payload.headline || (payload.name + ': ' + payload.achievement),
-      featuredDate: formatDisplayDate(),
-      journey: [
+      summary: payload.summary || (existing && existing.summary !== existing.achievement && existing.summary) || payload.achievement,
+      headline: payload.headline || (existing && existing.headline !== existing.name + ': ' + existing.achievement && existing.headline) || (payload.name + ': ' + payload.achievement),
+      featuredDate: (existing && existing.featuredDate) || formatDisplayDate(),
+      journey: existing ? existing.journey : [
         ['Profile', payload.name + (payload.location ? ' (' + payload.location + ')' : '')],
         ['Recognition', payload.achievement],
         ['Published By', 'The Rise BD Newsroom']
       ],
       body: paragraphs,
-      sources: payload.sourceLink ? [{ label: 'Reference', url: payload.sourceLink }] : []
+      gallery: galleryList,
+      sources: payload.sourceLink ? [{ label: 'Reference', url: payload.sourceLink }] : ((existing && existing.sources) || [])
     };
-    state.publishedStories.unshift(story);
+    if (existing) {
+      story = Object.assign({}, existing, story);
+      story.journey = (story.journey || []).map(function (row) {
+        if (row[0] === 'Recognition' && row[1] === existing.achievement) return ['Recognition', payload.achievement];
+        if (row[0] === 'Profile') {
+          if (payload.location) return ['Profile', payload.name + ' (' + payload.location + ')'];
+          if (String(row[1]).startsWith(existing.name)) return ['Profile', payload.name + String(row[1]).slice(existing.name.length)];
+        }
+        return row;
+      });
+      state.publishedStories[state.publishedStories.findIndex(function (s) { return s.id === id; })] = story;
+    } else state.publishedStories.unshift(story);
     if (payload.setFeatured) state.featuredSpotlightId = id;
+    else if (state.featuredSpotlightId === id) state.featuredSpotlightId = '';
     save(state);
     return story;
   }

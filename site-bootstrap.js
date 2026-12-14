@@ -39,10 +39,10 @@ window.RisePlainText = function (value, maxLength) {
   }
   try {
     await RiseSupabase.pullPublicContent();
-    await loadScript('public-forms.js');
-    await loadScript('script.js');
-    await loadScript('publication.js?v=20261213');
-    if (admin) { await loadScript('newsroom.js'); await loadScript('photo-collage.js'); }
+    await loadScript('public-forms.js?v=20261215');
+    await loadScript('script.js?v=20261215-ads1');
+    await loadScript('publication.js?v=20261215');
+    if (admin) { await loadScript('newsroom.js?v=20261215-ads1'); await loadScript('photo-collage.js?v=20261215'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {

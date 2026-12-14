@@ -92,14 +92,22 @@
         state.cloudLoaded.spotlights = true;
         state.featuredSpotlightId = (results[1].value.find(function (r) { return r.is_featured; }) || {}).id || '';
         state.publishedStories = results[1].value.map(function (r) {
+          var rawSources = Array.isArray(r.sources) ? r.sources : [];
+          var cutoutEntry = rawSources.find(function (s) { return s && s.label === '__rise_cutout' && s.url; });
+          var galleryUrls = rawSources.filter(function (s) { return s && s.label === '__rise_gallery' && s.url; });
+          var publicSources = rawSources.filter(function (s) { return s && s.label !== '__rise_cutout' && s.label !== '__rise_gallery'; });
           return {
             id: r.id, isFeatured: !!r.is_featured, name: r.name, category: r.category, cats: r.cats || r.category,
             achievement: r.achievement, localImage: r.image_url || '',
-            monogram: r.monogram || '', color: r.color || '#111827',
+            cutoutImage: cutoutEntry ? cutoutEntry.url : '',
+            gallery: galleryUrls.map(function (g, idx) {
+              return { src: g.url, alt: (r.name || 'Spotlight') + ' photo ' + (idx + 1), caption: r.achievement || '' };
+            }),
+            monogram: r.monogram || '', color: r.color || '#FF4D1A',
             summary: r.summary, headline: r.headline, publishedAt: r.created_at, featuredDate: r.featured_date,
             journey: Array.isArray(r.journey) ? r.journey : [],
             body: Array.isArray(r.body) ? r.body : [],
-            sources: Array.isArray(r.sources) ? r.sources : []
+            sources: publicSources
           };
         });
         changed = true;
@@ -145,6 +153,7 @@
           if (row.key === 'riseSelectIds' && Array.isArray(row.value)) state.riseSelectIds = row.value;
           if (row.key === 'partnershipConfig' && row.value) state.partnershipConfig = row.value;
           if (row.key === 'aboutLeadershipConfig' && row.value) state.aboutLeadershipConfig = row.value;
+          if (row.key === 'hideAdPlacements') state.hideAdPlacements = !!row.value;
           if (row.key === 'articleCategories' && Array.isArray(row.value)) state.articleCategories = row.value;
           if (row.key === 'maintenanceMode' && row.value) state.maintenanceMode = row.value;
           if (row.key === 'deletedAuthorIds' && Array.isArray(row.value)) state.deletedAuthorIds = row.value;

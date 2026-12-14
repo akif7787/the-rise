@@ -7,6 +7,8 @@ const stories = [
     "category": "Research",
     "cats": "Research Awards",
     "achievement": "Research Paper — First Prize",
+    "color": "#FF4D1A",
+    "cutoutImage": "spotlight-demo-1.png",
     "localImage": "nasir%20.jpg",
     "sample": false,
     "alt": "Mohammad Nasir Uddin at the 2nd Annual International OSH Research Conference 2026",
@@ -55,7 +57,8 @@ const stories = [
     "cats": "Research",
     "achievement": "Davisson-Germer Prize",
     "monogram": "ZH",
-    "color": "#0F2040",
+    "color": "#6335EB",
+    "cutoutImage": "spotlight-demo-4.png",
     "sample": false,
     "alt": "Monogram for M. Zahid Hasan",
     "summary": "Davisson-Germer Prize in atomic or surface physics for discovering new topological states in quantum materials.",
@@ -103,7 +106,8 @@ const stories = [
     "cats": "Hackathon Technology",
     "achievement": "NASA Space Apps — Regional Champion",
     "monogram": "MA",
-    "color": "#166534",
+    "color": "#047857",
+    "cutoutImage": "spotlight-demo-3.png",
     "sample": false,
     "alt": "Monogram for Muammar Tazwar Asfi",
     "summary": "Led Team Galactic Poet to the Mymensingh regional championship at the NASA Space Apps Challenge 2026.",
@@ -199,7 +203,8 @@ const stories = [
     "cats": "Leadership Impact",
     "achievement": "Youth of the Year — Promise Awards 2026",
     "monogram": "FA",
-    "color": "#334155",
+    "color": "#1D4ED8",
+    "cutoutImage": "spotlight-demo-2.png",
     "sample": false,
     "alt": "Monogram for Fatiha Ayat",
     "summary": "Youth of the Year at the Promise Awards 2026, beating 500,000+ young people worldwide.",
@@ -258,6 +263,7 @@ function scrollToId(id) {
 }
 
 /* Spotlights filtering & See more toggle (index.html + spotlights.html) */
+const defaultSpotlightDemos = stories.slice(0, 5);
 if (window.RiseNewsroom) window.RiseNewsroom.hydrateStories(stories);
 const storyGrid = select('#story-grid');
 function renderSpotlightCards() {
@@ -708,7 +714,7 @@ if (newsletterForm) {
     const emailInput = event.currentTarget.querySelector('input[type="email"]');
     const submittedEmail = emailInput ? emailInput.value.trim() : '';
     const chosenTopics = [...document.querySelectorAll('#nl-topic-cards input[name="nl-topic"]:checked')].map((cb) => cb.value);
-    const activeTopics = chosenTopics.length ? chosenTopics : ['Latest Stories'];
+    const activeTopics = chosenTopics.length ? chosenTopics : ['All Topics'];
     let subscribed = null;
     if (emailInput && window.RiseNewsroom) {
       try { subscribed = await window.RiseNewsroom.addSubscriber(submittedEmail, window.RisePagePath(), activeTopics); }
@@ -3712,65 +3718,118 @@ window.addEventListener('load', function () {
   if (rsSec) rsSec.hidden = riseSelectItems.length === 0;
   renderSelectGrid('home-rise-select-grid', riseSelectItems);
 
-  /* 2. Spotlights Showcase (Lead Feature Hero + 4-Card Row, synced with Supabase & Newsroom Featured toggle) */
+  /* 2. Spotlights Showcase: Hanging ID/Polaroid Cards on a Catenary Wire with Drag-to-Scroll */
   var spRoot = document.getElementById('home-select-spotlights');
-  if (spRoot && typeof stories !== 'undefined') {
-    if (!stories.length) {
-      spRoot.innerHTML =
-        '<div class="sp-empty-box">' +
-          '<p>No spotlights published yet. Nominate an achiever or publish from the Newsroom dashboard.</p>' +
-          '<a class="sp-start-btn" href="nominate.html">Submit a Nomination →</a>' +
-        '</div>';
+  if (spRoot) {
+    var spState = nr ? nr.load() : {};
+    var activeSpList = (spState.publishedStories || []).filter(function (st) {
+      return st && (spState.deletedStoryIds || []).indexOf(st.id) === -1;
+    });
+    if (!activeSpList.length && typeof defaultSpotlightDemos !== 'undefined' && defaultSpotlightDemos.length) {
+      activeSpList = defaultSpotlightDemos;
+    }
+    var spCountEl = document.getElementById('sp-hanging-count');
+    if (spCountEl) {
+      var nStr = String(activeSpList.length).padStart(2, '0');
+      spCountEl.textContent = '● ' + nStr + ' PEOPLE, ONE MISSION';
+    }
+    if (!activeSpList.length) {
+      spRoot.innerHTML = '<div class="sp-empty-box"><p>Our next spotlight is on its way. Know someone whose work deserves to be seen?</p><a class="sp-start-btn" href="nominate.html">Nominate an achiever →</a></div>';
     } else {
-      var featId = nr ? (nr.load().featuredSpotlightId || '') : '';
-      var lead = stories.find(function (s) { return s.id === featId; }) ||
-        stories.find(function (s) { return s.isFeatured; }) ||
-        stories[0];
-      var subStories = stories.filter(function (s) { return s.id !== lead.id; }).slice(0, 4);
-      var leadImg = lead.localImage || lead.image || '';
-      var leadSummary = RisePlainText(lead.summary || lead.achievement || (Array.isArray(lead.body) ? lead.body[0] : ''), 200);
-      var leadTitle = lead.headline || ((lead.name || '') + (lead.achievement ? ': ' + lead.achievement : ''));
-      var leadMeta = [lead.name, lead.featuredDate].filter(Boolean).join(' · ');
-      var leadVisualHtml = leadImg
-        ? '<img class="sp-lead-bg" src="' + RiseEscape(RiseSafeMediaUrl(leadImg)) + '" alt="' + RiseEscape(lead.name || leadTitle) + '" decoding="async" onerror="this.remove()">'
-        : '<div class="sp-lead-mono" style="background:' + RiseEscape(lead.color || '#0F2942') + '">' + RiseEscape(lead.monogram || 'TR') + '</div>';
+      var spTints = ['#F3E8FF', '#EDE9FE', '#FEF3C7', '#E0F2FE', '#FCE7F3', '#DCFCE7'];
+      var spTilts = ['-2.6deg', '2.1deg', '-1.5deg', '2.4deg', '-2.2deg', '1.8deg'];
+      var spDrops = ['0px', '28px', '-8px', '18px', '6px', '24px'];
+      var orderedStories = activeSpList.slice().sort(function (a, b) {
+        return ((b.id === spState.featuredSpotlightId ? 2 : 0) + (b.isFeatured ? 1 : 0)) -
+          ((a.id === spState.featuredSpotlightId ? 2 : 0) + (a.isFeatured ? 1 : 0));
+      });
+      var cardsHtml = orderedStories.map(function (st, idx) {
+        var name = st.name || st.headline || 'Spotlight';
+        var demoMatch = typeof defaultSpotlightDemos !== 'undefined'
+          ? defaultSpotlightDemos.find(function (d) { return d.id === st.id; })
+          : null;
+        var photo = RiseSafeMediaUrl(st.localImage || st.image || st.cutoutImage || (demoMatch && (demoMatch.localImage || demoMatch.cutoutImage)) || '');
+        var num = '#' + String(idx + 1).padStart(2, '0');
+        var tint = spTints[idx % spTints.length];
+        var tilt = spTilts[idx % spTilts.length];
+        var drop = spDrops[idx % spDrops.length];
+        var catText = (st.category || 'Spotlight').toUpperCase() + ' · SPOTLIGHT';
+        var photoHtml = photo
+          ? '<img src="' + RiseEscape(photo) + '" alt="' + RiseEscape(name) + '" decoding="async" draggable="false" onerror="this.src=\'nasir%20.jpg\'">'
+          : '<span class="sp-hang-mono">' + RiseEscape(st.monogram || name.slice(0, 2).toUpperCase()) + '</span>';
 
-      var subHtml = subStories.length
-        ? '<div class="sp-sub-grid">' + subStories.map(function (st) {
-            var stImg = st.localImage || st.image || '';
-            var stHref = 'story.html?id=' + encodeURIComponent(st.id);
-            var stTitle = st.headline || ((st.name || '') + (st.achievement ? ' — ' + st.achievement : ''));
-            var stMeta = [st.name, st.featuredDate].filter(Boolean).join(' · ');
-            var thumbHtml = stImg
-              ? '<img src="' + RiseEscape(RiseSafeMediaUrl(stImg)) + '" alt="' + RiseEscape(st.name || stTitle) + '" decoding="async" onerror="this.src=\'nasir%20.jpg\'">'
-              : '<div class="sp-sub-mono" style="background:' + RiseEscape(st.color || '#111827') + '">' + RiseEscape(st.monogram || 'TR') + '</div>';
-            return '<a class="sp-sub-card" href="' + stHref + '">' +
-              '<span class="sp-sub-thumb">' + thumbHtml + '</span>' +
-              '<span class="sp-sub-cat">' + RiseEscape(st.category || 'Spotlight') + '</span>' +
-              '<h3>' + RiseEscape(stTitle) + '</h3>' +
-              (stMeta ? '<p class="sp-sub-meta">' + RiseEscape(stMeta) + '</p>' : '') +
-            '</a>';
-          }).join('') + '</div>'
-        : '';
+        return '<div class="sp-hang-slot" style="--sp-tilt:' + tilt + ';--sp-drop:' + drop + '">' +
+          '<span class="sp-hang-pin" aria-hidden="true"></span>' +
+          '<span class="sp-hang-cord" aria-hidden="true"></span>' +
+          '<a class="sp-hang-card" data-sp-id="' + RiseEscape(st.id) + '" href="story.html?id=' + encodeURIComponent(st.id) + '" draggable="false" aria-label="View spotlight for ' + RiseEscape(name) + '">' +
+            '<span class="sp-hang-clip" aria-hidden="true"></span>' +
+            '<div class="sp-hang-card-top"><span>' + RiseEscape(catText) + '</span><span>' + num + '</span></div>' +
+            '<div class="sp-hang-photo-box" style="background:' + tint + '">' + photoHtml + '</div>' +
+            '<div class="sp-hang-card-body">' +
+              '<h3 class="sp-hang-name">' + RiseEscape(name) + '</h3>' +
+              '<p class="sp-hang-role">' + RiseEscape(st.achievement || st.category || 'Achiever') + '</p>' +
+              '<div class="sp-hang-card-foot">' +
+                '<span class="sp-hang-view">VIEW PROFILE</span>' +
+                '<span class="sp-hang-arrow" aria-hidden="true">↗</span>' +
+              '</div>' +
+            '</div>' +
+          '</a>' +
+        '</div>';
+      }).join('');
 
+      var stageWidth = Math.max(1120, orderedStories.length * 290);
       spRoot.innerHTML =
-        '<div class="sp-lead-card">' +
-          '<div class="sp-lead-media">' + leadVisualHtml + '</div>' +
-          '<div class="sp-lead-scrim" aria-hidden="true"></div>' +
-          '<div class="sp-lead-content">' +
-            '<div class="sp-lead-badges">' +
-              '<span class="sp-lead-pill">LEAD FEATURE</span>' +
-              '<span class="sp-lead-cat">' + RiseEscape(lead.category || 'Spotlight') + '</span>' +
-            '</div>' +
-            '<h3 class="sp-lead-title"><a href="story.html?id=' + encodeURIComponent(lead.id) + '">' + RiseEscape(leadTitle) + '</a></h3>' +
-            (leadSummary ? '<p class="sp-lead-dek">' + RiseEscape(leadSummary) + '</p>' : '') +
-            '<div class="sp-lead-actions">' +
-              (leadMeta ? '<span class="sp-lead-meta">' + RiseEscape(leadMeta) + '</span>' : '') +
-              '<a class="sp-start-btn" href="story.html?id=' + encodeURIComponent(lead.id) + '">Start reading <span aria-hidden="true">→</span></a>' +
-            '</div>' +
+        '<div class="sp-hang-viewport" id="sp-hang-viewport" role="region" aria-label="Featured people">' +
+          '<div class="sp-hang-stage" style="min-width:' + stageWidth + 'px">' +
+            '<svg class="sp-wire-svg" viewBox="0 0 1200 74" preserveAspectRatio="none" aria-hidden="true">' +
+              '<path d="M 0 18 Q 600 66 1200 14" fill="none" stroke="#B6BAC4" stroke-width="2.2" stroke-linecap="round"/>' +
+            '</svg>' +
+            '<div class="sp-hang-track" id="sp-hang-track">' + cardsHtml + '</div>' +
           '</div>' +
         '</div>' +
-        subHtml;
+        '<div class="sp-hang-footer-bar">' +
+          '<span class="sp-hang-foot-left">THE PEOPLE MAKE THE WORK.</span>' +
+          '<div class="sp-hang-nav-wrap">' +
+            '<span class="sp-hang-foot-hint">DRAG RIGHT TO LEFT · CLICK TO VIEW PROFILE</span>' +
+            '<button type="button" class="sp-hang-nav-btn" id="sp-hang-prev" aria-label="Previous spotlights">← Prev</button>' +
+            '<button type="button" class="sp-hang-nav-btn" id="sp-hang-next" aria-label="Next spotlights">Next →</button>' +
+          '</div>' +
+        '</div>';
+
+      var vp = document.getElementById('sp-hang-viewport');
+      var prevBtn = document.getElementById('sp-hang-prev');
+      var nextBtn = document.getElementById('sp-hang-next');
+      if (vp) {
+        var isDown = false, startX = 0, scrollStart = 0, didDrag = false;
+        vp.addEventListener('mousedown', function (e) {
+          if (e.button !== 0) return;
+          isDown = true;
+          didDrag = false;
+          startX = e.pageX;
+          scrollStart = vp.scrollLeft;
+          vp.classList.add('is-dragging');
+        });
+        window.addEventListener('mousemove', function (e) {
+          if (!isDown) return;
+          var dx = e.pageX - startX;
+          if (Math.abs(dx) > 5) didDrag = true;
+          vp.scrollLeft = scrollStart - dx * 1.25;
+        });
+        window.addEventListener('mouseup', function () {
+          if (!isDown) return;
+          isDown = false;
+          vp.classList.remove('is-dragging');
+        });
+        vp.addEventListener('click', function (e) {
+          if (didDrag) {
+            e.preventDefault();
+            e.stopPropagation();
+            didDrag = false;
+          }
+        }, true);
+        if (prevBtn) prevBtn.addEventListener('click', function () { vp.scrollBy({ left: -300, behavior: 'smooth' }); });
+        if (nextBtn) nextBtn.addEventListener('click', function () { vp.scrollBy({ left: 300, behavior: 'smooth' }); });
+      }
     }
   }
 
@@ -3837,17 +3896,43 @@ window.addEventListener('load', function () {
   var box = document.getElementById('nl-topic-cards');
   var countEl = document.getElementById('nl-selected-count');
   var selectAllBtn = document.getElementById('nl-select-all');
+  var chooseBtn = document.getElementById('nl-choose-topics-btn');
+  var chooseDrawer = document.getElementById('nl-topics-drawer');
+  var chooseBadge = document.getElementById('nl-choose-badge');
   if (!box) return;
 
   function syncCount() {
     var boxes = box.querySelectorAll('input[type="checkbox"]');
     var checked = 0;
+    var labels = [];
     boxes.forEach(function (cb) {
       cb.closest('.nl-topic-card').classList.toggle('active', cb.checked);
-      if (cb.checked) checked += 1;
+      if (cb.checked) {
+        checked += 1;
+        labels.push(cb.value);
+      }
     });
     if (countEl) countEl.textContent = checked + ' of ' + boxes.length + ' selected';
     if (selectAllBtn) selectAllBtn.textContent = checked === boxes.length ? 'Clear all' : 'Select all';
+    if (chooseBadge) {
+      chooseBadge.textContent = !labels.length || (labels.length === 1 && labels[0] === 'All Topics')
+        ? 'All Topics'
+        : (labels.length === 1 ? labels[0] : labels.length + ' topics');
+    }
+  }
+
+  if (chooseBtn && chooseDrawer) {
+    chooseBtn.addEventListener('click', function () {
+      var willOpen = chooseDrawer.hidden;
+      chooseDrawer.hidden = !willOpen;
+      chooseBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      chooseBtn.classList.toggle('is-open', willOpen);
+      if (willOpen) {
+        chooseDrawer.classList.remove('is-opening');
+        void chooseDrawer.offsetWidth;
+        chooseDrawer.classList.add('is-opening');
+      }
+    });
   }
 
   box.addEventListener('change', syncCount);
@@ -4177,9 +4262,42 @@ window.addEventListener('rise:cloud-synced', function () {
           '</div>' +
         '</div>';
     })();
-    /* Dynamic Category Sync: Homepage Newsletter topics + Submit Article topic dropdown */
+    /* Dynamic Category Sync: Homepage Bento Grid + Newsletter topics + Submit Article topic dropdown */
     if (window.RiseNewsroom && window.RiseNewsroom.getCategories) {
       var liveCats = window.RiseNewsroom.getCategories();
+      var bentoGrid = document.getElementById('home-cat-bento-grid');
+      if (bentoGrid && liveCats.length) {
+        var pickCategoryEmoji = function (name) {
+          var n = String(name || '').toLowerCase();
+          if (/tech|ai|cyber|code|software|digital/.test(n)) return '🤖';
+          if (/policy|gov|law|politic|society|civic/.test(n)) return '🏛️';
+          if (/science|research|lab|bio|med|physics/.test(n)) return '🔬';
+          if (/climate|env|green|earth|eco/.test(n)) return '🌱';
+          if (/startup|business|entrepren|founder|econ|finance|market/.test(n)) return '🚀';
+          if (/educat|career|scholar|campus|uni|student/.test(n)) return '🎓';
+          if (/health|public|doctor|clinic/.test(n)) return '🩺';
+          if (/cultur|youth|art|film|music|book/.test(n)) return '🎨';
+          if (/world|diplom|global|inter/.test(n)) return '🌍';
+          if (/sport|cricket|foot|game/.test(n)) return '🏆';
+          if (/opinion|analy|edit|essay/.test(n)) return '✍️';
+          return '✨';
+        };
+        var themes = ['is-orange', 'is-white', 'is-white', 'is-dark'];
+        bentoGrid.innerHTML = liveCats.map(function (cat, idx) {
+          var parts = String(cat).split(/\s*&\s*|\s+/);
+          var line1 = parts.length > 1 ? parts.slice(0, Math.ceil(parts.length / 2)).join(' ') : cat;
+          var line2 = parts.length > 1 ? parts.slice(Math.ceil(parts.length / 2)).join(' ') : 'Stories';
+          var theme = themes[idx % themes.length];
+          var emoji = pickCategoryEmoji(cat);
+          return '<a class="home-cat-bento-card ' + theme + '" href="articles.html?topic=' + encodeURIComponent(cat) + '">' +
+            '<div class="home-cat-bento-copy">' +
+              '<h3><strong>' + line1.replace(/</g, '&lt;') + '</strong><span>' + line2.replace(/</g, '&lt;') + '</span></h3>' +
+              '<span class="home-cat-bento-cta"><i aria-hidden="true">↗</i> EXPLORE MORE</span>' +
+            '</div>' +
+            '<div class="home-cat-bento-visual" aria-hidden="true"><span>' + emoji + '</span></div>' +
+          '</a>';
+        }).join('');
+      }
       var homeNlCards = document.getElementById('nl-topic-cards');
       if (homeNlCards && liveCats.length) {
         var prevChecked = Array.from(homeNlCards.querySelectorAll('input[name="nl-topic"]:checked')).map(function (c) { return c.value; });
@@ -4369,6 +4487,19 @@ window.addEventListener('rise:cloud-synced', function () {
       leadSection.hidden = hideWhole;
       leadSection.style.display = hideWhole ? 'none' : '';
     }
+    var hideAds = Boolean(st && st.hideAdPlacements) && window.RisePagePath() !== 'newsroom-secret.html';
+    document.documentElement.classList.toggle('rise-ads-hidden', hideAds);
+    document.querySelectorAll('.ad-slot, .ad-row').forEach(function (el) {
+      if (hideAds) {
+        el.setAttribute('data-rise-ad-hidden', '1');
+        el.hidden = true;
+        el.style.setProperty('display', 'none', 'important');
+      } else if (el.getAttribute('data-rise-ad-hidden') === '1') {
+        el.removeAttribute('data-rise-ad-hidden');
+        el.hidden = false;
+        el.style.removeProperty('display');
+      }
+    });
   }
   window.RiseRenderers.push(renderTail);
   renderTail();

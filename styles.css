@@ -2149,20 +2149,29 @@ html[data-theme="dark"] .nr-q-body{background:#100E1A;color:#E5E0F5}
 .nr-modern-body{background:#F9FAFB;color:#111827;font-family:var(--sans);margin:0}
 .nr-lock-mark{width:44px;height:44px;border-radius:12px;background:#111827;color:#fff;font-family:var(--serif);font-size:22px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px}
 .nr-shell{display:grid;grid-template-columns:auto 1fr;min-height:100vh}
-.nr-rail{background:#fff;border-right:1px solid #ECEEF2;display:flex;flex-direction:column;align-items:stretch;padding:18px 12px;gap:16px;position:sticky;top:0;height:100vh;width:64px;z-index:60;overflow-x:hidden;overflow-y:auto;transition:width .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
-.nr-rail:hover{width:228px;box-shadow:12px 0 36px rgba(15,23,42,.12)}
-.nr-rail-brand{font-family:var(--serif);font-size:20px;font-weight:700;color:#111827;height:40px;padding:0 4px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:0;background:transparent;white-space:nowrap;overflow:hidden}
-.nr-rail-brand img{width:32px;height:32px;flex:none}
-.nr-rail-brand span{color:#000000}
-.nr-rail-brand-text,.nr-rail-label{opacity:0;max-width:0;margin-left:0;overflow:hidden;white-space:nowrap;transform:translateX(-6px);transition:opacity .2s ease,max-width .24s cubic-bezier(.22,1,.36,1),margin-left .24s ease,transform .22s ease;font-size:13px;font-weight:600;pointer-events:none}
-.nr-rail-brand-text{font-family:var(--serif);font-size:18px;font-weight:700;color:#111827}
+.nr-rail{background:linear-gradient(180deg,#FAF8F5 0%,#F5F2EC 100%);border-right:1px solid rgba(17,17,20,.08);display:flex;flex-direction:column;align-items:stretch;padding:12px 11px 14px;gap:8px;position:sticky;top:0;height:100vh;width:64px;z-index:60;overflow-x:hidden;overflow-y:auto;transition:width .24s cubic-bezier(.22,1,.36,1),box-shadow .24s ease}
+.nr-rail:hover{width:236px;box-shadow:14px 0 38px rgba(17,17,20,.08)}
+.nr-rail-dots{display:flex;align-items:center;gap:6px;padding:2px 6px 4px;min-height:14px}
+.nr-rail-dots span{width:9px;height:9px;border-radius:999px;flex:none;opacity:.88}
+.nr-rail-dots span:nth-child(1){background:#FF5F56}
+.nr-rail-dots span:nth-child(2){background:#FFBD2E}
+.nr-rail-dots span:nth-child(3){background:#27C93F}
+.nr-rail-brand{font-family:var(--serif);font-size:20px;font-weight:700;color:#111114;height:40px;padding:0 5px;border-radius:10px;display:flex;align-items:center;justify-content:flex-start;gap:0;background:transparent;white-space:nowrap;overflow:hidden}
+.nr-rail-brand img{width:30px;height:30px;flex:none;border-radius:8px;box-shadow:0 4px 10px rgba(255,77,26,.18)}
+.nr-rail-brand span{color:#111114}
+.nr-rail-brand-text,.nr-rail-label{opacity:0;max-width:0;margin-left:0;overflow:hidden;white-space:nowrap;transform:translateX(-6px);transition:opacity .2s ease,max-width .24s cubic-bezier(.22,1,.36,1),margin-left .24s ease,transform .22s ease;font-size:13px;font-weight:500;pointer-events:none}
+.nr-rail-brand-text{font-family:var(--sans);font-size:16px;font-weight:700;letter-spacing:-.3px;color:#111114}
 .nr-rail:hover .nr-rail-label,.nr-rail:hover .nr-rail-brand-text{opacity:1;max-width:155px;margin-left:11px;transform:translateX(0)}
-.nr-rail-nav,.nr-rail-bottom{display:flex;flex-direction:column;gap:6px;align-items:stretch}
-.nr-rail-bottom{margin-top:auto}
-.nr-rail-btn{width:100%;min-width:40px;height:40px;padding:0 10px;border-radius:10px;background:transparent;color:#6B7280;display:flex;align-items:center;justify-content:flex-start;transition:background .18s ease,color .18s ease}
-.nr-rail-btn svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.nr-rail-btn:hover{background:#F3F4F6;color:#111827}
-.nr-rail-btn.active{background:#111827;color:#fff}
+.nr-rail-section-label{font-size:10.5px;font-weight:600;color:#9CA3AF;padding:8px 10px 2px;white-space:nowrap;overflow:hidden;opacity:0;max-height:0;transition:opacity .2s ease,max-height .2s ease}
+.nr-rail:hover .nr-rail-section-label{opacity:1;max-height:28px}
+.nr-rail-nav,.nr-rail-bottom{display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.nr-rail-bottom{margin-top:auto;padding-top:8px;border-top:1px solid rgba(17,17,20,.07)}
+.nr-rail-btn{width:100%;min-width:40px;height:36px;padding:0 10px;border-radius:10px;background:transparent;border:1px solid transparent;color:#52525B;display:flex;align-items:center;justify-content:flex-start;transition:background .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease}
+.nr-rail-btn svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.nr-rail-btn:hover{background:rgba(17,17,20,.045);color:#111114}
+.nr-rail-btn.active{background:#FFFFFF;color:#111114;border-color:rgba(17,17,20,.08);box-shadow:0 2px 8px rgba(17,17,20,.06)}
+.nr-rail-btn.active .nr-rail-label{font-weight:600}
+.nr-rail-btn.active svg{color:#FF4D1A}
 
 .nr-canvas{padding:22px 32px 56px;min-width:0;max-width:1440px;width:100%;margin-inline:auto}
 .nr-header{margin-bottom:22px}
@@ -2378,7 +2387,7 @@ html[data-theme="dark"] .nr-btn-primary{background:#000000}
   .nr-rail,.nr-rail:hover,.nr-rail:focus-within{flex-direction:row;height:auto;width:100%;position:static;padding:10px 14px;overflow-x:auto;box-shadow:none}
   .nr-rail-nav,.nr-rail-bottom{flex-direction:row;align-items:center}
   .nr-rail-btn{width:40px;padding:0;justify-content:center}
-  .nr-rail-label,.nr-rail-brand-text{display:none!important}
+  .nr-rail-label,.nr-rail-brand-text,.nr-rail-dots,.nr-rail-section-label{display:none!important}
   .nr-canvas{padding:16px}
 }
 

@@ -45,9 +45,9 @@
   <link rel="stylesheet" href="styles.css?v=20261213">
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js" defer></script>
-  <script src="supabase-bridge.js" defer></script>
-  <script src="newsroom-store.js" defer></script>
-  <script src="site-bootstrap.js?v=20261213" defer></script>
+  <script src="supabase-bridge.js?v=20261215" defer></script>
+  <script src="newsroom-store.js?v=20261215-spotlight1" defer></script>
+  <script src="site-bootstrap.js?v=20261215-spotlight1" defer></script>
   <link rel="stylesheet" href="publication.css?v=20261213">
   <link rel="canonical" href="https://www.therisebd.com/">
   <link rel="manifest" href="manifest.webmanifest">
@@ -83,7 +83,7 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="redesign-theme.css?v=20261214">
+  <link rel="stylesheet" href="redesign-theme.css?v=20261215-spotlight1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -150,6 +150,16 @@
         <div class="ticker-track" id="home-ticker-track"><span>THE RISE NEWSROOM ✦ Independent journalism, research dispatches, and changemaker stories from Bangladesh</span><span>THE RISE NEWSROOM ✦ Independent journalism, research dispatches, and changemaker stories from Bangladesh</span></div>
       </div>
     </div>
+
+    <section class="section wrap home-cat-bento-section" id="home-article-categories" aria-labelledby="home-cat-bento-title">
+      <div class="section-heading">
+        <div>
+          <h2 id="home-cat-bento-title">Explore by Topic<span class="amber-dot">.</span></h2>
+        </div>
+        <a class="text-button" href="articles.html">Browse all articles →</a>
+      </div>
+      <div class="home-cat-bento-grid" id="home-cat-bento-grid"></div>
+    </section>
     <a class="ad-slot ad-leaderboard ad-fullrow wrap" href="advertise.html" aria-label="Ad Placement Here — Rent this ad space">
       <div class="ad-row-left">
         <span class="ad-label">AD PLACEMENT HERE</span>
@@ -161,7 +171,7 @@
       </div>
       <div class="ad-contact"><span class="ad-button ad-cta">Rent This Space →</span></div>
     </a>
-    <div class="issue-note wrap"><span class="eyebrow">AMBITION HAS MANY FACES</span><p>Researchers. Problem-solvers. Quiet changemakers.</p><span class="sample-note">Real people · Real achievements</span></div>
+    <!-- Issue note strip removed per user request -->
 
     <section class="section wrap rise-select-section" id="rise-select" aria-labelledby="rise-select-title">
       <div class="section-heading">
@@ -202,13 +212,19 @@
       </div>
     </section>
 
-    <section class="section wrap spotlight-showcase-section" id="editors-pick" aria-labelledby="featured-title">
-      <div class="section-heading sp-showcase-head">
-        <div>
-          <p class="eyebrow">FEATURES AND STORYTELLING</p>
-          <h2 id="featured-title">Spotlights</h2>
+    <section class="section spotlight-showcase-section sp-hanging-section" id="editors-pick" aria-labelledby="featured-title">
+      <div class="sp-hanging-head">
+        <div class="sp-hanging-head-left">
+          <p class="eyebrow"><span class="sp-head-dot" aria-hidden="true">●</span> SPOTLIGHTS · THE PEOPLE</p>
+          <h2 id="featured-title">Meet the people<br><span>behind the work.</span></h2>
         </div>
-        <a class="sp-explore-btn" href="spotlights.html">Explore all Spotlights <span aria-hidden="true">→</span></a>
+        <div class="sp-hanging-head-right">
+          <p class="sp-hanging-aside">Different paths, shared dedication. Real achievers and changemakers moving Bangladesh forward.</p>
+          <div class="sp-hanging-head-meta">
+            <span class="sp-hanging-count" id="sp-hanging-count">● SPOTLIGHTS</span>
+            <a class="sp-explore-btn" href="spotlights.html">Explore all Spotlights <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
       </div>
       <div class="sp-showcase-body" id="home-select-spotlights"></div>
     </section>
@@ -235,54 +251,7 @@
       </div>
       <div class="ad-contact"><span class="ad-button ad-cta">Rent This Space →</span></div>
     </a>
-    <section class="section wrap winners-section global-horizon-section" id="most-read" aria-labelledby="winners-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">BANGLADESH FIRST · BOUNDLESS IN SPIRIT</p>
-          <h2 id="winners-title">Every Milestone Worth<br><em>Celebrating Worldwide.</em></h2>
-        </div>
-        <span class="section-aside">From Dhaka to global stages — every kind of achievement has a home here.</span>
-      </div>
-      <p class="spotlight-disclosure">Whether it is a full-funded scholarship abroad, a published scientific breakthrough, startup funding, or a grassroots organisation lifting communities—we spotlight it all.</p>
-      <div class="horizon-grid">
-        <article class="horizon-card">
-          <span class="horizon-badge">SCHOLARSHIPS &amp; FELLOWSHIPS</span>
-          <h3>Full-Funded Global Scholarships</h3>
-          <p>Bangladeshi students earning full-funded PhDs, Master’s, Fulbright, Erasmus, Chevening, MEXT, or undergraduate scholarships at top universities worldwide.</p>
-          <a class="horizon-link" href="nominate.html">Nominate a Scholar →</a>
-        </article>
-        <article class="horizon-card">
-          <span class="horizon-badge">RESEARCH &amp; SCIENCE</span>
-          <h3>Papers &amp; Scientific Breakthroughs</h3>
-          <p>Peer-reviewed publications, laboratory discoveries, patents, medical innovations, and engineering breakthroughs shaping the future.</p>
-          <a class="horizon-link" href="nominate.html">Nominate a Researcher →</a>
-        </article>
-        <article class="horizon-card">
-          <span class="horizon-badge">STARTUPS &amp; FUNDING</span>
-          <h3>New Companies &amp; Funding Wins</h3>
-          <p>Founders launching impactful startups, securing seed rounds, winning international startup grants, or scaling homegrown Bangladeshi businesses.</p>
-          <a class="horizon-link" href="nominate.html">Feature a Startup →</a>
-        </article>
-        <article class="horizon-card">
-          <span class="horizon-badge">HUMANITARIAN &amp; NGOS</span>
-          <h3>Organisations Helping People</h3>
-          <p>Community changemakers, non-profits, student clubs, climate collectives, and quiet heroes dedicating their lives to lifting others up.</p>
-          <a class="horizon-link" href="nominate.html">Feature an Organisation →</a>
-        </article>
-        <article class="horizon-card">
-          <span class="horizon-badge">PERSONAL JOURNEYS</span>
-          <h3>Inspiring Success Stories</h3>
-          <p>Stories of resilience, overcoming odds, self-taught builders, career milestones, and individuals inspiring the next generation.</p>
-          <a class="horizon-link" href="nominate.html">Share a Success Story →</a>
-        </article>
-        <article class="horizon-card">
-          <span class="horizon-badge">GLOBAL STAGES</span>
-          <h3>Olympiads, Hackathons &amp; Honours</h3>
-          <p>International gold medals, NASA challenges, cultural and film awards, and champions representing Bangladesh on the global stage.</p>
-          <a class="horizon-link" href="nominate.html">Submit a Win →</a>
-        </article>
-      </div>
-    </section>
+    <!-- Global Milestones section (#most-read) removed per user request -->
 
     <div class="ad-row wrap" role="complementary" aria-label="Advertisement spaces">
       <a class="ad-slot ad-box" href="advertise.html" aria-label="Ad Placement Here — Rent this ad space">
@@ -385,27 +354,23 @@
         </form>
         <p class="form-success" id="newsletter-success" role="status" aria-live="polite"></p>
 
-        <div class="nl-fancy-topics">
+        <div class="nl-choose-wrap">
+          <button type="button" class="nl-choose-topics-btn" id="nl-choose-topics-btn" aria-expanded="false" aria-controls="nl-topics-drawer">
+            <span>Choose Topics</span>
+            <span class="nl-choose-badge" id="nl-choose-badge">All Topics</span>
+            <span class="nl-choose-chevron" aria-hidden="true">▾</span>
+          </button>
+        </div>
+
+        <div class="nl-fancy-topics" id="nl-topics-drawer" hidden>
           <div class="nl-right-head nl-fancy-topic-head">
             <span>Choose topics · <strong id="nl-selected-count">1 of 4 selected</strong></span>
             <button type="button" class="nl-select-all" id="nl-select-all">Select all</button>
           </div>
           <div class="nl-cards nl-fancy-pills" id="nl-topic-cards">
             <label class="nl-topic-card active">
-              <input type="checkbox" name="nl-topic" value="Latest Stories" checked>
-              <div><strong>Latest Stories</strong></div>
-            </label>
-            <label class="nl-topic-card">
-              <input type="checkbox" name="nl-topic" value="Youth Stars">
-              <div><strong>Youth Stars</strong></div>
-            </label>
-            <label class="nl-topic-card">
-              <input type="checkbox" name="nl-topic" value="Tech Recap">
-              <div><strong>Tech Recap</strong></div>
-            </label>
-            <label class="nl-topic-card">
-              <input type="checkbox" name="nl-topic" value="Op-Ed">
-              <div><strong>Op-Ed</strong></div>
+              <input type="checkbox" name="nl-topic" value="All Topics" checked>
+              <div><strong>All Topics</strong></div>
             </label>
           </div>
         </div>
@@ -427,21 +392,9 @@
       </div>
     </section>
 
-    <section class="nominate-section wrap" id="nominate" aria-labelledby="nominate-title"><div class="nominate-intro"><span class="section-spark nominate-spark" aria-hidden="true">✳</span><p class="eyebrow">GOOD WORK DESERVES TO BE SEEN</p><h2 id="nominate-title">Your work.<br>Our next <em>great story.</em></h2><p>Know someone moving things forward? Submit an article, photos, and proof images on our dedicated submission page.</p><a class="button navy" href="nominate.html">Submit a Nomination →</a></div><div class="steps"><h3>How to get featured in 3 steps</h3><article><span>01</span><div><h4>Submit Article &amp; Proof</h4><p>Share your name, address, email, WhatsApp number, the story, photos, and image proof of your award or project.</p></div></article><article><span>02</span><div><h4>Editorial Review</h4><p>We verify proof: published papers, official results, award records, certificates, and the work itself.</p></div></article><article><span>03</span><div><h4>Publish &amp; Spotlight</h4><p>Selected stories become full spotlight pages, sharing the person and the purpose behind the achievement.</p></div></article></div></section>
+    <!-- Nomination steps section removed per user request -->
 
-    <section class="section wrap standards-preview-section" id="standards-preview" aria-labelledby="std-preview-title">
-      <div class="standards-preview-card">
-        <div>
-          <p class="eyebrow">BUILT ON EVIDENCE</p>
-          <h2 id="std-preview-title">Every spotlight is verified before it goes live<span class="amber-dot">.</span></h2>
-          <p>Payment never buys an editorial feature on The Rise. Our editors check primary papers, certificates, and official announcements—and keep sponsored brand spots completely separate.</p>
-        </div>
-        <div class="standards-preview-actions">
-          <a class="button navy" href="standards.html">Read Editorial Standards →</a>
-          <a class="button outline-dark" href="advertise.html">Sponsor or Advertise</a>
-        </div>
-      </div>
-    </section>
+    <!-- Editorial verification preview section (#standards-preview) removed per user request -->
 
     <section class="contributors-section" id="about" aria-labelledby="contributors-title">
       <div class="wrap">
@@ -486,8 +439,23 @@
     </section>
 
     <section class="section wrap faq-section" id="faq" aria-labelledby="faq-title">
-      <div class="section-heading"><div><p class="eyebrow">QUESTIONS &amp; ANSWERS</p><h2 id="faq-title">Frequently Asked Questions<span class="amber-dot">.</span></h2></div><span class="section-aside">Everything about getting featured</span></div>
       <div class="faq-with-ad">
+        <div class="faq-intro-col">
+          <div class="faq-intro-top">
+            <p class="eyebrow">FAQ</p>
+            <h2 id="faq-title">Questions,<br><span>answered.</span></h2>
+            <p class="faq-intro-sub">Still unsure? Our editorial team replies within one business day.</p>
+          </div>
+          <div class="faq-ask-card">
+            <div class="faq-ask-top">
+              <span class="faq-ask-avatar" aria-hidden="true"><img src="favicon-48.png" alt=""></span>
+              <span class="faq-ask-spark" aria-hidden="true">✦</span>
+            </div>
+            <h3>Ask The Rise</h3>
+            <p>Our editorial desk answers questions on nominations, verification, and partnerships.</p>
+            <a class="faq-ask-btn" href="contact.html">Contact us <span aria-hidden="true">›</span></a>
+          </div>
+        </div>
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>Who can submit a story or nominate someone?</summary>
@@ -500,6 +468,14 @@
           <details class="faq-item">
             <summary>What proof or documents should I attach when submitting?</summary>
             <p>Upload clear image screenshots or photos of certificates, award letters, conference badges, competition results, or links to published papers/news reports so our editors can verify the milestone.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How long does editorial verification take?</summary>
+            <p>Most nominations and submitted articles are reviewed within 24–72 hours once valid supporting proof is attached.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I submit an opinion piece or research article?</summary>
+            <p>Yes. Visit our <a href="submit-article.html">Submit an Article</a> page to send dispatches, research summaries, or youth commentary for editorial review.</p>
           </details>
           <details class="faq-item">
             <summary>How can I contact The Rise directly?</summary>
@@ -518,10 +494,7 @@
       </div>
     </section>
 
-    <section class="section wrap quote-section" id="quote" aria-labelledby="quote-title">
-      <div class="section-heading"><div><p class="eyebrow">WORDS TO RISE BY</p><h2 id="quote-title">Quote of the Day<span class="amber-dot">.</span></h2></div><button class="button navy" id="next-quote">Another quote</button></div>
-      <blockquote class="quote-box" id="quote-box"><p id="quote-text">“It always seems impossible until it’s done.”</p><cite id="quote-author">— Nelson Mandela</cite></blockquote>
-    </section>
+    <!-- Quote of the Day section (#quote) removed per user request -->
 
     <a class="ad-slot ad-leaderboard ad-fullrow ad-prefooter wrap" href="advertise.html" aria-label="Ad Placement Here — Rent bottom banner space">
       <div class="ad-row-left">
