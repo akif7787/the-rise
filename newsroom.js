@@ -1226,6 +1226,7 @@
   }
 
   function renderAuthorsTab() {
+    if (typeof renderLeadershipVisibility === 'function') renderLeadershipVisibility();
     var box = document.getElementById('nr-authors-list');
     if (!box || typeof newsAuthors === 'undefined') return;
     nr.hydrateAuthors(newsAuthors);
@@ -2845,9 +2846,70 @@
       await pullCloudData();
       syncSocialInputs();
       renderSystemHealth();
+      renderLeadershipVisibility();
       if (m) m.textContent = 'Cloud data synced successfully!';
     });
   }
+
+  function renderLeadershipVisibility() {
+    var listBox = document.getElementById('nr-leadership-visibility-list');
+    var secBtn = document.getElementById('nr-toggle-leadership-section');
+    var msgEl = document.getElementById('nr-leadership-vis-msg');
+    if (!listBox) return;
+    var st = nr.load();
+    var cfg = Object.assign({ hideSection: false, hiddenIds: [] }, st.aboutLeadershipConfig || {});
+    if (!Array.isArray(cfg.hiddenIds)) cfg.hiddenIds = [];
+    if (secBtn) {
+      secBtn.textContent = cfg.hideSection ? 'Unhide Entire Section' : 'Hide Entire Section';
+      secBtn.classList.toggle('nr-btn-primary', cfg.hideSection);
+      secBtn.classList.toggle('nr-btn-ghost', !cfg.hideSection);
+    }
+    var members = [
+      { id: 'akif', name: 'Mohammed Ahanaf Akif Rahman', role: 'Research & Editorial Lead' },
+      { id: 'nasir', name: 'Nasir Uddin', role: 'Content Executive' }
+    ];
+    listBox.innerHTML = members.map(function (m) {
+      var isHidden = cfg.hideSection || cfg.hiddenIds.indexOf(m.id) !== -1;
+      return '<div class="nr-clean-row"><div><strong>' + esc(m.name) + '</strong> <span class="nr-pill-soft">' + (isHidden ? 'HIDDEN' : 'VISIBLE') + '</span><br><small>' + esc(m.role) + '</small></div>' +
+        '<button type="button" class="nr-btn ' + (isHidden ? 'nr-btn-primary' : 'nr-btn-ghost') + ' nr-sm" data-toggle-leader="' + esc(m.id) + '">' + (isHidden ? 'Unhide' : 'Hide') + '</button></div>';
+    }).join('');
+    listBox.querySelectorAll('[data-toggle-leader]').forEach(function (b) {
+      b.addEventListener('click', guarded(function () {
+        var id = b.getAttribute('data-toggle-leader');
+        var cur = nr.load();
+        var next = Object.assign({ hideSection: false, hiddenIds: [] }, cur.aboutLeadershipConfig || {});
+        if (!Array.isArray(next.hiddenIds)) next.hiddenIds = [];
+        if (next.hideSection) {
+          next.hideSection = false;
+          next.hiddenIds = members.map(function (m) { return m.id; }).filter(function (x) { return x !== id; });
+        } else if (next.hiddenIds.indexOf(id) !== -1) {
+          next.hiddenIds = next.hiddenIds.filter(function (x) { return x !== id; });
+        } else {
+          next.hiddenIds.push(id);
+        }
+        cur.aboutLeadershipConfig = next;
+        nr.save(cur);
+        sbSaveSetting('aboutLeadershipConfig', next);
+        renderLeadershipVisibility();
+        if (msgEl) msgEl.textContent = 'About page Leadership visibility updated live!';
+      }));
+    });
+  }
+  var toggleLeadSecBtn = document.getElementById('nr-toggle-leadership-section');
+  if (toggleLeadSecBtn) {
+    toggleLeadSecBtn.addEventListener('click', guarded(function () {
+      var cur = nr.load();
+      var next = Object.assign({ hideSection: false, hiddenIds: [] }, cur.aboutLeadershipConfig || {});
+      next.hideSection = !next.hideSection;
+      cur.aboutLeadershipConfig = next;
+      nr.save(cur);
+      sbSaveSetting('aboutLeadershipConfig', next);
+      renderLeadershipVisibility();
+      var msgEl = document.getElementById('nr-leadership-vis-msg');
+      if (msgEl) msgEl.textContent = next.hideSection ? 'Leadership & Editorial section hidden on about.html (article bylines unaffected).' : 'Leadership & Editorial section is now visible on about.html.';
+    }));
+  }
+  renderLeadershipVisibility();
 
   var resetBtn = document.getElementById('nr-reset-data-btn');
   if (resetBtn) {

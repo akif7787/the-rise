@@ -4006,5 +4006,23 @@ window.addEventListener('rise:cloud-synced', function () {
     document.querySelectorAll('[data-stat-spotlights]').forEach(function (el) { el.textContent = stories.length; });
     document.querySelectorAll('[data-stat-articles]').forEach(function (el) { el.textContent = newsArticles.length; });
     document.querySelectorAll('[data-stat-total]').forEach(function (el) { el.textContent = stories.length + newsArticles.length; });
+    var leadSection = document.getElementById('leadership');
+    if (leadSection) {
+      var lcfg = st.aboutLeadershipConfig || { hideSection: false, hiddenIds: [] };
+      var hiddenMap = {};
+      (Array.isArray(lcfg.hiddenIds) ? lcfg.hiddenIds : []).forEach(function (id) { hiddenMap[id] = true; });
+      var cards = Array.from(leadSection.querySelectorAll('[data-leader-id]'));
+      var visibleCards = 0;
+      cards.forEach(function (card) {
+        var cid = card.getAttribute('data-leader-id');
+        var isHidden = Boolean(lcfg.hideSection || hiddenMap[cid]);
+        card.hidden = isHidden;
+        card.style.display = isHidden ? 'none' : '';
+        if (!isHidden) visibleCards += 1;
+      });
+      var hideWhole = Boolean(lcfg.hideSection || (cards.length > 0 && visibleCards === 0));
+      leadSection.hidden = hideWhole;
+      leadSection.style.display = hideWhole ? 'none' : '';
+    }
   });
 })();
