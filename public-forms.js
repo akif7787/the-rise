@@ -106,6 +106,7 @@
     console.error('The Rise: newsroom store unavailable; public forms are disabled on this page.');
     return;
   }
+  RiseNewsroom.submitComment = function (p) { return submit('comment', p); };
   RiseNewsroom.submitArticle = function (p) { return submit('article', p); };
   RiseNewsroom.submitNomination = function (p) { return submit('nomination', p); };
   RiseNewsroom.submitAd = function (p) { return submit('inquiry', p); };

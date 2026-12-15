@@ -16,6 +16,18 @@
   },
   "routes": [
     {
+      "src": "^/news-sitemap\\.xml$",
+      "dest": "/api/news-sitemap"
+    },
+    {
+      "src": "^/sitemap\\.xml$",
+      "dest": "/api/sitemap"
+    },
+    {
+      "src": "^/feed\\.xml$",
+      "dest": "/api/feed"
+    },
+    {
       "src": "^/article(?:\\.html)?$",
       "dest": "/api/og-article"
     },
@@ -28,11 +40,52 @@
       "dest": "/newsroom-secret.html"
     },
     {
+      "src": "^/article/([a-z0-9-]+)/?$",
+      "dest": "/api/og-article?slug=$1"
+    },
+    {
+      "src": "^/story/([a-z0-9-]+)/?$",
+      "dest": "/api/og-story?slug=$1"
+    },
+    {
+      "src": "^/author/([a-zA-Z0-9_-]+)/?$",
+      "dest": "/author.html?id=$1"
+    },
+    {
       "handle": "filesystem"
     },
     {
       "src": "^/([a-zA-Z0-9_-]+)$",
       "dest": "/$1.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)\\.(js|css)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.(png|jpg|jpeg|webp|gif|svg|ico)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)\\.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
   ]
 }

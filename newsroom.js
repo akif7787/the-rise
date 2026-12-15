@@ -13,9 +13,9 @@
   var lockError = document.getElementById('nr-lock-error');
 
   var ROLE_TABS = {
-    Admin: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin', 'settings'],
-    Editor: ['insights', 'riseselect', 'articles', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin'],
-    Moderator: ['insights', 'articles', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin']
+    Admin: ['insights', 'riseselect', 'articles', 'comments', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin', 'settings'],
+    Editor: ['insights', 'riseselect', 'articles', 'comments', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin'],
+    Moderator: ['insights', 'articles', 'comments', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin']
   };
 
   var currentUser = null;
@@ -530,6 +530,9 @@
       panel.hidden = !match;
       panel.classList.toggle('active', match);
     });
+    /* Comments load lazily on first open (and refresh on every open), so a
+       missing article_comments table can never block dashboard sync. */
+    if (target === 'comments' && typeof loadComments === 'function') loadComments();
   }
 
   document.querySelectorAll('[data-nr-tab]').forEach(function (btn) {
@@ -2121,6 +2124,176 @@
       }));
     });
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Reader comments moderation                                          */
+  /*                                                                     */
+  /* Deliberately NOT routed through sbRest()/runAction(): sbRest only   */
+  /* queues operations for the newsroom_apply_changes RPC, whose table   */
+  /* whitelist does not include article_comments. Instead this uses the  */
+  /* same authenticated direct-REST pattern the queues use for reads     */
+  /* (sb.readAll / sb.restFetch with the session bearer token); Row      */
+  /* Level Security on article_comments is the real gate.                */
+  /*                                                                     */
+  /* Roles (mirrored in migrations/20261216_article_comments.sql):       */
+  /*   Admin / Editor - view, hide/show, edit text, delete               */
+  /*   Moderator      - view and hide/show only (like the article queue: */
+  /*                    moderators review, they do not edit/delete live  */
+  /*                    content)                                         */
+  /* ------------------------------------------------------------------ */
+  var commentsCache = null;      /* null = not loaded yet */
+  var commentsBusy = false;
+  var commentsEditingId = null;
+
+  function commentsMsg(text) {
+    var el = document.getElementById('nr-comments-msg');
+    if (el) el.textContent = text || '';
+  }
+  function commentsSetupError(err) {
+    var m = String((err && err.message) || err || '');
+    return (err && err.status === 404) ||
+      /article_comments|PGRST205|schema cache|relation .* does not exist|could not find the table/i.test(m);
+  }
+  function renderComments() {
+    var box = document.getElementById('nr-comments-list');
+    if (!box) return;
+    var pill = document.getElementById('nr-pill-comments');
+    if (pill && commentsCache) pill.textContent = String(commentsCache.length);
+    if (!commentsCache) { box.innerHTML = '<p class="nr-empty">Loading comments…</p>'; return; }
+    var q = ((document.getElementById('nr-comments-search') || {}).value || '').trim().toLowerCase();
+    var status = (document.getElementById('nr-comments-status') || {}).value || '';
+    var canEdit = roleOf() === 'Admin' || roleOf() === 'Editor';
+    var rows = commentsCache.filter(function (c) {
+      if (status && c.status !== status) return false;
+      if (!q) return true;
+      return [c.name, c.email, c.comment, c.target_title, c.target_id, c.target_type]
+        .join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+    if (!rows.length) {
+      box.innerHTML = '<p class="nr-empty">' + (commentsCache.length
+        ? 'No comments match this search / filter.'
+        : 'No reader comments yet.') + '</p>';
+      return;
+    }
+    box.innerHTML = rows.map(function (c) {
+      var hidden = c.status === 'hidden';
+      var target = (c.target_type === 'spotlight' ? 'Spotlight' : 'Article') +
+        (c.target_title ? ': ' + c.target_title : '') + ' (' + (c.target_id || '') + ')';
+      var body = commentsEditingId === c.id
+        ? '<textarea data-comment-edit-text="' + esc(c.id) + '" rows="4" maxlength="2000" ' +
+          'style="width:100%;margin:8px 0;" aria-label="Edit comment text">' + esc(c.comment) + '</textarea>' +
+          '<div class="nr-row-actions">' +
+          '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-comment-save="' + esc(c.id) + '">Save comment</button>' +
+          '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-comment-cancel="1">Cancel</button></div>'
+        : '<p style="margin:8px 0;white-space:pre-wrap;">' + esc(c.comment) + '</p>' +
+          '<div class="nr-row-actions">' +
+          '<button type="button" class="nr-btn ' + (hidden ? 'nr-btn-primary' : 'nr-btn-ghost') + ' nr-sm" data-comment-toggle="' + esc(c.id) + '">' +
+            (hidden ? 'Show on site' : 'Hide from site') + '</button>' +
+          (canEdit ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-comment-edit="' + esc(c.id) + '">Edit</button>' : '') +
+          (canEdit ? '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-comment-delete="' + esc(c.id) + '">Delete</button>' : '') +
+          '</div>';
+      return '<div class="nr-clean-row" style="align-items:flex-start;"><div style="flex:1;min-width:240px;">' +
+        '<strong>' + esc(c.name) + '</strong> <span class="nr-pill-soft">' + (hidden ? 'HIDDEN' : 'VISIBLE') + '</span><br>' +
+        '<small>' + esc(c.email) + ' · ' + esc(fmtDate(c.created_at)) + '<br>' + esc(target) + '</small>' +
+        body + '</div></div>';
+    }).join('');
+    box.querySelectorAll('[data-comment-toggle]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var c = commentsCache.find(function (x) { return x.id === b.getAttribute('data-comment-toggle'); });
+        if (c) commentAction('PATCH', c.id, { status: c.status === 'hidden' ? 'visible' : 'hidden' },
+          c.status === 'hidden' ? 'Comment is now visible on the site.' : 'Comment hidden from the site.');
+      });
+    });
+    box.querySelectorAll('[data-comment-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { commentsEditingId = b.getAttribute('data-comment-edit'); renderComments(); });
+    });
+    box.querySelectorAll('[data-comment-cancel]').forEach(function (b) {
+      b.addEventListener('click', function () { commentsEditingId = null; renderComments(); });
+    });
+    box.querySelectorAll('[data-comment-save]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-comment-save');
+        var ta = box.querySelector('[data-comment-edit-text="' + id + '"]');
+        var text = ta ? ta.value.trim() : '';
+        if (text.length < 2 || text.length > 2000) { commentsMsg('Comment must be between 2 and 2000 characters. Nothing was saved.'); return; }
+        commentAction('PATCH', id, { comment: text }, 'Comment updated.');
+      });
+    });
+    box.querySelectorAll('[data-comment-delete]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var c = commentsCache.find(function (x) { return x.id === b.getAttribute('data-comment-delete'); });
+        if (!c) return;
+        /* Permanent delete (no Recycle Bin for comments), so say so plainly
+           instead of reusing confirmDelete()'s "Move to Recycle Bin?" text. */
+        if (!window.confirm('Permanently delete this comment by ' + (c.name || 'a reader') + '?\n\n"' +
+            String(c.comment || '').slice(0, 200) + '"\n\nThis cannot be undone. Use Hide instead if you may want it back.')) return;
+        commentAction('DELETE', c.id, null, 'Comment permanently deleted.');
+      });
+    });
+  }
+
+  async function loadComments() {
+    var box = document.getElementById('nr-comments-list');
+    if (!box || commentsBusy) return;
+    var sb = sbReady();
+    if (!sb || !currentUser) return;
+    commentsBusy = true;
+    if (!commentsCache) renderComments();
+    try {
+      var tok = await sb.getAccessToken();
+      if (!tok) throw new Error('Please sign in again to load comments.');
+      var rows = await sb.readAll(
+        'article_comments?select=id,target_type,target_id,target_title,name,email,comment,status,created_at,updated_at&order=created_at.desc,id.asc', tok);
+      commentsCache = Array.isArray(rows) ? rows : [];
+      commentsMsg('');
+      renderComments();
+    } catch (err) {
+      /* Graceful setup state: the rest of the dashboard keeps working. */
+      commentsCache = commentsCache || [];
+      box.innerHTML = '<p class="nr-empty">' + (commentsSetupError(err)
+        ? 'Comments are not set up in the database yet. Run migrations/20261216_article_comments.sql manually in Supabase (after a backup), then press Refresh here. The rest of the dashboard is unaffected.'
+        : 'Comments could not load: ' + esc((err && err.message) || 'unknown error') + ' Press Refresh to try again.') + '</p>';
+      if (isAuthError(err)) commentsMsg('Your session may have expired. Sign in again, then press Refresh.');
+    } finally { commentsBusy = false; }
+  }
+
+  async function commentAction(method, id, body, successText) {
+    if (commentsBusy) return;
+    var sb = sbReady();
+    if (!sb || !currentUser) return;
+    commentsBusy = true;
+    commentsMsg('Saving…');
+    try {
+      var tok = await sb.getAccessToken();
+      if (!tok) throw new Error('Please sign in again.');
+      /* return=representation so a Row-Level-Security block (0 rows) is
+         reported honestly instead of looking like a successful save. */
+      var rows = await sb.restFetch('article_comments?id=eq.' + encodeURIComponent(id), {
+        method: method, token: tok, body: body === null ? undefined : body,
+        headers: { Prefer: 'return=representation' }
+      });
+      if (!Array.isArray(rows) || rows.length !== 1) {
+        throw new Error('Nothing was changed. Your role may not allow this, or the comment no longer exists.');
+      }
+      commentsEditingId = null;
+      if (typeof sb.announceContentChange === 'function') sb.announceContentChange();
+      commentsBusy = false;
+      await loadComments();
+      commentsMsg(successText);
+    } catch (err) {
+      commentsMsg('Not saved: ' + ((err && err.message) || 'please try again.'));
+      if (isAuthError(err)) commentsMsg('Not saved: your session has expired. Please sign in again.');
+    } finally { commentsBusy = false; }
+  }
+
+  ['nr-comments-search', 'nr-comments-status'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('input', renderComments);
+    if (el) el.addEventListener('change', renderComments);
+  });
+  var commentsRefreshBtn = document.getElementById('nr-comments-refresh');
+  if (commentsRefreshBtn) commentsRefreshBtn.addEventListener('click', loadComments);
+
 
   function renderAll() {
     if (transaction) { transaction.needsRender = true; return; }

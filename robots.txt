@@ -3,4 +3,8 @@ Allow: /
 Disallow: /newsroom-secret.html
 Disallow: /newsroom-secret
 
+User-agent: Googlebot-News
+Allow: /
+
 Sitemap: https://www.therisebd.com/sitemap.xml
+Sitemap: https://www.therisebd.com/news-sitemap.xml

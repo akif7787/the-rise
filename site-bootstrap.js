@@ -104,10 +104,10 @@ window.RisePlainText = function (value, maxLength) {
     initialPullAt = Date.now();
     initialPullOk = !(window.RiseCloudErrors || []).length;
     applyEarlyMaintenanceGate();
-    await loadScript('public-forms.js?v=20261215-final1');
-    await loadScript('script.js?v=20261215-final1');
-    await loadScript('publication.js?v=20261215-final1');
-    if (admin) { await loadScript('newsroom.js?v=20261215-final1'); await loadScript('photo-collage.js?v=20261215-final1'); }
+    await loadScript('public-forms.js?v=20261216-gnews1');
+    await loadScript('script.js?v=20261216-gnews1');
+    await loadScript('publication.js?v=20261216-gnews1');
+    if (admin) { await loadScript('newsroom.js?v=20261216-gnews1'); await loadScript('photo-collage.js?v=20261216-gnews1'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {

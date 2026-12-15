@@ -114,7 +114,7 @@
         state.cloudLoaded.news_articles = true;
         state.publishedArticles = results[0].value.map(function (r) {
           return {
-            id: r.id, topic: r.topic, badgeClass: r.badge_class || 'policy',
+            id: r.id, slug: r.slug || '', topic: r.topic, badgeClass: r.badge_class || 'policy',
             headline: r.headline, dek: r.dek, authorId: r.author_id || '',
             author: r.author, affiliation: r.affiliation || '',
             publishedAt: r.created_at, date: r.date_label, readTime: r.read_time || '5 min read',
@@ -135,7 +135,7 @@
           var galleryUrls = rawSources.filter(function (s) { return s && s.label === '__rise_gallery' && s.url; });
           var publicSources = rawSources.filter(function (s) { return s && s.label !== '__rise_cutout' && s.label !== '__rise_gallery'; });
           return {
-            id: r.id, isFeatured: !!r.is_featured, name: r.name, category: r.category, cats: r.cats || r.category,
+            id: r.id, slug: r.slug || '', isFeatured: !!r.is_featured, name: r.name, category: r.category, cats: r.cats || r.category,
             achievement: r.achievement, localImage: r.image_url || '',
             cutoutImage: cutoutEntry ? cutoutEntry.url : '',
             gallery: galleryUrls.map(function (g, idx) {

@@ -252,6 +252,7 @@
 
     var published = {
       id: item.id,
+      slug: slugify(item.headline).slice(0, 80),
       topic: item.topic || 'Policy & Society',
       badgeClass: topicToBadge(item.topic),
       headline: item.headline,
@@ -370,6 +371,7 @@
     var readMins = Math.max(2, Math.ceil(plainWords / 180));
     var art = {
       id: id,
+      slug: slugify(payload.headline).slice(0, 80),
       topic: payload.topic || 'Policy & Society',
       badgeClass: payload.badgeClass || topicToBadge(payload.topic),
       headline: payload.headline,
@@ -402,6 +404,7 @@
     var existing = state.publishedArticles.find(function (x) { return x.id === id; });
     var updated = Object.assign({}, existing || { id: id }, {
       id: id,
+      slug: (existing && existing.slug) || slugify(payload.headline).slice(0, 80),
       topic: payload.topic || (existing && existing.topic) || 'Policy & Society',
       badgeClass: payload.badgeClass || ((existing && existing.badgeClass === 'editorial') ? 'editorial' : topicToBadge(payload.topic || (existing && existing.topic))),
       headline: payload.headline,
@@ -454,6 +457,7 @@
       : [];
     var story = {
       id: id,
+      slug: (prior && prior.slug) || slugify(payload.name).slice(0, 80),
       name: payload.name,
       category: payload.category || 'Research',
       cats: (prior && payload.category && prior.category && payload.category !== prior.category) ? payload.category : (payload.cats || (prior && prior.cats) || payload.category || 'Research'),

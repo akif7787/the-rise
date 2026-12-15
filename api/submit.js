@@ -8,8 +8,10 @@ module.exports = async (req, res) => {
   try {
     const input = body(req), p = input.payload || {}, id = input.id;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')) throw httpError(400, 'Invalid submission ID.');
-    if (!['article','nomination','inquiry','newsletter'].includes(input.kind)) throw httpError(400, 'Invalid form.');
-    await rateLimit(req, 'submission', 20);
+    if (!['article','nomination','inquiry','newsletter','comment'].includes(input.kind)) throw httpError(400, 'Invalid form.');
+    /* Comments are the most spam-prone public form: tighter bucket. */
+    if (input.kind === 'comment') await rateLimit(req, 'comment', 10);
+    else await rateLimit(req, 'submission', 20);
     let table, data;
     const optional = (v, max) => text(v || '', max);
     if (input.kind === 'article') {
@@ -19,6 +21,20 @@ module.exports = async (req, res) => {
       if (!data.proof_link && !(input.files || []).some(f => f.purpose === 'proof')) throw httpError(400, 'Add a proof image or verification link.');
     } else if (input.kind === 'inquiry') {
       table = 'ad_inquiries'; data = { id, name: text(p.name, 200, true), company: optional(p.company, 500), slot: optional(p.slot, 200), message: text(p.message, 20000, true) };
+    } else if (input.kind === 'comment') {
+      /* Reader comment on an article/spotlight. Contract:
+         payload = { targetType: 'article'|'spotlight', targetId, targetTitle?,
+                     name, email, comment }  (snake_case aliases accepted).
+         status is forced to 'visible' server-side — a client-supplied
+         status is ignored; moderation happens in the dashboard. Email is
+         stored for moderation only and is never exposed publicly
+         (see migrations/20261216_article_comments.sql). */
+      const targetType = p.targetType || p.target_type;
+      if (!['article', 'spotlight'].includes(targetType)) throw httpError(400, 'Invalid comment target.');
+      table = 'article_comments';
+      data = { id, target_type: targetType, target_id: text(p.targetId || p.target_id, 200, true), target_title: optional(p.targetTitle || p.target_title, 500) || null, name: text(p.name, 80, true), email: email(p.email), comment: text(p.comment, 2000, true), status: 'visible' };
+      if (data.name.length < 2) throw httpError(400, 'Please enter your name.');
+      if (data.comment.length < 2) throw httpError(400, 'Please write a slightly longer comment.');
     } else {
       table = 'newsletter_subscribers'; const topics = Array.isArray(p.topics) && p.topics.length ? p.topics : ['Latest Stories'];
       if (topics.length > 4 || topics.some(t => !['Latest Stories','Youth Stars','Tech Recap','Op-Ed'].includes(t))) throw httpError(400, 'Invalid newsletter topics.');
@@ -43,7 +59,7 @@ module.exports = async (req, res) => {
     if (['article','nomination'].includes(input.kind)) data.attachments = attachments;
     await request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
     let notificationSent = false;
-    try { notificationSent = await require('./send-email').notifySubmission(input.kind, data); } catch (_) {}
+    if (input.kind !== 'comment') { try { notificationSent = await require('./send-email').notifySubmission(input.kind, data); } catch (_) {} }
     return res.status(201).json({ ok: true, id, notificationSent, warning: !notificationSent && (input.kind === 'newsletter' || data.slot === 'General Contact Message') ? 'Saved to the Newsroom. The email notification could not be sent.' : undefined });
   } catch (err) {
     // Uploaded evidence is retained on an ambiguous database timeout so retries cannot erase a committed submission.
