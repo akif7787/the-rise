@@ -2547,9 +2547,16 @@ html body #main section#our-values.our-values-section {
   }
 }
 
-/* Global 1-click Hide All Ad Placements toggle from Admin Dashboard */
+/* Global 1-click Hide All Ad Placements toggle from Admin Dashboard.
+   The long selectors intentionally outrank publication.css house-ad rules.
+   display:none removes the box from layout, so neighbouring sections reflow
+   and fill the space instead of leaving an empty gap. */
 html.rise-ads-hidden body #main .ad-slot,
 html.rise-ads-hidden body #main .ad-row,
+html.rise-ads-hidden body #main .ad-slot.ad-rental:not([data-cloud-ad]):not([data-direct-ad]),
+html.rise-ads-hidden body #main [data-ad-placement],
+html.rise-ads-hidden body #main [data-article-sidebar-ad],
+html.rise-ads-hidden body #main [data-articles-ad],
 html.rise-ads-hidden body .ad-slot,
 html.rise-ads-hidden body .ad-row,
 html.rise-ads-hidden .ad-slot,
@@ -2558,8 +2565,31 @@ html.rise-ads-hidden .ad-fullrow,
 html.rise-ads-hidden .ad-leaderboard,
 html.rise-ads-hidden .ad-rental,
 html.rise-ads-hidden .ad-box,
-html.rise-ads-hidden .ad-skyscraper {
+html.rise-ads-hidden .ad-skyscraper,
+html.rise-ads-hidden .story-inline-ad,
+html.rise-ads-hidden .story-bottom-ad,
+html.rise-ads-hidden .story-sidebar-ad,
+html.rise-ads-hidden #nr-lower-ad-slot {
   display: none !important;
+  margin: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+
+/* FAQ reserves a third column only while a campaign is present. When ads are
+   hidden, collapse back to two columns so the FAQ list fills the full width. */
+html.rise-ads-hidden body #main section#faq .faq-with-ad,
+html.rise-ads-hidden body #main section#faq .faq-with-ad:has(.ad-skyscraper .ad-camp-row) {
+  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr) !important;
+  gap: 56px !important;
+}
+@media (max-width: 960px) {
+  html.rise-ads-hidden body #main section#faq .faq-with-ad,
+  html.rise-ads-hidden body #main section#faq .faq-with-ad:has(.ad-skyscraper .ad-camp-row) {
+    grid-template-columns: 1fr !important;
+    gap: 28px !important;
+  }
 }
 
 @media (max-width: 720px) {

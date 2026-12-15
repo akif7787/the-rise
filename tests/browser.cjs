@@ -515,6 +515,9 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   await t.page.locator('#nr-maint-date').fill('2026-12-25');
   await t.page.locator('#nr-maintenance-form button[type="submit"]').click();
   await t.page.waitForFunction(()=>(document.getElementById('nr-maint-msg').textContent||'').includes('ON'));
+  const maintOps=t.requests.filter(r=>r.table==='newsroom_apply_changes').flatMap(r=>JSON.parse(r.body).operations);
+  assert.ok(maintOps.some(op=>op.table==='site_settings'&&op.data?.key==='maintenanceMode'&&op.data?.value?.enabled===true));
+  assert.ok(maintOps.some(op=>op.table==='site_settings'&&op.data?.key==='partnershipConfig'&&op.data?.value?.maintenanceMode?.enabled===true));
 
   // Reload Admin dashboard and verify checkbox & date persist from Supabase site_settings
   await t.goto('newsroom-secret.html');
@@ -523,6 +526,9 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.equal(await t.page.locator('#nr-maint-enabled').isChecked(),true,'maintenance checkbox must stay checked after reload');
   assert.equal(await t.page.locator('#nr-maint-date').inputValue(),'2026-12-25');
 
+  // Simulate the live RLS whitelist before the 20261215 migration is applied:
+  // anonymous visitors cannot read maintenanceMode, only partnershipConfig.
+  mRows.site_settings=(mRows.site_settings||[]).filter(row=>row.key!=='maintenanceMode');
   // Public visitor opens index.html -> ONLY Under Construction overlay visible, header/main/footer hidden
   const pub=await t.context.newPage();
   await pub.goto('https://rise.test/index.html');
@@ -538,11 +544,28 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
   assert.equal(view.footerDisplay,'none');
   assert.ok(view.overlayText.includes('UNDER CONSTRUCTION'));
   assert.ok(view.overlayText.includes('December 25, 2026'));
+  for(const file of ['article.html?id='+art.id,'spotlights.html','epaper.html']){
+    await pub.goto('https://rise.test/'+file);
+    await pub.waitForFunction(()=>window.__RiseReady===true&&document.documentElement.classList.contains('rise-maint-active'));
+    assert.ok(await pub.locator('#rise-maintenance-overlay').isVisible(),file+' must show maintenance overlay');
+  }
+  // Signed-in admin browser bypasses the gate so work can continue.
+  await pub.evaluate(()=>localStorage.setItem('sb-test-auth-token','test-session'));
+  await pub.goto('https://rise.test/index.html');
+  await pub.waitForFunction(()=>window.__RiseReady===true);
+  assert.equal(await pub.evaluate(()=>document.documentElement.classList.contains('rise-maint-active')),false);
+  await pub.evaluate(()=>localStorage.removeItem('sb-test-auth-token'));
 
   // Turn Maintenance Mode OFF and verify public site restores
   await t.page.locator('#nr-maint-enabled').uncheck();
   await t.page.locator('#nr-maintenance-form button[type="submit"]').click();
   await t.page.waitForFunction(()=>(document.getElementById('nr-maint-msg').textContent||'').includes('OFF'));
+  mRows.site_settings=(mRows.site_settings||[]).filter(row=>row.key!=='maintenanceMode');
+  await pub.reload();
+  await pub.waitForFunction(()=>window.__RiseReady===true);
+  assert.equal(await pub.evaluate(()=>document.documentElement.classList.contains('rise-maint-active')),false);
+  // Enabled with a past date auto-opens without another admin save.
+  mRows.site_settings=[{key:'partnershipConfig',value:{maintenanceMode:{enabled:true,launchDate:'2020-01-01',headline:'',message:''}}}];
   await pub.reload();
   await pub.waitForFunction(()=>window.__RiseReady===true);
   assert.equal(await pub.evaluate(()=>document.documentElement.classList.contains('rise-maint-active')),false);
@@ -551,26 +574,53 @@ const story={id:'audit-cloud-story',name:'AUDIT CLOUD PERSON',headline:'AUDIT CL
  }
  console.log('PASS: Admin Maintenance Mode persists across reload, blocks all public pages, and restores when turned OFF');
  {
-  const rows = { news_articles: [art], spotlights: [story] };
-  const t = await setup({ admin: true, rows });
+  const rows = {
+    news_articles: [art],
+    spotlights: [story],
+    ad_campaigns: [
+      {id:'hide-faq-ad',name:'FAQ ad',advertiser:'Partner',title:'FAQ campaign',targets:['home_sidebar'],status:'active',href:'https://example.invalid'},
+      {id:'hide-article-ad',name:'Article ad',advertiser:'Partner',title:'Article campaign',targets:['article_inline_1'],status:'active',href:'https://example.invalid'}
+    ]
+  };
+  const t = await setup({ admin: true, rows, width: 1280 });
   await t.goto('newsroom-secret.html');
   await t.page.locator('[data-nr-tab="ads"]').first().click();
   await t.page.locator('#nr-hide-ads-btn').click();
   await t.page.waitForFunction(() => document.getElementById('nr-hide-ads-status')?.textContent === 'Hidden Across Site');
+  const hideOps = t.requests.filter(r => r.table === 'newsroom_apply_changes').flatMap(r => JSON.parse(r.body).operations);
+  assert.ok(hideOps.some(op => op.table === 'site_settings' && op.data?.key === 'hideAdPlacements' && op.data?.value === true));
+  assert.ok(hideOps.some(op => op.table === 'site_settings' && op.data?.key === 'partnershipConfig' && op.data?.value?.hideAdPlacements === true));
+  // Simulate the live RLS whitelist before the 20261215 migration is applied:
+  // anonymous visitors cannot read the dedicated key, only partnershipConfig.
+  rows.site_settings = (rows.site_settings || []).filter(row => row.key !== 'hideAdPlacements');
   const viewer = await t.context.newPage();
+  const visibleAds = () => viewer.evaluate(() => Array.from(document.querySelectorAll('.ad-slot, .ad-row, [data-ad-placement], [data-article-sidebar-ad]')).filter(el => {
+    const style = getComputedStyle(el); const rect = el.getBoundingClientRect();
+    return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0;
+  }).length);
+  for (const file of ['index.html', 'article.html?id=' + art.id, 'story.html?id=' + story.id, 'spotlights.html', 'articles.html', 'categories.html']) {
+    await viewer.goto('https://rise.test/' + file);
+    await viewer.waitForFunction(() => window.__RiseReady === true);
+    assert.ok(await viewer.evaluate(() => document.documentElement.classList.contains('rise-ads-hidden')), file + ' must receive hide state');
+    assert.equal(await visibleAds(), 0, file + ' must show no ad placements while hidden');
+    assert.ok(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), file + ' must not overflow while hidden');
+  }
   await viewer.goto('https://rise.test/index.html');
   await viewer.waitForFunction(() => window.__RiseReady === true);
-  assert.ok(await viewer.evaluate(() => document.documentElement.classList.contains('rise-ads-hidden')));
-  assert.equal(await viewer.evaluate(() => Array.from(document.querySelectorAll('.ad-slot, .ad-row')).filter(el => getComputedStyle(el).display !== 'none').length), 0);
+  assert.equal(await viewer.evaluate(() => getComputedStyle(document.querySelector('#faq .faq-with-ad')).gridTemplateColumns.split(' ').length), 2, 'FAQ must collapse the hidden ad column');
   await t.page.locator('#nr-hide-ads-btn').click();
   await t.page.waitForFunction(() => document.getElementById('nr-hide-ads-status')?.textContent === 'Visible on Website');
+  rows.site_settings = (rows.site_settings || []).filter(row => row.key !== 'hideAdPlacements');
   await viewer.reload();
   await viewer.waitForFunction(() => window.__RiseReady === true);
   assert.ok(await viewer.evaluate(() => !document.documentElement.classList.contains('rise-ads-hidden')));
-  assert.ok((await viewer.evaluate(() => Array.from(document.querySelectorAll('.ad-slot')).filter(el => getComputedStyle(el).display !== 'none').length)) >= 1);
+  assert.ok((await visibleAds()) >= 1, 'homepage placements must return after unhide');
+  await viewer.goto('https://rise.test/article.html?id=' + art.id);
+  await viewer.waitForFunction(() => window.__RiseReady === true);
+  assert.ok((await visibleAds()) >= 1, 'active article campaign must return after unhide');
+  assert.deepEqual(t.errors, []);
   await t.context.close();
  }
- console.log('PASS: Admin 1-click Hide All Ad Placements hides all ad boxes across site and restores cleanly');
-
+ console.log('PASS: Admin Hide All Ad Placements reaches public visitors, collapses layout gaps, and restores on unhide');
  } finally { await browser.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1});

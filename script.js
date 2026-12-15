@@ -4305,13 +4305,50 @@ window.addEventListener('rise:cloud-synced', function () {
       var params = new URLSearchParams(location.search);
       var forcePreview = params.get('maintenance') === '1';
       var isLocalDesktop = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-      var m = st.maintenanceMode || {};
-      var shouldBlock = forcePreview || (Boolean(m.enabled) && !isLocalDesktop);
+      var fallback = st.partnershipConfig && st.partnershipConfig.maintenanceMode;
+      var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, fallback || {}, st.maintenanceMode || {});
+      var dhakaToday = '';
+      try {
+        dhakaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (_) { dhakaToday = new Date().toISOString().slice(0, 10); }
+      // A chosen date is inclusive in Asia/Dhaka: maintenance stays on
+      // through that date and the site opens automatically the next day.
+      var dateStillActive = !m.launchDate || m.launchDate >= dhakaToday;
+      var hasAdminSession = false;
+      try {
+        hasAdminSession = Object.keys(localStorage).some(function (key) {
+          return /^sb-.*-auth-token$/.test(key) && Boolean(localStorage.getItem(key));
+        });
+      } catch (_) {}
+      var shouldBlock = forcePreview || (Boolean(m.enabled) && dateStillActive && !isLocalDesktop && !hasAdminSession);
       var existing = document.getElementById('rise-maintenance-overlay');
+      if (window.__riseMaintenanceTimer) {
+        clearTimeout(window.__riseMaintenanceTimer);
+        window.__riseMaintenanceTimer = null;
+      }
       if (!shouldBlock) {
         if (existing) existing.remove();
+        var criticalOff = document.getElementById('rise-maintenance-critical');
+        if (criticalOff) criticalOff.remove();
         document.documentElement.classList.remove('rise-maint-active');
         return;
+      }
+      if (m.launchDate && dateStillActive) {
+        var expiry = new Date(m.launchDate + 'T00:00:00+06:00').getTime() + 24 * 60 * 60 * 1000;
+        var delay = expiry - Date.now() + 1000;
+        if (delay > 0 && delay <= 2147483647) {
+          window.__riseMaintenanceTimer = setTimeout(function () { renderTail(); }, delay);
+        }
+      }
+      // Critical rules also cover pages without redesign-theme.css (epaper).
+      if (!document.getElementById('rise-maintenance-critical')) {
+        var critical = document.createElement('style');
+        critical.id = 'rise-maintenance-critical';
+        critical.textContent =
+          'html.rise-maint-active,html.rise-maint-active body{overflow:hidden!important}' +
+          'html.rise-maint-active body>*:not(#rise-maintenance-overlay){display:none!important}' +
+          '#rise-maintenance-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow-y:auto;background:linear-gradient(155deg,#FAF8F5 0%,#FFF2E8 55%,#FFE4D1 100%)}';
+        document.head.appendChild(critical);
       }
       if (!existing) {
         existing = document.createElement('div');
@@ -4338,7 +4375,7 @@ window.addEventListener('rise:cloud-synced', function () {
           '<span class="rise-maint-pill">UNDER CONSTRUCTION · MAINTENANCE</span>' +
           '<h1>' + headline.replace(/</g, '&lt;') + '</h1>' +
           '<p class="rise-maint-lead">' + bodyMsg.replace(/</g, '&lt;') + '</p>' +
-          (dateStr ? '<div class="rise-maint-date-box"><span>EXPECTED PUBLISH DATE</span><strong>' + dateStr.replace(/</g, '&lt;') + '</strong></div>' : '') +
+          (dateStr ? '<div class="rise-maint-date-box"><span>UNDER MAINTENANCE UNTIL</span><strong>' + dateStr.replace(/</g, '&lt;') + '</strong></div>' : '') +
           '<div class="rise-maint-about">' +
             '<h2>About The Rise</h2>' +
             '<p>The Rise is an independent, Bangladesh-first digital magazine celebrating achievers, researchers, innovators, and changemakers. Every story is verified against primary proof—rooted in Bangladesh, open to the world.</p>' +
@@ -4574,17 +4611,25 @@ window.addEventListener('rise:cloud-synced', function () {
       leadSection.hidden = hideWhole;
       leadSection.style.display = hideWhole ? 'none' : '';
     }
-    var hideAds = Boolean(st && st.hideAdPlacements) && window.RisePagePath() !== 'newsroom-secret.html';
+    var hideAds = Boolean(st && (st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements)))
+      && window.RisePagePath() !== 'newsroom-secret.html';
     document.documentElement.classList.toggle('rise-ads-hidden', hideAds);
-    document.querySelectorAll('.ad-slot, .ad-row').forEach(function (el) {
+    document.querySelectorAll(
+      '.ad-slot, .ad-row, [data-ad-placement], [data-article-sidebar-ad], [data-articles-ad], ' +
+      '.story-inline-ad, .story-bottom-ad, .story-sidebar-ad, #nr-lower-ad-slot'
+    ).forEach(function (el) {
       if (hideAds) {
         el.setAttribute('data-rise-ad-hidden', '1');
         el.hidden = true;
         el.style.setProperty('display', 'none', 'important');
       } else if (el.getAttribute('data-rise-ad-hidden') === '1') {
         el.removeAttribute('data-rise-ad-hidden');
-        el.hidden = false;
         el.style.removeProperty('display');
+        // Managed article/story slots stay hidden while they have no active
+        // campaign content; unhiding must not reveal an empty box.
+        var isManagedSlot = el.hasAttribute('data-ad-placement') || el.hasAttribute('data-article-sidebar-ad');
+        var hasContent = el.childElementCount > 0 || (el.textContent || '').trim().length > 0;
+        el.hidden = isManagedSlot && !hasContent;
       }
     });
     if (typeof window.__RiseRefreshReveals === 'function') window.__RiseRefreshReveals();

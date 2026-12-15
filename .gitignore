@@ -6,6 +6,5 @@ node_modules/
 .env.local
 .env.*.local
 test-results/
-backup-before-adsense-seo-*/
+backup-before-*/
 ads.txt.template
-backup-before-redesign-*/

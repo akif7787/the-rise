@@ -2952,9 +2952,17 @@
     });
   }
 
+  function maintenanceDhakaToday() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (_) {
+      return new Date().toISOString().slice(0, 10);
+    }
+  }
   function syncMaintenanceForm() {
     var st = nr.load();
-    var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, st.maintenanceMode || {});
+    var fallback = st.partnershipConfig && st.partnershipConfig.maintenanceMode;
+    var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, fallback || {}, st.maintenanceMode || {});
     var enEl = document.getElementById('nr-maint-enabled');
     var dtEl = document.getElementById('nr-maint-date');
     var hdEl = document.getElementById('nr-maint-headline');
@@ -2965,9 +2973,12 @@
     if (hdEl) hdEl.value = m.headline || '';
     if (msEl) msEl.value = m.message || '';
     if (pill) {
-      pill.textContent = m.enabled ? 'ON (Under Construction)' : 'OFF (Site Live)';
-      pill.style.background = m.enabled ? '#FFE7DC' : '';
-      pill.style.color = m.enabled ? '#C92905' : '';
+      var datePassed = Boolean(m.enabled && m.launchDate && m.launchDate < maintenanceDhakaToday());
+      pill.textContent = datePassed
+        ? 'OFF (Date Passed — Site Live)'
+        : (m.enabled ? 'ON (Under Construction)' : 'OFF (Site Live)');
+      pill.style.background = m.enabled && !datePassed ? '#FFE7DC' : '';
+      pill.style.color = m.enabled && !datePassed ? '#C92905' : '';
     }
   }
   syncMaintenanceForm();
@@ -2981,14 +2992,23 @@
     };
     var cur = nr.load();
     cur.maintenanceMode = payload;
+    cur.partnershipConfig = Object.assign({}, cur.partnershipConfig || {}, {
+      maintenanceMode: payload
+    });
     nr.save(cur);
     sbSaveSetting('maintenanceMode', payload);
+    // partnershipConfig is already readable by public visitors. Saving the
+    // same payload there makes maintenance mode work even before the
+    // dedicated maintenanceMode key is added to the public-read RLS policy.
+    sbSaveSetting('partnershipConfig', cur.partnershipConfig);
     syncMaintenanceForm();
     afterCommit(function () {
       var msg = document.getElementById('nr-maint-msg');
       if (msg) {
         if (!currentUser) {
           msg.textContent = 'Saved locally only — sign in with your Newsroom Supabase account to apply on therisebd.com.';
+        } else if (payload.enabled && payload.launchDate && payload.launchDate < maintenanceDhakaToday()) {
+          msg.textContent = 'That date has already passed in Asia/Dhaka, so the website stays live. Choose a future date to turn maintenance on.';
         } else {
           msg.textContent = payload.enabled
             ? 'Under Construction mode is now ON for live visitors!'
@@ -3073,7 +3093,7 @@
 
   function renderHideAdsControl() {
     var st = nr.load();
-    var hidden = !!st.hideAdPlacements;
+    var hidden = !!(st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements));
     var btn = document.getElementById('nr-hide-ads-btn');
     var chk = document.getElementById('nr-hide-ads-toggle');
     var pill = document.getElementById('nr-hide-ads-status');
@@ -3088,8 +3108,15 @@
   function setHideAdsState(nextHidden) {
     var cur = nr.load();
     cur.hideAdPlacements = !!nextHidden;
+    cur.partnershipConfig = Object.assign({}, cur.partnershipConfig || {}, {
+      hideAdPlacements: cur.hideAdPlacements
+    });
     nr.save(cur);
     sbSaveSetting('hideAdPlacements', cur.hideAdPlacements);
+    // partnershipConfig is already readable by public visitors. Saving the
+    // same flag there makes hide/unhide work even before the dedicated
+    // hideAdPlacements key is added to the public-read RLS policy.
+    sbSaveSetting('partnershipConfig', cur.partnershipConfig);
     renderHideAdsControl();
     afterCommit(function () {
       var msgEl = document.getElementById('nr-hide-ads-msg');
@@ -3107,7 +3134,8 @@
   var hideAdsBtn = document.getElementById('nr-hide-ads-btn');
   if (hideAdsBtn) {
     hideAdsBtn.addEventListener('click', guarded(function () {
-      setHideAdsState(!nr.load().hideAdPlacements);
+      var st = nr.load();
+      setHideAdsState(!(st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements)));
     }));
   }
   var hideAdsChk = document.getElementById('nr-hide-ads-toggle');

@@ -37,12 +37,62 @@ window.RisePlainText = function (value, maxLength) {
       document.body.prepend(el);
     }
   }
+  function applyEarlyMaintenanceGate() {
+    if (admin || /newsroom-secret/i.test(location.pathname) || !window.RiseNewsroom) return;
+    var st = window.RiseNewsroom.load() || {};
+    var fallback = st.partnershipConfig && st.partnershipConfig.maintenanceMode;
+    var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, fallback || {}, st.maintenanceMode || {});
+    var params = new URLSearchParams(location.search);
+    var forcePreview = params.get('maintenance') === '1';
+    var isLocal = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    var dhakaToday = '';
+    try {
+      dhakaToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (_) { dhakaToday = new Date().toISOString().slice(0, 10); }
+    var dateStillActive = !m.launchDate || m.launchDate >= dhakaToday;
+    var hasAdminSession = false;
+    try {
+      hasAdminSession = Object.keys(localStorage).some(function (key) {
+        return /^sb-.*-auth-token$/.test(key) && Boolean(localStorage.getItem(key));
+      });
+    } catch (_) {}
+    var shouldBlock = forcePreview || (Boolean(m.enabled) && dateStillActive && !isLocal && !hasAdminSession);
+    var existing = document.getElementById('rise-maintenance-overlay');
+    if (!shouldBlock) {
+      if (existing && existing.dataset.earlyMaintenance === '1') existing.remove();
+      document.documentElement.classList.remove('rise-maint-active');
+      return;
+    }
+    if (!document.getElementById('rise-maintenance-critical')) {
+      var critical = document.createElement('style');
+      critical.id = 'rise-maintenance-critical';
+      critical.textContent =
+        'html.rise-maint-active,html.rise-maint-active body{overflow:hidden!important}' +
+        'html.rise-maint-active body>*:not(#rise-maintenance-overlay){display:none!important}' +
+        '#rise-maintenance-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:24px;overflow-y:auto;background:linear-gradient(155deg,#FAF8F5 0%,#FFF2E8 55%,#FFE4D1 100%);font-family:system-ui,sans-serif;text-align:center}';
+      document.head.appendChild(critical);
+    }
+    if (!existing) {
+      existing = document.createElement('div');
+      existing.id = 'rise-maintenance-overlay';
+      existing.className = 'rise-maint-overlay';
+      existing.dataset.earlyMaintenance = '1';
+      existing.setAttribute('role', 'dialog');
+      existing.setAttribute('aria-modal', 'true');
+      existing.setAttribute('aria-label', 'Website Under Construction');
+      existing.innerHTML = '<div class="rise-maint-card"><span class="rise-maint-pill">UNDER CONSTRUCTION · MAINTENANCE</span><h1>Website is Under Construction.</h1><p class="rise-maint-lead">We are currently upgrading The Rise. Please check back soon.</p></div>';
+      document.body.appendChild(existing);
+    }
+    document.documentElement.classList.add('rise-maint-active');
+  }
   try {
+    applyEarlyMaintenanceGate();
     await RiseSupabase.pullPublicContent();
+    applyEarlyMaintenanceGate();
     await loadScript('public-forms.js?v=20261215-live2');
-    await loadScript('script.js?v=20261215-live3');
+    await loadScript('script.js?v=20261215-maintenance1');
     await loadScript('publication.js?v=20261215-live2');
-    if (admin) { await loadScript('newsroom.js?v=20261215-live2'); await loadScript('photo-collage.js?v=20261215-live2'); }
+    if (admin) { await loadScript('newsroom.js?v=20261215-maintenance1'); await loadScript('photo-collage.js?v=20261215-live2'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {

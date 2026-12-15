@@ -45,7 +45,7 @@ create policy "Newsroom can manage ad campaigns" on public.ad_campaigns for all 
 create policy "Public can view active ad campaigns" on public.ad_campaigns for select to anon, authenticated
  using (status = 'active');
 create policy "Public can read site settings" on public.site_settings for select to anon, authenticated
- using (key in ('socialLinks','popup','tickerItems','customSections','riseSelectIds','partnershipConfig','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds'));
+ using (key in ('socialLinks','popup','tickerItems','customSections','riseSelectIds','partnershipConfig','hideAdPlacements','aboutLeadershipConfig','articleCategories','maintenanceMode','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds'));
 create policy "Newsroom can update site settings" on public.site_settings for all to authenticated
  using (public.newsroom_role() = 'Admin' or (public.newsroom_role() = 'Editor' and key in ('riseSelectIds','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds')))
  with check (key <> 'recycleBin' and (public.newsroom_role() = 'Admin' or (public.newsroom_role() = 'Editor' and key in ('riseSelectIds','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds'))));

@@ -145,23 +145,55 @@
         state.cloudLoaded.site_settings = true;
         ['tickerItems','customSections','riseSelectIds','jobCirculars','ambassadorCirculars','deletedArticleIds','deletedStoryIds','deletedAuthorIds'].forEach(function (key) { state[key] = []; });
         state.popup = null;
+        state.hideAdPlacements = false;
+        state.maintenanceMode = { enabled: false, launchDate: '', headline: '', message: '' };
+        var directHideAdPlacements = null;
+        var partnershipHideAdPlacements = null;
+        var directMaintenanceMode = null;
+        var partnershipMaintenanceMode = null;
         results[4].value.forEach(function (row) {
           if (row.key === 'socialLinks' && row.value) state.socialLinks = row.value;
           if (row.key === 'popup') state.popup = row.value;
           if (row.key === 'tickerItems' && Array.isArray(row.value)) state.tickerItems = row.value;
           if (row.key === 'customSections' && Array.isArray(row.value)) state.customSections = row.value;
           if (row.key === 'riseSelectIds' && Array.isArray(row.value)) state.riseSelectIds = row.value;
-          if (row.key === 'partnershipConfig' && row.value) state.partnershipConfig = row.value;
+          if (row.key === 'partnershipConfig' && row.value) {
+            state.partnershipConfig = row.value;
+            if (Object.prototype.hasOwnProperty.call(row.value, 'hideAdPlacements')) {
+              partnershipHideAdPlacements = !!row.value.hideAdPlacements;
+            }
+            if (row.value.maintenanceMode && typeof row.value.maintenanceMode === 'object') {
+              partnershipMaintenanceMode = row.value.maintenanceMode;
+            }
+          }
           if (row.key === 'aboutLeadershipConfig' && row.value) state.aboutLeadershipConfig = row.value;
-          if (row.key === 'hideAdPlacements') state.hideAdPlacements = !!row.value;
+          if (row.key === 'hideAdPlacements') directHideAdPlacements = !!row.value;
           if (row.key === 'articleCategories' && Array.isArray(row.value)) state.articleCategories = row.value;
-          if (row.key === 'maintenanceMode' && row.value) state.maintenanceMode = row.value;
+          if (row.key === 'maintenanceMode' && row.value && typeof row.value === 'object') directMaintenanceMode = row.value;
           if (row.key === 'deletedAuthorIds' && Array.isArray(row.value)) state.deletedAuthorIds = row.value;
           if (row.key === 'jobCirculars' && Array.isArray(row.value)) state.jobCirculars = row.value;
           if (row.key === 'ambassadorCirculars' && Array.isArray(row.value)) state.ambassadorCirculars = row.value;
           if (row.key === 'deletedArticleIds' && Array.isArray(row.value)) state.deletedArticleIds = row.value;
           if (row.key === 'deletedStoryIds' && Array.isArray(row.value)) state.deletedStoryIds = row.value;
         });
+        // The dedicated key is canonical once its public-read policy is applied.
+        // partnershipConfig is already public-readable, so it carries the same
+        // flag as a fallback and keeps the admin toggle working before then.
+        state.hideAdPlacements = directHideAdPlacements !== null
+          ? directHideAdPlacements
+          : !!partnershipHideAdPlacements;
+        // Same fallback for maintenance mode: the dedicated key was missing
+        // from the public-read RLS whitelist, so visitors never received it.
+        state.maintenanceMode = Object.assign(
+          { enabled: false, launchDate: '', headline: '', message: '' },
+          directMaintenanceMode || partnershipMaintenanceMode || {}
+        );
+        if (state.partnershipConfig && typeof state.partnershipConfig === 'object') {
+          state.partnershipConfig = Object.assign({}, state.partnershipConfig, {
+            hideAdPlacements: state.hideAdPlacements,
+            maintenanceMode: state.maintenanceMode
+          });
+        }
         changed = true;
       }
 
