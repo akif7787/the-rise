@@ -19,6 +19,41 @@
   };
 
   var currentUser = null;
+  var firstSyncDone = false;
+  var syncRevision = null;
+  function roleOf() { return currentUser ? currentUser.role : ''; }
+  function canRestoreKind(kind) {
+    var role = roleOf();
+    if (role === 'Admin') return true;
+    if (['adCampaign', 'teamMember', 'customSection', 'collab'].indexOf(kind) !== -1) return false;
+    if (['article', 'story', 'author', 'jobCircular', 'ambassadorCircular'].indexOf(kind) !== -1) return role === 'Editor';
+    return !!role;
+  }
+  function gateButton(btn, allowed, note) {
+    if (!btn) return;
+    btn.disabled = !allowed;
+    if (!allowed) btn.title = note; else if (btn.title === note) btn.removeAttribute('title');
+  }
+  function applyRoleGating() {
+    if (!currentUser) return;
+    var isAdmin = roleOf() === 'Admin';
+    var canCirculars = roleOf() === 'Admin' || roleOf() === 'Editor';
+    gateButton(document.getElementById('nr-job-submit-btn'), canCirculars, 'Only Admins and Editors can save recruitment circulars.');
+    gateButton(document.getElementById('nr-amb-submit-btn'), canCirculars, 'Only Admins and Editors can save recruitment circulars.');
+    gateButton(document.getElementById('nr-empty-bin-btn'), isAdmin, 'Only Admins can permanently empty the Recycle Bin.');
+    document.querySelectorAll('[data-edit-job],[data-del-job],[data-edit-amb],[data-del-amb]').forEach(function (b) {
+      gateButton(b, canCirculars, 'Only Admins and Editors can save recruitment circulars.');
+    });
+    document.querySelectorAll('[data-bin-restore]').forEach(function (b) {
+      gateButton(b, canRestoreKind(b.getAttribute('data-bin-kind')), 'Your role cannot restore this item type. Ask an Admin.');
+    });
+    document.querySelectorAll('[data-bin-purge]').forEach(function (b) {
+      gateButton(b, isAdmin, 'Only Admins can permanently delete Recycle Bin items.');
+    });
+  }
+  function isAuthError(err) {
+    return !!err && (err.status === 401 || /jwt|access token|session (has )?expired|sign in again|unauthorized|not authenticated/i.test(String(err.message || err)));
+  }
 
   function applyRolePermissions(user) {
     currentUser = user;
@@ -45,6 +80,7 @@
     if (directArt) directArt.closest('.nr-panel').style.display = isMod ? 'none' : '';
     if (directEd) directEd.closest('.nr-panel').style.display = isMod ? 'none' : '';
     if (directSpot) directSpot.closest('.nr-panel').style.display = isMod ? 'none' : '';
+    applyRoleGating();
   }
 
   function sbReady() {
@@ -61,6 +97,11 @@
   async function runAction(callback, target, event) {
     if (transaction) { if (event) event.preventDefault(); return; }
     if (!currentUser) return callback.call(target, event);
+    if (!firstSyncDone) {
+      if (event) event.preventDefault();
+      showActionError(new Error('Newsroom data has not finished syncing yet. Wait for sync to succeed (or use Force Sync) before editing.'));
+      return;
+    }
     var before = { articles: JSON.parse(JSON.stringify(newsArticles)), stories: JSON.parse(JSON.stringify(stories)), authors: JSON.parse(JSON.stringify(newsAuthors)) };
     var originalState = JSON.stringify(nr.load());
     nr.beginDraft();
@@ -70,6 +111,14 @@
     try {
       await callback.call(target, event);
       var tx = transaction;
+      if (tx.operations.length && syncRevision !== null && sbReady() && typeof sbReady().contentVersion === 'function') {
+        var currentRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
+        if (String(currentRevision) !== String(syncRevision)) {
+          var revisionError = new Error('Newsroom content changed since your last sync. Your change was not saved; fresh data has been loaded — please review and try again.');
+          revisionError.revisionChanged = true;
+          throw revisionError;
+        }
+      }
       if (tx.operations.length) {
         workspace.inert = true; document.body.classList.add('nr-saving');
         var token = await sbReady().getAccessToken();
@@ -78,7 +127,12 @@
       }
       var state = nr.endDraft(); transaction = null;
       if (!nr.save(state)) throw new Error('Saved to the database, but this browser could not refresh its cache. Reload the page.');
-      if (tx.operations.length) sbReady().announceContentChange();
+      if (tx.operations.length) {
+        sbReady().announceContentChange();
+        if (typeof sbReady().contentVersion === 'function') {
+          syncRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
+        }
+      }
       tx.effects.forEach(function (effect) { effect(); });
       if (tx.needsRender || tx.operations.length || JSON.stringify(state) !== originalState) renderAll();
     } catch (err) {
@@ -86,7 +140,13 @@
       newsArticles.splice.apply(newsArticles, [0, newsArticles.length].concat(before.articles));
       stories.splice.apply(stories, [0, stories.length].concat(before.stories));
       Object.keys(newsAuthors).forEach(function (id) { delete newsAuthors[id]; }); Object.assign(newsAuthors, before.authors);
-      renderAll(); showActionError(err);
+      renderAll();
+      if (err && err.revisionChanged) await syncAdminFromSupabase();
+      showActionError(err);
+      if (isAuthError(err)) {
+        lock();
+        if (lockError) lockError.textContent = 'Your session has expired. Please sign in again to continue editing.';
+      }
     } finally { workspace.inert = false; document.body.classList.remove('nr-saving'); }
   }
   function guarded(callback) {
@@ -106,6 +166,7 @@
     return sbRest((['recycleBin','campaigns'].includes(key) ? 'newsroom_settings' : 'site_settings') + '?on_conflict=key', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
+      /* site_settings.value is NOT NULL: null (e.g. cleared popup) saves as false. */
       body: { key: key, value: value === null ? false : value, updated_at: new Date().toISOString() }
     });
   }
@@ -119,7 +180,7 @@
         id: art.id, topic: art.topic || 'Policy & Society', badge_class: art.badgeClass || 'policy',
         headline: art.headline, dek: art.dek || '', author_id: art.authorId || '',
         author: art.author || 'The Rise Editorial Desk', affiliation: art.affiliation || '',
-        date_label: art.date || 'Today', read_time: art.readTime || '5 min read',
+        date_label: art.date !== undefined ? art.date : 'Today', read_time: art.readTime || '5 min read',
         image_url: art.image || '', image_caption: art.imageCaption || '',
         body: art.body || [], sources: art.sources || []
       }
@@ -128,6 +189,23 @@
 
   function sbUpsertSpotlight(story, isFeatured) {
     if (!story) return;
+    if (isFeatured) {
+      var featState = nr.load();
+      (featState.publishedStories || []).forEach(function (other) {
+        if (other.id !== story.id && other.isFeatured) {
+          other.isFeatured = false;
+          if (featState.cloudLoaded && featState.cloudLoaded.spotlights) {
+            sbRest('spotlights?id=eq.' + encodeURIComponent(other.id), { method: 'PATCH', body: { is_featured: false } });
+          }
+        }
+      });
+      featState.featuredSpotlightId = story.id;
+      nr.save(featState);
+      if (typeof stories !== 'undefined') stories.forEach(function (other) { if (other.id !== story.id) other.isFeatured = false; });
+    } else {
+      var unfeatState = nr.load();
+      if (unfeatState.featuredSpotlightId === story.id) { unfeatState.featuredSpotlightId = ''; nr.save(unfeatState); }
+    }
     var cleanSources = (Array.isArray(story.sources) ? story.sources : []).filter(function (s) {
       return s && s.label !== '__rise_cutout' && s.label !== '__rise_gallery';
     });
@@ -169,6 +247,7 @@
         sb.restFetch('newsroom_settings?select=*', { token: tok })
       ]).then(function (res) {
         if (res.slice(1).some(function (r) { return r.status === "rejected"; })) throw new Error("Some Newsroom data could not load. Apply the database migration and reload before editing.");
+        if (res[0].status === "rejected" || (window.RiseCloudErrors && window.RiseCloudErrors.length)) throw new Error("Published content could not load from the cloud. Reload before editing so seed content is not mistaken for live content.");
         var state = nr.load();
         if (res[8].status === "fulfilled") res[8].value.forEach(function (row) { if (row.key === "recycleBin" || row.key === "campaigns") state[row.key] = row.value; });
         if (res[1].status === 'fulfilled' && Array.isArray(res[1].value)) {
@@ -214,14 +293,19 @@
           });
         }
         if (res[6].status === 'fulfilled' && Array.isArray(res[6].value)) {
+          var localCamps = {};
+          (state.adCampaigns || []).forEach(function (c) { localCamps[c.id] = c; });
           state.adCampaigns = res[6].value.map(function (c) {
+            var localCamp = localCamps[c.id] || {};
             return {
               id: c.id, name: c.name, advertiser: c.advertiser, runBy: c.run_by,
               targets: Array.isArray(c.targets) ? c.targets : ['home_top'],
               bannerSize: c.banner_size, mediaType: c.media_type, mediaUrl: c.media_url,
               title: c.title, text: c.description, cta: c.cta, href: c.href,
               startAt: c.start_at, endAt: c.end_at, status: c.status,
-              impressions: c.impressions, clicks: c.clicks, createdAt: c.created_at
+              impressions: c.impressions != null ? c.impressions : (localCamp.impressions || 0),
+              clicks: c.clicks != null ? c.clicks : (localCamp.clicks || 0),
+              createdAt: c.created_at
             };
           });
         }
@@ -280,12 +364,24 @@
         if (typeof stories !== 'undefined') nr.hydrateStories(stories);
         if (typeof newsAuthors !== 'undefined') nr.hydrateAuthors(newsAuthors);
         renderAll();
+        firstSyncDone = true;
+        if (typeof sb.contentVersion === 'function') {
+          return sb.contentVersion().then(function (rev) { syncRevision = String(rev); return true; }).catch(function () { syncRevision = null; return true; });
+        }
         return true;
       });
-    }).catch(function (err) { showActionError(err); return false; });
+    }).catch(function (err) {
+      showActionError(err);
+      if (isAuthError(err)) {
+        lock();
+        if (lockError) lockError.textContent = 'Your session has expired. Please sign in again to continue editing.';
+      }
+      return false;
+    });
   }
 
   function unlock(user) {
+    firstSyncDone = false; syncRevision = null;
     if (lockScreen) lockScreen.hidden = true;
     if (workspace) workspace.hidden = false;
 
@@ -298,7 +394,7 @@
   function lock() {
 
   try { sessionStorage.removeItem(SESSION_USER_KEY); } catch (e) {}
-    currentUser = null;
+    currentUser = null; firstSyncDone = false; syncRevision = null;
     if (workspace) workspace.hidden = true;
     if (lockScreen) lockScreen.hidden = false;
     if (passInput) passInput.value = '';
@@ -598,7 +694,10 @@
       if (typeof stories !== 'undefined' && !stories.some(function (x) { return x.id === it.id; })) stories.unshift(it);
       sbSaveSetting('deletedStoryIds', st.deletedStoryIds);
       sbUpsertSpotlight(it, !!it.isFeatured);
-      if (it.isFeatured) st.featuredSpotlightId = it.id;
+      if (it.isFeatured) {
+        st.featuredSpotlightId = it.id;
+        st.publishedStories.forEach(function (other) { other.isFeatured = other.id === it.id; });
+      } else if (st.featuredSpotlightId === it.id) st.featuredSpotlightId = '';
     } else if (entry.kind === 'author' && it) {
       st.customAuthors = st.customAuthors || {};
       st.customAuthors[it.id] = it;
@@ -607,21 +706,24 @@
       if (typeof newsAuthors !== 'undefined') newsAuthors[it.id] = it;
       sbRest('authors?on_conflict=id', {
         method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
-        body: { id: it.id, name: it.name, role: it.role, institution: it.institution || '', photo_url: it.photo || '', bio: it.bio || '', email: it.email || '', links: it.links || [] }
+        body: { id: it.id, name: it.name, role: it.role, institution: it.institution || '', photo_url: it.photo || '', bio: it.bio || '', email: it.email || '', history: it.history || [], links: it.links || [] }
       });
     } else if (entry.kind === 'adCampaign' && it) {
       if (!Array.isArray(st.adCampaigns)) st.adCampaigns = [];
+      st.adCampaigns = st.adCampaigns.filter(function (x) { return x.id !== it.id; });
       st.adCampaigns.unshift(it);
-      sbRest('ad_campaigns', {
+      sbRest('ad_campaigns?on_conflict=id', {
         method: 'POST',
         body: {
           id: it.id, start_at: it.startAt || null, end_at: it.endAt || null, name: it.name, advertiser: it.advertiser, run_by: it.runBy, targets: it.targets || ['home_top'],
           banner_size: it.bannerSize, media_type: it.mediaType, media_url: it.mediaUrl, title: it.title,
-          description: it.text, cta: it.cta, href: it.href, status: it.status || 'active'
+          description: it.text, cta: it.cta, href: it.href, status: it.status || 'active',
+          impressions: it.impressions || 0, clicks: it.clicks || 0
         }
       });
     } else if (entry.kind === 'subscriber' && it) {
       if (!Array.isArray(st.subscribers)) st.subscribers = [];
+      st.subscribers = st.subscribers.filter(function (x) { return x.id !== it.id && x.email !== it.email; });
       st.subscribers.unshift(it);
       sbRest('newsletter_subscribers?on_conflict=email', {
         method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
@@ -629,11 +731,11 @@
       });
     } else if (entry.kind === 'customSection' && it) {
       if (!Array.isArray(st.customSections)) st.customSections = [];
-      st.customSections.push(it);
+      if (!st.customSections.some(function (x) { return x.id === it.id; })) st.customSections.push(it);
       sbSaveSetting('customSections', st.customSections);
     } else if (entry.kind === 'teamMember' && it) {
       if (!Array.isArray(st.team)) st.team = [];
-      st.team.push(it);
+      if (!st.team.some(function (x) { return x.id === it.id || x.email === it.email; })) st.team.push(it);
       sbRest('team_roles?on_conflict=email', {
         method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' },
         body: { id: it.id, name: it.name, email: it.email, role: it.role }
@@ -653,11 +755,42 @@
       sbSaveSetting('ambassadorCirculars', st.ambassadorCirculars);
     } else if (entry.kind === 'applicant' && it) {
       if (!Array.isArray(st.adsQueue)) st.adsQueue = [];
+      st.adsQueue = st.adsQueue.filter(function (x) { return x.id !== it.id; });
       st.adsQueue.unshift(it);
-      sbRest('ad_inquiries', {
+      sbRest('ad_inquiries?on_conflict=id', {
         method: 'POST',
         body: { id: it.id, name: it.name, company: it.company || '', slot: it.slot || '', message: it.message || '', status: it.status || 'new' }
       });
+    } else if ((entry.kind === 'submission' || entry.kind === 'articleSubmission') && it) {
+      if (!Array.isArray(st.articlesQueue)) st.articlesQueue = [];
+      st.articlesQueue = st.articlesQueue.filter(function (x) { return x.id !== it.id; });
+      st.articlesQueue.unshift(it);
+      sbRest('article_submissions?on_conflict=id', {
+        method: 'POST',
+        body: {
+          id: it.id, status: it.status || 'pending', author: it.author || '', email: it.email || '',
+          whatsapp: it.whatsapp || '', affiliation: it.affiliation || '', topic: it.topic || '',
+          city: it.city || '', headline: it.headline || '', dek: it.dek || '', body_text: it.bodyText || '',
+          sources: it.sources || '', image_url: it.image || '', attachments: it.attachments || [],
+          submitted_at: it.submittedAt || new Date().toISOString()
+        }
+      });
+    } else if ((entry.kind === 'nominationSubmission' || entry.kind === 'nomination') && it) {
+      if (!Array.isArray(st.nominationsQueue)) st.nominationsQueue = [];
+      st.nominationsQueue = st.nominationsQueue.filter(function (x) { return x.id !== it.id; });
+      st.nominationsQueue.unshift(it);
+      sbRest('nomination_submissions?on_conflict=id', {
+        method: 'POST',
+        body: {
+          id: it.id, status: it.status || 'pending', name: it.name || '', email: it.email || '',
+          whatsapp: it.whatsapp || '', address: it.address || '', category: it.category || '',
+          achievement: it.achievement || '', headline: it.headline || '', body_text: it.bodyText || '',
+          proof_link: it.proofLink || '', image_url: it.localImage || '', attachments: it.attachments || [],
+          submitted_at: it.submittedAt || new Date().toISOString()
+        }
+      });
+    } else {
+      throw new Error('This Recycle Bin item type (' + (entry.kind || 'unknown') + ') cannot be restored automatically. It has been kept in the Recycle Bin.');
     }
     nr.save(st);
     sbSaveSetting('recycleBin', st.recycleBin);
@@ -932,10 +1065,12 @@
     var sel = document.getElementById('nr-art-author-select');
     if (sel && typeof newsAuthors !== 'undefined') {
       nr.hydrateAuthors(newsAuthors);
+      var prevAuthorSel = sel.value;
       var opts = Object.keys(newsAuthors).map(function (id) {
         return '<option value="' + esc(id) + '">' + esc(newsAuthors[id].name) + '</option>';
       }).join('');
       sel.innerHTML = opts + '<option value="">The Rise Editorial Desk</option>';
+      if (Array.from(sel.options).some(function (o) { return o.value === prevAuthorSel; })) sel.value = prevAuthorSel;
     }
 
     /* Queue */
@@ -1019,7 +1154,7 @@
           document.getElementById('nr-art-dek').value = art.dek || '';
           document.getElementById('nr-art-topic').value = art.topic || 'Policy & Society';
           var authSel = document.getElementById('nr-art-author-select');
-          if (authSel && art.authorId) authSel.value = art.authorId;
+          if (authSel) authSel.value = (art.authorId && Array.from(authSel.options).some(function (o) { return o.value === art.authorId; })) ? art.authorId : '';
           var dateEl = document.getElementById('nr-art-date');
           if (dateEl) dateEl.value = art.date || '';
           document.getElementById('nr-art-image').value = art.image || '';
@@ -1064,10 +1199,12 @@
     var sel = document.getElementById('nr-ed-author-select');
     if (sel && typeof newsAuthors !== 'undefined') {
       nr.hydrateAuthors(newsAuthors);
+      var prevEdAuthorSel = sel.value;
       var opts = Object.keys(newsAuthors).map(function (id) {
         return '<option value="' + esc(id) + '">' + esc(newsAuthors[id].name) + '</option>';
       }).join('');
       sel.innerHTML = opts + '<option value="">Custom / Guest Author</option>';
+      if (Array.from(sel.options).some(function (o) { return o.value === prevEdAuthorSel; })) sel.value = prevEdAuthorSel;
     }
 
     var edBox = document.getElementById('nr-published-editorials-list');
@@ -1215,7 +1352,7 @@
       }).join('');
       pubBox.querySelectorAll('[data-edit-story]').forEach(function (b) {
         b.addEventListener('click', function () {
-          var item = nr.load().publishedStories.find(function (s) { return s.id === b.getAttribute('data-edit-story'); });
+          var item = nr.load().publishedStories.find(function (s) { return s.id === b.getAttribute('data-edit-story'); }) || stories.find(function (s) { return s.id === b.getAttribute('data-edit-story'); });
           if (!item) return;
           document.getElementById('nr-spot-edit-id').value = item.id;
           document.getElementById('nr-spot-name').value = item.name || '';
@@ -1258,6 +1395,8 @@
             sbRest('spotlights?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
             var idx = stories.findIndex(function (x) { return x.id === id; });
             if (idx !== -1) stories.splice(idx, 1);
+            var featSt = nr.load();
+            if (featSt.featuredSpotlightId === id) { featSt.featuredSpotlightId = ''; nr.save(featSt); }
             renderAll();
           });
         }));
@@ -1320,6 +1459,28 @@
         });
       }));
     });
+  }
+
+  function dhakaInputValue(iso) {
+    if (!iso) return '';
+    var raw = String(iso);
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) return raw;
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return raw.slice(0, 16);
+    try {
+      var parts = {};
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(d).forEach(function (part) { parts[part.type] = part.value; });
+      return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute;
+    } catch (e) { return raw.slice(0, 16); }
+  }
+  function dhakaInputToIso(value) {
+    if (!value) return '';
+    var raw = String(value).trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(raw)) return new Date(raw + ':00+06:00').toISOString();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw)) return new Date(raw + '+06:00').toISOString();
+    var d = new Date(raw);
+    return isNaN(d.getTime()) ? raw : d.toISOString();
   }
 
   function renderAdsTab(state) {
@@ -1428,8 +1589,8 @@
           document.getElementById('nr-ac-text').value = camp.text || '';
           document.getElementById('nr-ac-cta').value = camp.cta || '';
           document.getElementById('nr-ac-href').value = camp.href || '';
-          document.getElementById('nr-ac-start').value = camp.startAt ? String(camp.startAt).slice(0, 16) : '';
-          document.getElementById('nr-ac-end').value = camp.endAt ? String(camp.endAt).slice(0, 16) : '';
+          document.getElementById('nr-ac-start').value = dhakaInputValue(camp.startAt);
+          document.getElementById('nr-ac-end').value = dhakaInputValue(camp.endAt);
           var tgs = camp.targets || [];
           document.querySelectorAll('input[name="nr-ac-target"]').forEach(function (cb) {
             cb.checked = tgs.indexOf(cb.value) !== -1;
@@ -1576,21 +1737,39 @@
         var id = b.getAttribute('data-del-tm');
         var tm = (nr.load().team || []).find(function (x) { return String(x.id) === String(id); });
         confirmDelete(tm ? tm.name : 'this team member', async function () {
-          try {
-            var tok = window.RiseSupabase && window.RiseSupabase.getAccessToken ? await window.RiseSupabase.getAccessToken() : '';
-            var resp = await fetch('/api/team-member', {
-              method: 'DELETE',
-              headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-              body: JSON.stringify({ id: id })
+          var tok = window.RiseSupabase && window.RiseSupabase.getAccessToken ? await window.RiseSupabase.getAccessToken() : '';
+          if (!tok) { var noTok = new Error('Please sign in again.'); noTok.status = 401; throw noTok; }
+          if (tm) {
+            var binState = nr.load();
+            if (!Array.isArray(binState.recycleBin)) binState.recycleBin = [];
+            binState.recycleBin.unshift({
+              id: 'bin-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              kind: 'teamMember', label: tm.name, sub: (tm.role || '') + ' · ' + (tm.email || ''),
+              item: Object.assign({}, tm), deletedAt: new Date().toISOString(),
+              deletedBy: currentUser ? currentUser.name : 'Admin'
             });
-            var result = await resp.json().catch(function () { return {}; });
-            if (!resp.ok || !result.ok) throw new Error(result.error || 'Could not remove team member.');
-            if (tm) moveToRecycleBin('teamMember', tm.name, (tm.role || '') + ' · ' + (tm.email || ''), Object.assign({}, tm));
-            nr.deleteTeamMember(id);
-            renderAll();
-          } catch (err) {
-            showActionError(err);
+            nr.save(binState);
+            await sbReady().restFetch('rpc/newsroom_apply_changes', {
+              method: 'POST', token: tok,
+              body: { operations: [{ table: 'newsroom_settings', method: 'POST', conflict: 'key', data: { key: 'recycleBin', value: binState.recycleBin, updated_at: new Date().toISOString() } }] }
+            });
+            if (typeof sbReady().contentVersion === 'function') {
+              syncRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
+            }
           }
+          var resp = await fetch('/api/team-member', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+            body: JSON.stringify({ id: id })
+          });
+          var result = await resp.json().catch(function () { return {}; });
+          if (!resp.ok || !result.ok) {
+            var delErr = new Error(result.error || 'Could not remove team member.');
+            delErr.status = resp.status;
+            throw delErr;
+          }
+          nr.deleteTeamMember(id);
+          renderAll();
         });
       });
     });
@@ -1685,7 +1864,7 @@
       return '<div class="nr-clean-row"><div><span class="nr-pill-soft">' + esc(String(entry.kind || '').toUpperCase()) + '</span> <strong>' + esc(entry.label) + '</strong>' +
         '<br><small>' + (entry.sub ? esc(entry.sub) + ' · ' : '') + 'Deleted by ' + esc(entry.deletedBy || 'Admin') + ' · ' + esc(fmtDate(entry.deletedAt)) + '</small></div>' +
         '<div class="nr-row-actions">' +
-        '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-bin-restore="' + esc(entry.id) + '">↺ Restore</button>' +
+        '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-bin-kind="' + esc(entry.kind || '') + '" data-bin-restore="' + esc(entry.id) + '">↺ Restore</button>' +
         '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-bin-purge="' + esc(entry.id) + '">Delete Forever</button>' +
         '</div></div>';
     }).join('') : '<p class="nr-empty">Recycle Bin is empty. Deleted items will appear here.</p>';
@@ -1968,6 +2147,7 @@
     if (currentUser && currentUser.role === 'Moderator') document.querySelectorAll('[data-accept-art],[data-accept-nom],[data-sel-art],[data-sel-story]').forEach(function (button) { button.hidden = true; });
     refreshPhotoCardAutofill();
     renderRecycleBinTab(state);
+    applyRoleGating();
   }
 
   /* Form Handlers */
@@ -2304,6 +2484,7 @@
       }
       var authorId = document.getElementById('nr-art-author-select').value;
       var authorObj = (typeof newsAuthors !== 'undefined' && authorId) ? newsAuthors[authorId] : null;
+      var existingArt = (editId && typeof newsArticles !== 'undefined') ? newsArticles.find(function (x) { return x.id === editId; }) : null;
       var dateInput = document.getElementById('nr-art-date');
       var payload = {
         headline: document.getElementById('nr-art-headline').value.trim(),
@@ -2316,7 +2497,7 @@
         image: document.getElementById('nr-art-image').value.trim(),
         bodyHtml: bodyHtml,
         bodyText: bodyText,
-        sources: ''
+        sources: existingArt && Array.isArray(existingArt.sources) ? existingArt.sources : ''
       };
       var art;
       if (editId && typeof nr.updatePublishedArticle === 'function') {
@@ -2374,6 +2555,7 @@
       var authorId = (document.getElementById('nr-ed-author-select') || {}).value || '';
       var customAuthor = (document.getElementById('nr-ed-author-custom') || {}).value.trim();
       var authorObj = (typeof newsAuthors !== 'undefined' && authorId) ? newsAuthors[authorId] : null;
+      var existingEd = (editId && typeof newsArticles !== 'undefined') ? newsArticles.find(function (x) { return x.id === editId; }) : null;
       var resolvedAuthor = customAuthor || (authorObj ? authorObj.name : 'The Rise Editorial Desk');
       var dateInput = document.getElementById('nr-ed-date');
       var rtInput = document.getElementById('nr-ed-readtime');
@@ -2389,7 +2571,7 @@
         readTime: rtInput ? rtInput.value.trim() : '',
         image: document.getElementById('nr-ed-image').value.trim(),
         bodyText: bodyText,
-        sources: ''
+        sources: existingEd && Array.isArray(existingEd.sources) ? existingEd.sources : ''
       };
       var art;
       if (editId && typeof nr.updatePublishedArticle === 'function') {
@@ -2431,8 +2613,16 @@
       var galleryList = galleryEl
         ? galleryEl.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean)
         : [];
+      var existingStory = editId ? ((nr.load().publishedStories || []).find(function (x) { return x.id === editId; }) ||
+        (typeof stories !== 'undefined' ? stories.find(function (x) { return x.id === editId; }) : null)) : null;
       var story = nr.publishSpotlightDirect({
         id: editId || undefined,
+        existingSnapshot: existingStory || undefined,
+        cats: existingStory ? existingStory.cats : undefined,
+        headline: existingStory ? existingStory.headline : undefined,
+        summary: existingStory ? existingStory.summary : undefined,
+        monogram: existingStory ? existingStory.monogram : undefined,
+        featuredDate: existingStory ? existingStory.featuredDate : undefined,
         name: document.getElementById('nr-spot-name').value.trim(),
         category: document.getElementById('nr-spot-category').value,
         location: document.getElementById('nr-spot-location').value.trim(),
@@ -2481,7 +2671,13 @@
       var webVal = document.getElementById('nr-auth-web').value.trim();
       var existingLinks = (editId && typeof newsAuthors !== 'undefined' && newsAuthors[editId] && Array.isArray(newsAuthors[editId].links)) ? newsAuthors[editId].links : [];
       var links = webVal ? [{ label: 'Profile / Website', url: webVal }].concat(existingLinks.filter(function (l) { return l.url !== webVal; })) : existingLinks;
+      var authorName = document.getElementById('nr-auth-name').value.trim();
+      if (!editId && typeof newsAuthors !== 'undefined') {
+        var slugGuess = authorName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+        if (slugGuess && newsAuthors[slugGuess]) throw new Error('An author profile already exists for "' + newsAuthors[slugGuess].name + '" (' + slugGuess + '). Edit that profile instead of creating a duplicate.');
+      }
       var au = nr.saveCustomAuthor({
+        tagline: (editId && typeof newsAuthors !== 'undefined' && newsAuthors[editId]) ? (newsAuthors[editId].tagline || '') : '',
         id: editId || undefined,
         name: document.getElementById('nr-auth-name').value.trim(),
         role: document.getElementById('nr-auth-role').value.trim(),
@@ -2545,16 +2741,16 @@
           cta: document.getElementById('nr-ac-cta').value.trim(),
           href: document.getElementById('nr-ac-href').value.trim(),
           targets: targets,
-          startAt: document.getElementById('nr-ac-start').value || '',
-          endAt: document.getElementById('nr-ac-end').value || ''
+          startAt: dhakaInputToIso(document.getElementById('nr-ac-start').value || ''),
+          endAt: dhakaInputToIso(document.getElementById('nr-ac-end').value || '')
         };
         var sbBody = {
           name: campPayload.name, advertiser: campPayload.advertiser, run_by: campPayload.runBy,
           targets: campPayload.targets, banner_size: campPayload.bannerSize, media_type: campPayload.mediaType,
           media_url: campPayload.mediaUrl, title: campPayload.title, description: campPayload.text,
           cta: campPayload.cta, href: campPayload.href,
-          start_at: campPayload.startAt ? new Date(campPayload.startAt).toISOString() : null,
-          end_at: campPayload.endAt ? new Date(campPayload.endAt).toISOString() : null
+          start_at: campPayload.startAt || null,
+          end_at: campPayload.endAt || null
         };
         if (editId && typeof nr.updateAdCampaign === 'function') {
           nr.updateAdCampaign(editId, campPayload);
@@ -2742,7 +2938,7 @@
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
       }).then(function (res) {
         if (res.ok && res.data && res.data.ok) {
-          campaignAttempt = null;
+          afterCommit(function () { campaignAttempt = null; });
           nr.saveCampaign({ subject: '[' + topicFilter + '] ' + subject, headline: headline, body: body, recipientCount: res.data.sent });
           sbSaveSetting('campaigns', nr.load().campaigns);
           if (msgEl) afterCommit(function () { msgEl.textContent = 'Sent to ' + res.data.sent + ' subscriber(s) via Resend!'; });
@@ -2796,6 +2992,10 @@
     teamForm.addEventListener('submit', async function (e) {
       e.preventDefault();
       var msgEl = document.getElementById('nr-tm-msg');
+      if (currentUser && !firstSyncDone) {
+        if (msgEl) msgEl.textContent = 'Newsroom data has not finished syncing yet. Wait for sync to succeed before editing.';
+        return;
+      }
       var btnEl = document.getElementById('nr-tm-submit-btn');
       var editIdEl = document.getElementById('nr-tm-edit-id');
       var prevEmailEl = document.getElementById('nr-tm-prev-email');
@@ -2816,7 +3016,7 @@
           body: JSON.stringify({ id: editId || undefined, previousEmail: prevEmail || undefined, name: nameVal, email: emailVal, role: roleVal, password: passVal })
         });
         var result = await resp.json().catch(function () { return {}; });
-        if (!resp.ok || !result.ok) throw new Error(result.error || 'Could not save team member.');
+        if (!resp.ok || !result.ok) { var saveErr = new Error(result.error || 'Could not save team member.'); saveErr.status = resp.status; throw saveErr; }
         var savedMember = result.member || { id: editId || undefined, name: nameVal, email: emailVal, role: roleVal };
         if (editId) {
           var st = nr.load();
@@ -2838,6 +3038,10 @@
         renderAll();
       } catch (err) {
         if (msgEl) msgEl.textContent = err && err.message ? err.message : 'Failed to save team member.';
+        if (isAuthError(err)) {
+          lock();
+          if (lockError) lockError.textContent = 'Your session has expired. Please sign in again to continue editing.';
+        }
       } finally {
         if (btnEl) btnEl.disabled = false;
       }
@@ -2941,7 +3145,11 @@
     forceSyncBtn.addEventListener('click', async function () {
       var m = document.getElementById('nr-settings-util-msg');
       if (m) m.textContent = 'Syncing fresh data from Supabase…';
-      await pullCloudData();
+      var synced = await syncAdminFromSupabase();
+      if (!synced) {
+        if (m) m.textContent = 'Sync failed. Editing stays blocked until a sync succeeds — check the error above and try again.';
+        return;
+      }
       syncSocialInputs();
       renderSystemHealth();
       renderLeadershipVisibility();
@@ -3071,7 +3279,7 @@
         nr.save(cur);
         sbSaveSetting('aboutLeadershipConfig', next);
         renderLeadershipVisibility();
-        if (msgEl) msgEl.textContent = 'About page Leadership visibility updated live!';
+        afterCommit(function () { if (msgEl) msgEl.textContent = 'About page Leadership visibility updated live!'; });
       }));
     });
   }
@@ -3085,8 +3293,10 @@
       nr.save(cur);
       sbSaveSetting('aboutLeadershipConfig', next);
       renderLeadershipVisibility();
-      var msgEl = document.getElementById('nr-leadership-vis-msg');
-      if (msgEl) msgEl.textContent = next.hideSection ? 'Leadership & Editorial section hidden on about.html (article bylines unaffected).' : 'Leadership & Editorial section is now visible on about.html.';
+      afterCommit(function () {
+        var msgEl = document.getElementById('nr-leadership-vis-msg');
+        if (msgEl) msgEl.textContent = next.hideSection ? 'Leadership & Editorial section hidden on about.html (article bylines unaffected).' : 'Leadership & Editorial section is now visible on about.html.';
+      });
     }));
   }
   renderLeadershipVisibility();
@@ -3194,8 +3404,10 @@
           var next = nr.saveCategories(cur.filter(function (x) { return x !== targetName; }));
           sbSaveSetting('articleCategories', next);
           renderCategoriesManager();
-          var m = document.getElementById('nr-cat-msg');
-          if (m) m.textContent = 'Category "' + targetName + '" deleted and synced site-wide!';
+          afterCommit(function () {
+            var m = document.getElementById('nr-cat-msg');
+            if (m) m.textContent = 'Category "' + targetName + '" deleted and synced site-wide!';
+          });
         });
       }));
     });
@@ -3227,10 +3439,32 @@
       }
       var saved = nr.saveCategories(nextList);
       sbSaveSetting('articleCategories', saved);
-      resetCatForm();
+      if (oldName && oldName !== newName) {
+        var catState = nr.load();
+        var renameOpCount = (catState.publishedArticles || []).filter(function (a) { return a.topic === oldName; }).length +
+          (catState.subscribers || []).filter(function (sub) { return Array.isArray(sub.topics) && sub.topics.indexOf(oldName) !== -1 && /^[0-9a-f-]{36}$/i.test(String(sub.id || '')); }).length;
+        if (renameOpCount + 1 > 50) throw new Error('This category is used by too many articles/subscribers to rename atomically in one save (50-change limit). Rename was not saved.');
+        (catState.publishedArticles || []).forEach(function (art) {
+          if (art.topic === oldName) { art.topic = newName; sbUpsertArticle(art); }
+        });
+        (catState.articlesQueue || []).forEach(function (item) { if (item.topic === oldName) item.topic = newName; });
+        (catState.subscribers || []).forEach(function (sub) {
+          if (Array.isArray(sub.topics) && sub.topics.indexOf(oldName) !== -1) {
+            sub.topics = sub.topics.map(function (t) { return t === oldName ? newName : t; });
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(sub.id || ''))) {
+              sbRest('newsletter_subscribers?id=eq.' + encodeURIComponent(sub.id), { method: 'PATCH', body: { topics: sub.topics } });
+            }
+          }
+        });
+        nr.save(catState);
+        if (typeof newsArticles !== 'undefined') newsArticles.forEach(function (art) { if (art.topic === oldName) art.topic = newName; });
+      }
+      afterCommit(function () { resetCatForm(); });
       renderCategoriesManager();
-      var m = document.getElementById('nr-cat-msg');
-      if (m) m.textContent = oldName ? 'Category renamed to "' + newName + '" site-wide!' : 'Category "' + newName + '" added to articles & newsletter!';
+      afterCommit(function () {
+        var m = document.getElementById('nr-cat-msg');
+        if (m) m.textContent = oldName ? 'Category renamed to "' + newName + '" site-wide!' : 'Category "' + newName + '" added to articles & newsletter!';
+      });
     }));
   }
   renderCategoriesManager();
@@ -3861,32 +4095,31 @@
 
   function publishAcceptedArticle(id) {
     var pub = nr.acceptArticle(id);
-    if (pub) {
-      var st = nr.load();
-      st.deletedArticleIds = (st.deletedArticleIds || []).filter(function (x) { return x !== pub.id; });
-      nr.save(st);
-      if (typeof newsArticles !== 'undefined' && !newsArticles.some(function (x) { return x.id === pub.id; })) {
-        newsArticles.unshift(pub);
-      }
-      sbSaveSetting('deletedArticleIds', st.deletedArticleIds);
-      sbUpsertArticle(pub);
+    if (!pub || !pub.id) throw new Error('This article submission no longer exists. Refresh the queue before publishing.');
+    var st = nr.load();
+    st.deletedArticleIds = (st.deletedArticleIds || []).filter(function (x) { return x !== pub.id; });
+    nr.save(st);
+    if (typeof newsArticles !== 'undefined' && !newsArticles.some(function (x) { return x.id === pub.id; })) {
+      newsArticles.unshift(pub);
     }
+    sbSaveSetting('deletedArticleIds', st.deletedArticleIds);
+    sbUpsertArticle(pub);
     sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'published' } });
     return pub;
   }
 
   function publishAcceptedNomination(id) {
     var pub = nr.acceptNomination(id);
-    if (pub) {
-      var st = nr.load();
-      st.deletedStoryIds = (st.deletedStoryIds || []).filter(function (x) { return x !== pub.id; });
-      nr.save(st);
-      if (typeof stories !== 'undefined' && !stories.some(function (x) { return x.id === pub.id; })) {
-        stories.unshift(pub);
-      }
-      sbSaveSetting('deletedStoryIds', st.deletedStoryIds);
-      sbUpsertSpotlight(pub, false);
+    if (!pub || !pub.id) throw new Error('This nomination no longer exists. Refresh the queue before publishing.');
+    var st = nr.load();
+    st.deletedStoryIds = (st.deletedStoryIds || []).filter(function (x) { return x !== pub.id; });
+    if (st.featuredSpotlightId === pub.id && !pub.isFeatured) st.featuredSpotlightId = '';
+    nr.save(st);
+    if (typeof stories !== 'undefined' && !stories.some(function (x) { return x.id === pub.id; })) {
+      stories.unshift(pub);
     }
+    sbSaveSetting('deletedStoryIds', st.deletedStoryIds);
+    sbUpsertSpotlight(pub, false);
     sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'published' } });
     return pub;
   }

@@ -55,8 +55,46 @@
     }).catch(function () { return null; });
   }
 
-  /* Public: Pull published content & settings from Supabase into local cache */
+  /* Defaults applied on every successful settings pull BEFORE rows are
+     applied, so a setting deleted (or cleared) in the dashboard cannot
+     survive in a visitor's cache. Social defaults are empty strings on
+     purpose: generic facebook.com/linkedin.com/etc. homepages must never
+     be presented as The Rise's own profiles. */
+  var EMPTY_SOCIAL_LINKS = { facebook: '', linkedin: '', instagram: '', youtube: '', x: '' };
+  function defaultPartnershipConfig() {
+    return {
+      stats: [
+        { val: 'Bangladesh-First', lbl: 'Youth, Researchers & Builders' },
+        { val: '100% Verified', lbl: 'Human-Checked Editorial Context' },
+        { val: 'Web + Social', lbl: 'Website, Facebook, LinkedIn & IG' },
+        { val: 'Direct Desk', lbl: 'Fast Email & WhatsApp Booking' }
+      ],
+      collabs: null
+    };
+  }
+  function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  var pullInFlight = null;
+  var hasDispatchedSync = false;
+
+  /* Public: Pull published content & settings from Supabase into local cache.
+     Concurrent callers (initial load, realtime, focus, polling) share one
+     in-flight pull instead of each starting a duplicate full pull. */
   function pullPublicContent() {
+    if (pullInFlight) return pullInFlight;
+    pullInFlight = pullPublicContentOnce().then(function (result) {
+      pullInFlight = null;
+      return result;
+    }, function (err) {
+      pullInFlight = null;
+      throw err;
+    });
+    return pullInFlight;
+  }
+
+  function pullPublicContentOnce() {
     return Promise.allSettled([
       readAll('news_articles?select=*&order=created_at.desc,id.asc'),
       readAll('spotlights?select=*&order=created_at.desc,id.asc'),
@@ -147,17 +185,32 @@
         state.popup = null;
         state.hideAdPlacements = false;
         state.maintenanceMode = { enabled: false, launchDate: '', headline: '', message: '' };
+        // Reset object/array settings too: previously these kept whatever
+        // was cached, so deleting or clearing them in the dashboard never
+        // reached returning visitors.
+        state.socialLinks = Object.assign({}, EMPTY_SOCIAL_LINKS);
+        state.partnershipConfig = defaultPartnershipConfig();
+        state.aboutLeadershipConfig = { hideSection: false, hiddenIds: [] };
+        state.articleCategories = null;
         var directHideAdPlacements = null;
         var partnershipHideAdPlacements = null;
         var directMaintenanceMode = null;
         var partnershipMaintenanceMode = null;
         results[4].value.forEach(function (row) {
-          if (row.key === 'socialLinks' && row.value) state.socialLinks = row.value;
-          if (row.key === 'popup') state.popup = row.value;
+          if (row.key === 'socialLinks' && isPlainObject(row.value)) {
+            // Merge over EMPTY defaults (never generic homepages, never the
+            // stale cache): a platform cleared in the dashboard stays ''.
+            state.socialLinks = Object.assign({}, EMPTY_SOCIAL_LINKS);
+            Object.keys(EMPTY_SOCIAL_LINKS).forEach(function (platform) {
+              if (typeof row.value[platform] === 'string') state.socialLinks[platform] = row.value[platform];
+            });
+          }
+          /* Cleared popup is stored as false (value column is NOT NULL). */
+          if (row.key === 'popup') state.popup = isPlainObject(row.value) ? row.value : null;
           if (row.key === 'tickerItems' && Array.isArray(row.value)) state.tickerItems = row.value;
           if (row.key === 'customSections' && Array.isArray(row.value)) state.customSections = row.value;
           if (row.key === 'riseSelectIds' && Array.isArray(row.value)) state.riseSelectIds = row.value;
-          if (row.key === 'partnershipConfig' && row.value) {
+          if (row.key === 'partnershipConfig' && isPlainObject(row.value)) {
             state.partnershipConfig = row.value;
             if (Object.prototype.hasOwnProperty.call(row.value, 'hideAdPlacements')) {
               partnershipHideAdPlacements = !!row.value.hideAdPlacements;
@@ -166,8 +219,14 @@
               partnershipMaintenanceMode = row.value.maintenanceMode;
             }
           }
-          if (row.key === 'aboutLeadershipConfig' && row.value) state.aboutLeadershipConfig = row.value;
+          if (row.key === 'aboutLeadershipConfig' && isPlainObject(row.value)) {
+            state.aboutLeadershipConfig = {
+              hideSection: !!row.value.hideSection,
+              hiddenIds: Array.isArray(row.value.hiddenIds) ? row.value.hiddenIds : []
+            };
+          }
           if (row.key === 'hideAdPlacements') directHideAdPlacements = !!row.value;
+          // Non-array/missing row leaves the null default (built-in list).
           if (row.key === 'articleCategories' && Array.isArray(row.value)) state.articleCategories = row.value;
           if (row.key === 'maintenanceMode' && row.value && typeof row.value === 'object') directMaintenanceMode = row.value;
           if (row.key === 'deletedAuthorIds' && Array.isArray(row.value)) state.deletedAuthorIds = row.value;
@@ -198,8 +257,13 @@
       }
 
       changed = changed && before !== JSON.stringify(state);
-      if (changed) {
-        nr.save(state);
+      if (changed) nr.save(state);
+      // Notify on change, and once after the first pull even when the cache
+      // already matched the cloud: page renderers that wait for synced
+      // state (e.g. advertise.html partnership config) must not be left
+      // showing static placeholders just because nothing changed.
+      if (changed || !hasDispatchedSync) {
+        hasDispatchedSync = true;
         try { window.dispatchEvent(new CustomEvent('rise:cloud-synced')); } catch (e) {}
       }
       return changed;

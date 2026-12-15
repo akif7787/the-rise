@@ -38,8 +38,16 @@ window.RisePlainText = function (value, maxLength) {
     }
   }
   function applyEarlyMaintenanceGate() {
-    if (admin || /newsroom-secret/i.test(location.pathname) || !window.RiseNewsroom) return;
+    if (!window.RiseNewsroom) return;
     var st = window.RiseNewsroom.load() || {};
+    // Apply the cached hidden-ads state before script.js loads, so a
+    // returning visitor does not see ad placements flash and then vanish.
+    // (A first-ever visit has no cache; the class is applied right after
+    // the initial pull below, before any page renderer runs.)
+    var hideAds = !admin && !/newsroom-secret/i.test(location.pathname) &&
+      Boolean(st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements));
+    document.documentElement.classList.toggle('rise-ads-hidden', hideAds);
+    if (admin || /newsroom-secret/i.test(location.pathname)) return;
     var fallback = st.partnershipConfig && st.partnershipConfig.maintenanceMode;
     var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, fallback || {}, st.maintenanceMode || {});
     var params = new URLSearchParams(location.search);
@@ -85,14 +93,21 @@ window.RisePlainText = function (value, maxLength) {
     }
     document.documentElement.classList.add('rise-maint-active');
   }
+  var initialVersion = null, initialPullOk = false, initialPullAt = 0;
   try {
     applyEarlyMaintenanceGate();
+    // Capture the content revision BEFORE the initial pull. The version
+    // poller below can then tell "nothing changed since load" apart from
+    // a real change, instead of immediately repeating the full pull.
+    if (!admin) { try { initialVersion = await RiseSupabase.contentVersion(); } catch (_) {} }
     await RiseSupabase.pullPublicContent();
+    initialPullAt = Date.now();
+    initialPullOk = !(window.RiseCloudErrors || []).length;
     applyEarlyMaintenanceGate();
-    await loadScript('public-forms.js?v=20261215-live2');
-    await loadScript('script.js?v=20261215-maintenance1');
-    await loadScript('publication.js?v=20261215-live2');
-    if (admin) { await loadScript('newsroom.js?v=20261215-maintenance1'); await loadScript('photo-collage.js?v=20261215-live2'); }
+    await loadScript('public-forms.js?v=20261215-final1');
+    await loadScript('script.js?v=20261215-final1');
+    await loadScript('publication.js?v=20261215-final1');
+    if (admin) { await loadScript('newsroom.js?v=20261215-final1'); await loadScript('photo-collage.js?v=20261215-final1'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {
@@ -107,22 +122,49 @@ window.RisePlainText = function (value, maxLength) {
             // Capture the revision BEFORE reading rows; a concurrent commit is picked up next time.
             var version = null;
             try { version = await RiseSupabase.contentVersion(); } catch (_) {}
-            await RiseSupabase.pullPublicContent(); showCloudStatus();
+            await RiseSupabase.pullPublicContent(); showCloudStatus(); applyEarlyMaintenanceGate();
             if (!(window.RiseCloudErrors || []).length) lastVersion = version;
           } while (queued && !document.hidden);
         } finally { refreshing = false; }
       }
+      var versionFailures = 0, versionTimer = null, versionPollingStopped = false;
+      function scheduleVersionCheck(delay) {
+        if (versionPollingStopped) return;
+        clearTimeout(versionTimer);
+        versionTimer = setTimeout(checkVersion, delay);
+      }
       async function checkVersion() {
-        if (checking || refreshing || document.hidden) return;
+        if (checking || refreshing || document.hidden) { scheduleVersionCheck(5000); return; }
         checking = true;
         try {
           var version = await RiseSupabase.contentVersion();
-          if (version !== lastVersion || (window.RiseCloudErrors || []).length) await refresh();
-        } catch (_) { await refresh(); } // Also supports deployments awaiting the migration.
-        finally { checking = false; }
+          versionFailures = 0;
+          if (lastVersion === null && initialPullOk && initialVersion !== null &&
+              version === initialVersion && !(window.RiseCloudErrors || []).length) {
+            // Same revision the initial pull already loaded: record it
+            // instead of repeating the full pull on every page load.
+            lastVersion = version;
+          } else if (version !== lastVersion || (window.RiseCloudErrors || []).length) {
+            await refresh();
+          }
+          scheduleVersionCheck(5000);
+        } catch (_) {
+          // Version table missing/unreachable (migration not applied yet):
+          // fall back to a full pull, but with exponential backoff, and
+          // stop polling after repeated failures instead of pulling every
+          // 5 seconds forever. Realtime/focus/visibility/online/storage
+          // refreshes below keep working either way.
+          versionFailures += 1;
+          if ((window.RiseCloudErrors || []).length || Date.now() - initialPullAt > 10000) await refresh();
+          if (versionFailures >= 6) {
+            versionPollingStopped = true;
+            console.warn('The Rise: live content version check unavailable; polling stopped. Content still refreshes on focus/reconnect.');
+          } else {
+            scheduleVersionCheck(Math.min(5000 * Math.pow(2, versionFailures), 300000));
+          }
+        } finally { checking = false; }
       }
       // Realtime is primary; this inexpensive version check covers missed events/reconnections.
-      setInterval(checkVersion, 5000);
       document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
       window.addEventListener('online', refresh);
       window.addEventListener('focus', refresh);

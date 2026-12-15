@@ -25,15 +25,15 @@
   <meta name="theme-color" content="#6335EB">
   <meta name="description" content="Advertise with The Rise — price list for banner, box, in-story and sponsored spotlight placements, and how to book.">
   <title>Advertise With Us — The Rise</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213">
-  <link rel="apple-touch-icon" href="favicon.svg?v=20261213">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215-final1">
+  <link rel="apple-touch-icon" href="favicon.svg?v=20261215-final1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261213">
+  <link rel="stylesheet" href="styles.css?v=20261215-final1">
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js" defer></script>
-  <link rel="stylesheet" href="publication.css?v=20261213">
+  <link rel="stylesheet" href="publication.css?v=20261215-final1">
   <link rel="canonical" href="https://www.therisebd.com/advertise.html">
   <meta property="og:site_name" content="The Rise">
   <meta property="og:type" content="website">
@@ -53,14 +53,14 @@
   <!-- Google Analytics 4: replace G-XXXXXXXXXX with your GA4 Measurement ID -->
   <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script> -->
-  <link rel="stylesheet" href="redesign-theme.css?v=20261215-maintenance1">
+  <link rel="stylesheet" href="redesign-theme.css?v=20261215-final1">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header id="home" class="site-header wrap hover-nav-page">
     <div class="hover-nav" id="hover-nav">
       <div class="hover-nav-pill">
-        <a class="hover-nav-logo" href="index.html" aria-label="The Rise home"><img class="hover-nav-logo-img" src="logo-lockup.png?v=20261214" alt="The Rise."></a>
+        <a class="hover-nav-logo" href="index.html" aria-label="The Rise home"><img class="hover-nav-logo-img" src="logo-lockup.png?v=20261215-final1" alt="The Rise."></a>
         <button class="hover-nav-menu-btn" id="hover-nav-toggle" aria-expanded="false" aria-controls="hover-nav-panel">Menu <span aria-hidden="true">☰</span></button>
       </div>
       <div class="hover-nav-panel" id="hover-nav-panel">
@@ -84,7 +84,7 @@
       </div>
     </div>
     <div class="topbar"><time id="today" datetime="2026-11-23">Monday, 23 November 2026</time><span class="edition">BANGLADESH FIRST. BOUNDLESS IN SPIRIT.</span><span class="topbar-actions"><a class="epaper-nav-link" href="epaper.html">E-Newspaper</a><a class="button subscribe small" href="index.html#newsletter">Subscribe</a></span></div>
-    <a class="masthead" href="index.html" aria-label="The Rise home"><img class="masthead-logo" src="logo-lockup.png?v=20261214" alt="The Rise."></a>
+    <a class="masthead" href="index.html" aria-label="The Rise home"><img class="masthead-logo" src="logo-lockup.png?v=20261215-final1" alt="The Rise."></a>
     <p class="masthead-caption">PEOPLE. PURPOSE. PROGRESS.</p>
   </header>
   <main id="main">
@@ -100,7 +100,7 @@
         <div>
           <p class="eyebrow">PARTNERSHIPS &amp; SPONSORSHIPS</p>
           <h2 style="font-size:clamp(36px,4.5vw,52px)">Partnerships<span class="amber-dot">.</span></h2>
-          <p style="color:var(--muted);margin-top:8px;max-width:600px">Put your brand in front of the readers who matter most. We help brands and organizations reach youth, researchers, and builders — done right.</p>
+          <p id="partner-subtitle" style="color:var(--muted);margin-top:8px;max-width:600px">Put your brand in front of the readers who matter most. We help brands and organizations reach youth, researchers, and builders — done right.</p>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <a class="button navy" href="#contact">Start a partnership ↓</a>
@@ -215,7 +215,7 @@
       </div>
       <form id="ad-form" class="ad-form">
         <h3>Or send an enquiry</h3>
-        <p>Fill this in — it opens your email app with everything ready to send.</p>
+        <p>Fill this in — it is saved to The Rise newsroom for follow-up.</p>
         <label for="ad-name">Your name</label>
         <input id="ad-name" name="name" type="text" placeholder="Your name" required autocomplete="name">
         <label for="ad-company">Company / brand</label>
@@ -235,12 +235,12 @@
         </select>
         <label for="ad-message">Tell us about your product or campaign</label>
         <textarea id="ad-message" name="message" rows="4" placeholder="What do you want to advertise?"></textarea>
-        <button class="button navy" type="submit">Send enquiry by email</button>
+        <button class="button navy" type="submit" id="ad-submit-btn">Send enquiry</button>
         <p class="form-success" id="ad-success" role="status" aria-live="polite"></p>
       </form>
     </section>
   </main>
-  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html" class="footer-logo"><img class="brand-lockup" src="logo-lockup-white.png?v=20261214" alt="The Rise."></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html" class="footer-logo"><img class="brand-lockup" src="logo-lockup-white.png?v=20261215-final1" alt="The Rise."></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a>
         <a href="epaper.html" class="epaper-nav-link">E-Newspaper</a><a href="articles.html?view=editorial">Editorial</a><a href="index.html#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Careers &amp; Jobs</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Advertise With Us</a><a href="about.html">About The Rise</a><a href="contact.html">Contact Us</a><a href="standards.html">Editorial Standards</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -298,60 +298,118 @@
         }
         lastScrollY = y;
       }, { passive: true });
-      var collabs = [
+      var defaultCollabs = [
         { tab: 'OSH Research', tag: 'PRODUCT LAUNCH CAMPAIGN', kicker: 'RESEARCH & ACADEMIC', banner: 'OSH Research Conference 2026 — National Spotlight', sub: 'Dedicated editorial feature + multi-platform distribution across web & academic networks.', title: 'OSH Research Spotlight', desc: 'Highlighted prize-winning occupational safety research with full interview coverage, verified conference photography, and sustained reader engagement.', m1: '110K+', l1: 'REACH', m2: '8.5%', l2: 'ENGAGEMENT', m3: '2.5K+', l3: 'CONVERSIONS' },
         { tab: 'Youth & STEM', tag: 'GPI BANNER CAMPAIGN', kicker: 'YOUTH & INNOVATION', banner: 'Hackathons & National Science Summits — Official Media Partner', sub: 'Live winner spotlights, founder stories, and campus community amplification.', title: 'Youth & STEM Summits', desc: 'Created engaging content to promote youth innovation and STEM competitions across Bangladesh.', m1: '410K+', l1: 'REACH', m2: '680K+', l2: 'IMPRESSIONS', m3: '40+', l3: 'PLACEMENTS' },
         { tab: 'EdTech & Campus', tag: 'STRATEGIC CAMPAIGN', kicker: 'EDTECH & BRANDS', banner: 'Campus Ambassador & Scholarship Drives — Brand Collaboration', sub: 'Targeted leaderboard banners paired with sponsored editorial stories.', title: 'EdTech & Campus Campaigns', desc: 'Connected education and technology initiatives directly with university students, researchers, and early-career builders.', m1: '250K+', l1: 'REACH', m2: '9.2%', l2: 'CTR', m3: '12K+', l3: 'CLICKS' }
       ];
-      try {
-        var nrRaw = localStorage.getItem('rise_newsroom_v1');
-        if (nrRaw) {
-          var nrCfg = (JSON.parse(nrRaw).partnershipConfig) || {};
-          if (Array.isArray(nrCfg.stats) && nrCfg.stats.length) {
-            var statCards = document.querySelectorAll('#partnerships .impact-stat-card');
-            nrCfg.stats.forEach(function (st, i) {
-              if (!statCards[i]) return;
-              statCards[i].querySelector('strong').textContent = st.val;
-              statCards[i].querySelector('span').textContent = st.lbl;
-            });
-          }
-          if (Array.isArray(nrCfg.collabs) && nrCfg.collabs.length) {
-            collabs = nrCfg.collabs.concat(collabs);
-          }
-        }
-      } catch (e) {}
-      window.addEventListener('rise:cloud-synced', function () {
-        var cfg = window.RiseNewsroom.load().partnershipConfig || {};
-        document.querySelectorAll('#partnerships .impact-stat-card').forEach(function (card, i) { if (cfg.stats && cfg.stats[i]) { card.querySelector('strong').textContent = cfg.stats[i].val; card.querySelector('span').textContent = cfg.stats[i].lbl; } });
-        if (Array.isArray(cfg.collabs)) { collabs = cfg.collabs; if (collabs.length) showCollab(0); else document.querySelector('.collab-tabs').replaceChildren(); }
-      });
+      var collabs = defaultCollabs.slice();
       var collabIdx = 0;
+      // Static defaults captured before any synced render replaces them.
+      var subtitleEl = document.getElementById('partner-subtitle');
+      var defaultSubtitle = subtitleEl ? subtitleEl.textContent : '';
+      var statsGrid = document.querySelector('#partnerships .impact-stats-grid');
+      var defaultStats = statsGrid ? Array.prototype.map.call(
+        statsGrid.querySelectorAll('.impact-stat-card'),
+        function (card) {
+          return {
+            val: card.querySelector('strong') ? card.querySelector('strong').textContent : '',
+            lbl: card.querySelector('span') ? card.querySelector('span').textContent : ''
+          };
+        }) : [];
+
+      function renderStats(stats) {
+        if (!statsGrid) return;
+        var visible = (Array.isArray(stats) ? stats : []).filter(function (st) {
+          return st && (String(st.val || '').trim() || String(st.lbl || '').trim());
+        });
+        // Clearing every stat in the dashboard hides the whole grid
+        // instead of leaving the old cards on the page.
+        statsGrid.style.display = visible.length ? '' : 'none';
+        statsGrid.replaceChildren.apply(statsGrid, visible.map(function (st) {
+          var card = document.createElement('div');
+          card.className = 'impact-stat-card';
+          var strong = document.createElement('strong');
+          strong.textContent = st.val || '';
+          var span = document.createElement('span');
+          span.textContent = st.lbl || '';
+          card.appendChild(strong);
+          card.appendChild(span);
+          return card;
+        }));
+      }
+
       function showCollab(idx) {
-        collabIdx = (idx + collabs.length) % collabs.length;
+        var showcase = document.getElementById('collab-showcase');
         var tabsBox = document.querySelector('.collab-tabs');
+        var pager = document.querySelector('.collab-pager');
+        if (!collabs.length) {
+          // All collaborations cleared in the dashboard: hide the
+          // showcase instead of leaving the last slide visible.
+          if (showcase) showcase.style.display = 'none';
+          if (tabsBox) { tabsBox.replaceChildren(); tabsBox.style.display = 'none'; }
+          if (pager) pager.style.display = 'none';
+          return;
+        }
+        if (showcase) showcase.style.display = '';
+        if (tabsBox) tabsBox.style.display = '';
+        if (pager) pager.style.display = '';
+        collabIdx = ((idx % collabs.length) + collabs.length) % collabs.length;
         if (tabsBox) {
           tabsBox.innerHTML = collabs.map(function (c, i) {
-            return '<button type="button" class="collab-tab-btn' + (i === collabIdx ? ' active' : '') + '" data-collab="' + i + '">' + String(c.tab || c.title || '').replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }) + '</button>';
+            return '<button type="button" class="collab-tab-btn' + (i === collabIdx ? ' active' : '') + '" data-collab="' + i + '">' + String(c.tab || c.title || '').replace(/[&<>"']/g, function (ch) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]; }) + '</button>';
           }).join('');
           tabsBox.querySelectorAll('[data-collab]').forEach(function (btn) {
             btn.addEventListener('click', function () { showCollab(Number(btn.getAttribute('data-collab'))); });
           });
         }
-        var item = collabs[collabIdx];
-        document.getElementById('collab-counter').textContent = '0' + (collabIdx + 1) + ' / 0' + collabs.length;
-        document.getElementById('collab-tag').textContent = item.tag;
-        document.getElementById('collab-kicker').textContent = item.kicker;
-        document.getElementById('collab-banner-title').textContent = item.banner;
-        document.getElementById('collab-banner-sub').textContent = item.sub;
-        document.getElementById('collab-title').textContent = item.title;
-        document.getElementById('collab-desc').textContent = item.desc;
-        document.getElementById('collab-m1').textContent = item.m1;
-        document.getElementById('collab-l1').textContent = item.l1;
-        document.getElementById('collab-m2').textContent = item.m2;
-        document.getElementById('collab-l2').textContent = item.l2;
-        document.getElementById('collab-m3').textContent = item.m3;
-        document.getElementById('collab-l3').textContent = item.l3;
+        var item = collabs[collabIdx] || {};
+        function setText(id, value) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = value == null ? '' : value;
+        }
+        setText('collab-counter', String(collabIdx + 1).padStart(2, '0') + ' / ' + String(collabs.length).padStart(2, '0'));
+        setText('collab-tag', item.tag);
+        setText('collab-kicker', item.kicker);
+        setText('collab-banner-title', item.banner);
+        setText('collab-banner-sub', item.sub);
+        setText('collab-title', item.title);
+        setText('collab-desc', item.desc);
+        setText('collab-m1', item.m1);
+        setText('collab-l1', item.l1);
+        setText('collab-m2', item.m2);
+        setText('collab-l2', item.l2);
+        setText('collab-m3', item.m3);
+        setText('collab-l3', item.l3);
       }
+
+      /* Render partnership config by REPLACING the current content.
+         The previous code concatenated cached collaborations with the
+         built-in defaults and only overwrote stat cards that still had a
+         counterpart, so deleted/cleared dashboard content stayed visible
+         and slides duplicated. This runs once from the current store
+         state and again on every cloud sync with the synced state. */
+      function renderPartnership(cfg) {
+        cfg = (cfg && typeof cfg === 'object') ? cfg : {};
+        if (subtitleEl) {
+          if (Object.prototype.hasOwnProperty.call(cfg, 'subtitle')) {
+            subtitleEl.textContent = cfg.subtitle || '';
+            subtitleEl.style.display = cfg.subtitle ? '' : 'none';
+          } else {
+            subtitleEl.textContent = defaultSubtitle;
+            subtitleEl.style.display = '';
+          }
+        }
+        renderStats(Array.isArray(cfg.stats) ? cfg.stats : defaultStats);
+        collabs = Array.isArray(cfg.collabs)
+          ? cfg.collabs.filter(function (c) { return c && typeof c === 'object'; })
+          : defaultCollabs.slice();
+        showCollab(Math.min(collabIdx, Math.max(collabs.length - 1, 0)));
+      }
+      renderPartnership(window.RiseNewsroom ? window.RiseNewsroom.load().partnershipConfig : null);
+      window.addEventListener('rise:cloud-synced', function () {
+        if (window.RiseNewsroom) renderPartnership(window.RiseNewsroom.load().partnershipConfig);
+      });
       document.querySelectorAll('[data-collab]').forEach(function (btn) {
         btn.addEventListener('click', function () { showCollab(Number(btn.getAttribute('data-collab'))); });
       });
@@ -368,18 +426,32 @@
           var company = document.getElementById('ad-company').value.trim();
           var slot = document.getElementById('ad-slot').value;
           var message = document.getElementById('ad-message').value.trim();
-          try { await window.RiseNewsroom.submitAd({ name: name, company: company, slot: slot, message: message }); }
-          catch (err) { document.getElementById('ad-success').textContent = 'Enquiry was not saved. ' + err.message; return; }
-          var subject = 'The Rise — Advertising enquiry: ' + slot;
-          var body = 'Name: ' + name + '\nCompany: ' + company + '\nSlot: ' + slot + '\n\n' + message;
-
-          document.getElementById('ad-success').textContent = 'Enquiry saved to The Rise BD Newsroom.';
+          var submitBtn = document.getElementById('ad-submit-btn');
+          var statusEl = document.getElementById('ad-success');
+          if (submitBtn && submitBtn.disabled) return;
+          if (!window.RiseNewsroom || typeof window.RiseNewsroom.submitAd !== 'function') {
+            statusEl.textContent = 'Enquiry was not saved. The submission service did not load; please reload and try again.';
+            return;
+          }
+          if (submitBtn) { submitBtn.disabled = true; submitBtn.setAttribute('aria-busy', 'true'); }
+          statusEl.textContent = 'Saving your enquiry…';
+          try {
+            await window.RiseNewsroom.submitAd({ name: name, company: company, slot: slot, message: message });
+          } catch (err) {
+            statusEl.textContent = 'Enquiry was not saved. ' + (err && err.message ? err.message : 'Please try again.');
+            return;
+          } finally {
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.removeAttribute('aria-busy'); }
+          }
+          // Only reached after the server confirmed the save.
+          statusEl.textContent = 'Enquiry saved to The Rise BD Newsroom.';
+          form.reset();
         });
       }
     });
   </script>
-  <script src="supabase-bridge.js?v=20261215-maintenance1" defer></script>
-  <script src="newsroom-store.js?v=20261215-live2" defer></script>
-  <script src="site-bootstrap.js?v=20261215-maintenance1" defer></script>
+  <script src="supabase-bridge.js?v=20261215-final1" defer></script>
+  <script src="newsroom-store.js?v=20261215-final1" defer></script>
+  <script src="site-bootstrap.js?v=20261215-final1" defer></script>
 </body>
 </html>

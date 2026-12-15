@@ -5,11 +5,11 @@
   <title>E-Newspaper — The Rise Daily Reading Edition</title>
   <meta name="description" content="Read The Rise as a two-page digital newspaper. Latest news, ideas and spotlights from Bangladesh, with zoom and print controls.">
   <meta name="theme-color" content="#123f44">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261213"><link rel="apple-touch-icon" href="favicon-98x98.png?v=20261213">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261215-final1"><link rel="apple-touch-icon" href="favicon-98x98.png?v=20261215-final1">
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261213"><link rel="stylesheet" href="publication.css?v=20261213">
-  <script src="supabase-bridge.js?v=20261215-maintenance1" defer></script><script src="newsroom-store.js?v=20261215-live2" defer></script><script src="site-bootstrap.js?v=20261215-maintenance1" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261215-final1"><link rel="stylesheet" href="publication.css?v=20261215-final1">
+  <script src="supabase-bridge.js?v=20261215-final1" defer></script><script src="newsroom-store.js?v=20261215-final1" defer></script><script src="site-bootstrap.js?v=20261215-final1" defer></script>
   <link rel="canonical" href="https://www.therisebd.com/epaper.html">
   <meta property="og:site_name" content="The Rise">
   <meta property="og:type" content="website">
@@ -29,10 +29,19 @@
   <!-- Google Analytics 4: replace G-XXXXXXXXXX with your GA4 Measurement ID -->
   <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script> -->
+  <style>
+    .ep-site-header,.ep-site-footer,.ep-main{width:min(1280px,calc(100% - 48px));margin-inline:auto}
+    .ep-reader-heading{display:flex;justify-content:space-between;align-items:end;gap:24px}
+    .ep-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+    .ep-control-group{display:flex;align-items:center;gap:8px}
+    .ep-toolbar button:disabled{opacity:.45;cursor:not-allowed}
+    .ep-viewer{max-height:78vh;overflow:auto;scrollbar-gutter:stable}
+    @media(max-width:780px){.ep-site-header,.ep-site-footer,.ep-main{width:calc(100% - 28px)}.ep-reader-heading{align-items:start;flex-direction:column}.ep-toolbar{justify-content:center}}
+  </style>
 </head>
 <body class="epaper-body">
   <a class="skip-link" href="#main">Skip to newspaper</a>
-  <header class="ep-site-header wrap"><a href="index.html" aria-label="The Rise home"><img src="logo-lockup.png?v=20261214" alt="The Rise." class="brand-lockup"></a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="spotlights.html">Spotlights</a><a href="epaper.html" aria-current="page">E-Newspaper</a><a href="categories.html">Categories</a></nav></header>
+  <header class="ep-site-header wrap"><a href="index.html" aria-label="The Rise home"><img src="logo-lockup.png?v=20261215-final1" alt="The Rise." class="brand-lockup"></a><nav aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="spotlights.html">Spotlights</a><a href="epaper.html" aria-current="page">E-Newspaper</a><a href="categories.html">Categories</a></nav></header>
   <main id="main" class="ep-main wrap">
     <div class="ep-reader-heading"><div><p class="edition-kicker">THE DAILY READING EDITION</p><h1>E-Newspaper <span>/ Digital Reading Edition</span></h1><time id="ep-edition-date"></time></div><p id="ep-update" role="status">Preparing your newspaper…</p></div>
     <div id="ep-reader-stage" class="ep-reader-stage">
@@ -49,6 +58,6 @@
     <nav class="ep-page-tabs" aria-label="Choose newspaper page"><button type="button" data-ep-page="0" aria-pressed="true"><b>01</b> News &amp; ideas</button><button type="button" data-ep-page="1" aria-pressed="false"><b>02</b> People &amp; perspectives</button></nav>
     <p class="ep-note">This live two-page edition updates from published Newsroom content. Story dates remain visible. These are edited excerpts; the linked articles contain the full reports. Printed copies are snapshots, not an archive.</p>
   </main>
-  <footer class="ep-site-footer wrap"><a href="index.html"><img class="brand-lockup" src="logo-lockup.png?v=20261214" alt="The Rise."></a><span>From Bangladesh, to the world.</span><a href="advertise.html">Partner with The Rise ↗</a></footer>
+  <footer class="ep-site-footer wrap"><a href="index.html"><img class="brand-lockup" src="logo-lockup.png?v=20261215-final1" alt="The Rise."></a><span>From Bangladesh, to the world.</span><a href="advertise.html">Partner with The Rise ↗</a></footer>
 </body>
 </html>
