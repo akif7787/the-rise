@@ -2226,6 +2226,327 @@ html body #main #editors-pick .sp-explore-btn:hover {
   background: #111114;
   color: #FFFFFF;
 }
+/* About The Rise (#about) — 4-Card Warm Cream & Brand Orange Statistics Showcase */
+html body #main section#about.contributors-section {
+  background: transparent !important;
+  padding: 20px 0 36px !important;
+}
+html body #main section#about .about-bento-wrap {
+  background: #FFFCFA !important;
+  border: 1px solid rgba(255, 77, 26, 0.12) !important;
+  border-radius: 28px !important;
+  padding: 46px 42px 44px !important;
+  box-shadow: 0 20px 54px rgba(17, 17, 20, 0.04) !important;
+}
+html body #main section#about .section-heading {
+  border-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 28px !important;
+  align-items: flex-start !important;
+}
+html body #main section#about .eyebrow {
+  color: #E0350A !important;
+  margin-bottom: 8px !important;
+}
+html body #main section#about #contributors-title {
+  font-family: var(--sans) !important;
+  font-size: clamp(28px, 3vw, 38px) !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.9px !important;
+  color: #3D1A0D !important;
+  margin: 0 0 10px !important;
+}
+html body #main section#about .about-sub-lead {
+  font-size: 13.5px !important;
+  line-height: 1.58 !important;
+  color: #6B5B53 !important;
+  max-width: 56ch !important;
+  margin: 0 !important;
+}
+html body #main section#about .text-button {
+  color: #E0350A !important;
+  font-weight: 700 !important;
+  border-bottom: 1.5px solid #E0350A !important;
+}
+html body #main section#about .home-impact-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 18px !important;
+  margin: 0 !important;
+}
+html body #main section#about .impact-stat-card {
+  position: relative !important;
+  overflow: hidden !important;
+  background: #FFFAF7 !important;
+  border: 1px solid rgba(255, 77, 26, 0.16) !important;
+  border-radius: 18px !important;
+  padding: 24px 22px 24px !important;
+  min-height: 238px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  text-align: left !important;
+  box-shadow: 0 8px 24px rgba(17, 17, 20, 0.03) !important;
+  transition: transform 0.28s cubic-bezier(.22, 1, .36, 1), box-shadow 0.28s ease, border-color 0.24s ease !important;
+}
+html body #main section#about .impact-stat-card:hover {
+  transform: translateY(-4px) !important;
+  border-color: rgba(255, 77, 26, 0.36) !important;
+  box-shadow: 0 18px 36px rgba(255, 77, 26, 0.12) !important;
+}
+html body #main section#about .about-stat-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: #FCECE4;
+  color: #D9461C;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+  border: 1px solid rgba(255, 77, 26, 0.14);
+}
+html body #main section#about .impact-stat-num {
+  font-family: var(--sans) !important;
+  font-size: clamp(28px, 2.5vw, 34px) !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.9px !important;
+  color: #B84A1E !important;
+  margin: 0 0 4px !important;
+}
+html body #main section#about .impact-stat-card h3 {
+  font-family: var(--sans) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #8C7A71 !important;
+  margin: 0 0 24px !important;
+}
+html body #main section#about .impact-stat-card p {
+  margin-top: auto !important;
+  font-size: 12.5px !important;
+  line-height: 1.55 !important;
+  color: #6B5B53 !important;
+  margin-bottom: 0 !important;
+}
+/* Featured Brand-Orange Card (#2, matching reference screenshot) */
+html body #main section#about .impact-stat-card.is-featured-orange {
+  background: linear-gradient(155deg, #FF7A3D 0%, #FF4D1A 56%, #E0350A 100%) !important;
+  border-color: transparent !important;
+  box-shadow: 0 22px 46px rgba(255, 77, 26, 0.30) !important;
+}
+html body #main section#about .impact-stat-card.is-featured-orange::after {
+  content: '';
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  bottom: -44%;
+  height: 75%;
+  border-radius: 50% 50% 0 0;
+  background: radial-gradient(ellipse at 65% 25%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.06) 65%, transparent 100%);
+  pointer-events: none;
+}
+html body #main section#about .impact-stat-card.is-featured-orange .about-stat-icon {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.34);
+}
+html body #main section#about .impact-stat-card.is-featured-orange .impact-stat-num,
+html body #main section#about .impact-stat-card.is-featured-orange h3,
+html body #main section#about .impact-stat-card.is-featured-orange p {
+  position: relative;
+  z-index: 1;
+  color: #FFFFFF !important;
+}
+html body #main section#about .impact-stat-card.is-featured-orange h3,
+html body #main section#about .impact-stat-card.is-featured-orange p {
+  color: rgba(255, 255, 255, 0.88) !important;
+}
+html body #main section#about .about-home-actions {
+  margin-top: 26px !important;
+  display: flex !important;
+  gap: 12px !important;
+  flex-wrap: wrap !important;
+}
+html body #main section#about .about-home-actions .button.outline {
+  background: #FFFFFF !important;
+  color: #3D1A0D !important;
+  border: 1px solid rgba(61, 26, 13, 0.16) !important;
+}
+@media (max-width: 980px) {
+  html body #main section#about .home-impact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+@media (max-width: 600px) {
+  html body #main section#about .about-bento-wrap {
+    padding: 28px 18px !important;
+    border-radius: 22px !important;
+  }
+  html body #main section#about .home-impact-grid {
+    grid-template-columns: 1fr !important;
+  }
+  html body #main section#about .impact-stat-card {
+    min-height: auto !important;
+  }
+}
+
+/* Our Values (#our-values) — Rounded 2-Column Editorial Values Showcase */
+html body #main section#our-values.our-values-section {
+  background: #FFFFFF !important;
+  border: 1px solid rgba(17, 17, 20, 0.08) !important;
+  border-radius: 28px !important;
+  padding: 52px 46px !important;
+  margin-block: 26px !important;
+  box-shadow: 0 20px 54px rgba(17, 17, 20, 0.04) !important;
+}
+.our-values-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 370px) minmax(0, 1fr);
+  gap: 48px;
+  align-items: stretch;
+}
+.our-values-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+.our-values-intro .eyebrow {
+  color: #E0350A !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 1px !important;
+  margin: 0 0 14px !important;
+}
+#our-values-title {
+  font-family: var(--sans) !important;
+  font-size: clamp(38px, 4.4vw, 54px) !important;
+  font-weight: 800 !important;
+  line-height: 1.02 !important;
+  letter-spacing: -1.6px !important;
+  color: #111114 !important;
+  margin: 0 0 18px !important;
+}
+.our-values-desc {
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: #5E626B;
+  margin: 0;
+  max-width: 34ch;
+}
+.our-values-foot {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #9CA3AF;
+}
+.our-values-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.our-value-card {
+  background: #F6F6F8;
+  border: 1px solid rgba(17, 17, 20, 0.06);
+  border-radius: 20px;
+  padding: 26px 24px 22px;
+  min-height: 224px;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.26s cubic-bezier(.22, 1, .36, 1), box-shadow 0.26s ease, border-color 0.24s ease;
+}
+.our-value-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 77, 26, 0.28);
+  box-shadow: 0 16px 34px rgba(17, 17, 20, 0.07);
+}
+.our-value-icon {
+  color: #111114;
+  margin-bottom: auto;
+  display: inline-flex;
+}
+.our-value-card p {
+  font-size: 13.5px;
+  line-height: 1.56;
+  color: #4B5563;
+  margin: 26px 0 16px;
+}
+.our-value-card h3 {
+  font-family: var(--sans) !important;
+  font-size: 15.5px !important;
+  font-weight: 700 !important;
+  color: #111114 !important;
+  margin: 0 !important;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 77, 26, 0.45);
+}
+.our-value-card.is-orange {
+  background: #FF4D1A;
+  border-color: #FF4D1A;
+  box-shadow: 0 18px 40px rgba(255, 77, 26, 0.26);
+}
+.our-value-card.is-orange:hover {
+  box-shadow: 0 24px 48px rgba(255, 77, 26, 0.34);
+}
+.our-value-card.is-orange .our-value-icon,
+.our-value-card.is-orange p,
+.our-value-card.is-orange h3 {
+  color: #FFFFFF !important;
+}
+.our-value-card.is-orange p {
+  color: rgba(255, 255, 255, 0.92) !important;
+}
+.our-value-card.is-orange h3 {
+  border-top-color: rgba(255, 255, 255, 0.42);
+}
+@media (max-width: 900px) {
+  html body #main section#our-values.our-values-section {
+    padding: 32px 20px !important;
+    border-radius: 22px !important;
+  }
+  .our-values-grid {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+@media (max-width: 560px) {
+  .our-values-cards {
+    grid-template-columns: 1fr;
+  }
+  .our-value-card {
+    min-height: 190px;
+  }
+}
+
+/* Ramos-style Directional Staggered Scroll Reveal for Headings, Cards & Content */
+.rise-anim-item {
+  opacity: 0;
+  transform: translate3d(0, 48px, 0) scale(0.94);
+  transition:
+    opacity 0.78s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--reveal-idx, 0) * 75ms);
+  will-change: opacity, transform;
+}
+.rise-anim-item[data-anim="left"] {
+  transform: translate3d(-48px, 12px, 0) scale(0.97);
+}
+.rise-anim-item[data-anim="right"] {
+  transform: translate3d(48px, 12px, 0) scale(0.97);
+}
+.rise-anim-item.is-shown {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise-anim-item {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
 /* Global 1-click Hide All Ad Placements toggle from Admin Dashboard */
 html.rise-ads-hidden body #main .ad-slot,
 html.rise-ads-hidden body #main .ad-row,

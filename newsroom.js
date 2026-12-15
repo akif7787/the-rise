@@ -2972,27 +2972,42 @@
   }
   syncMaintenanceForm();
 
+  function saveMaintenancePayload() {
+    var payload = {
+      enabled: Boolean((document.getElementById('nr-maint-enabled') || {}).checked),
+      launchDate: ((document.getElementById('nr-maint-date') || {}).value || '').trim(),
+      headline: ((document.getElementById('nr-maint-headline') || {}).value || '').trim(),
+      message: ((document.getElementById('nr-maint-message') || {}).value || '').trim()
+    };
+    var cur = nr.load();
+    cur.maintenanceMode = payload;
+    nr.save(cur);
+    sbSaveSetting('maintenanceMode', payload);
+    syncMaintenanceForm();
+    afterCommit(function () {
+      var msg = document.getElementById('nr-maint-msg');
+      if (msg) {
+        if (!currentUser) {
+          msg.textContent = 'Saved locally only — sign in with your Newsroom Supabase account to apply on therisebd.com.';
+        } else {
+          msg.textContent = payload.enabled
+            ? 'Under Construction mode is now ON for live visitors!'
+            : 'Under Construction mode turned OFF — website is live for everyone.';
+        }
+      }
+    });
+  }
   var maintForm = document.getElementById('nr-maintenance-form');
   if (maintForm) {
     maintForm.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
-      var payload = {
-        enabled: Boolean((document.getElementById('nr-maint-enabled') || {}).checked),
-        launchDate: ((document.getElementById('nr-maint-date') || {}).value || '').trim(),
-        headline: ((document.getElementById('nr-maint-headline') || {}).value || '').trim(),
-        message: ((document.getElementById('nr-maint-message') || {}).value || '').trim()
-      };
-      var cur = nr.load();
-      cur.maintenanceMode = payload;
-      nr.save(cur);
-      sbSaveSetting('maintenanceMode', payload);
-      syncMaintenanceForm();
-      afterCommit(function () {
-        var msg = document.getElementById('nr-maint-msg');
-        if (msg) msg.textContent = payload.enabled
-          ? 'Under Construction mode is now ON for live visitors!'
-          : 'Under Construction mode turned OFF — website is live for everyone.';
-      });
+      saveMaintenancePayload();
+    }));
+  }
+  var maintToggleEl = document.getElementById('nr-maint-enabled');
+  if (maintToggleEl) {
+    maintToggleEl.addEventListener('change', guarded(function () {
+      saveMaintenancePayload();
     }));
   }
 
@@ -3076,12 +3091,18 @@
     nr.save(cur);
     sbSaveSetting('hideAdPlacements', cur.hideAdPlacements);
     renderHideAdsControl();
-    var msgEl = document.getElementById('nr-hide-ads-msg');
-    if (msgEl) {
-      msgEl.textContent = cur.hideAdPlacements
-        ? 'All ad placement boxes are now hidden across the website.'
-        : 'All ad placement boxes are now visible again.';
-    }
+    afterCommit(function () {
+      var msgEl = document.getElementById('nr-hide-ads-msg');
+      if (msgEl) {
+        if (!currentUser) {
+          msgEl.textContent = 'Saved locally only — sign in with your Newsroom Supabase account to apply on therisebd.com.';
+        } else {
+          msgEl.textContent = cur.hideAdPlacements
+            ? 'All ad placement boxes are now hidden across the website.'
+            : 'All ad placement boxes are now visible again.';
+        }
+      }
+    });
   }
   var hideAdsBtn = document.getElementById('nr-hide-ads-btn');
   if (hideAdsBtn) {
