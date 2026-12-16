@@ -2321,6 +2321,7 @@
       email: parsed['Email Address'] || '',
       whatsapp: parsed['WhatsApp Number'] || '',
       city: parsed['City / Country'] || parsed['City / District'] || '',
+      occupation: parsed['Current Occupation / Status'] || '',
       inst: parsed['University / College / Workplace'] || '',
       department: parsed['Department / Subject'] || '',
       semester: parsed['Current Semester / Year'] || '',
@@ -2434,6 +2435,7 @@
     return {
       id: r.id, source: 'new', name: r.name || '', email: r.email || '',
       phone: r.phone || '', city: r.city || '', track: r.track || '',
+      occupation: r.occupation || '',
       university: r.university || '', department: r.department || '',
       semester: r.semester || '', cgpa: r.cgpa || '', location: r.location || '',
       experience: r.experience || '', social: r.social_link || '',
@@ -2451,7 +2453,7 @@
         return {
           id: item.id, source: 'legacy', name: item.name || '',
           email: info.email, phone: info.whatsapp, city: info.city,
-          track: info.roleOrTrack, university: info.inst,
+          track: info.roleOrTrack, occupation: info.occupation, university: info.inst,
           department: info.department, semester: info.semester,
           cgpa: info.cgpa, location: info.location,
           experience: info.experience, social: info.portfolio,
@@ -2547,7 +2549,8 @@
         'Hello ' + (a.name || '') + ', this is The Rise team about your Campus Ambassador / Volunteer application.') : '';
       var fields = [
         ['Email', a.email], ['WhatsApp / Phone', a.phone],
-        ['City / District', a.city], ['University / College', a.university],
+        ['City / District', a.city], ['Current Occupation / Status', a.occupation],
+        ['University / College', a.university],
         ['Department / Subject', a.department],
         ['Semester / Year', a.semester], ['CGPA', a.cgpa],
         ['Current Location', a.location],
@@ -2680,12 +2683,78 @@
     loadAmbassadorApplications();
   });
 
+
+  /* Expanded circular fields (job + ambassador/volunteer share one shape;
+     stored as JSON in site_settings, old circulars keep working). */
+  function circVal(id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; }
+  function circSet(id, v) { var el = document.getElementById(id); if (el) el.value = v == null ? '' : v; }
+  function collectCircular(p, existing, editId, kind) {
+    var vacancies = parseInt(circVal(p + '-vacancies'), 10);
+    var item = Object.assign({}, existing || {}, {
+      id: editId || ((kind === 'amb' ? 'amb-' : 'job-') + Date.now()),
+      title: circVal(p + '-title'),
+      category: circVal(p + '-category') || (kind === 'amb' ? 'Campus Ambassador' : 'Job'),
+      department: circVal(p + '-department'),
+      location: circVal(p + '-location') || (kind === 'amb' ? 'All Universities' : 'Dhaka / Remote'),
+      workMode: circVal(p + '-workmode'),
+      type: circVal(p + '-type') || 'Full-Time',
+      vacancies: isNaN(vacancies) || vacancies < 1 ? '' : vacancies,
+      salary: circVal(p + '-salary'),
+      salaryType: circVal(p + '-salarytype'),
+      deadline: circVal(p + '-deadline'),
+      experience: circVal(p + '-experience'),
+      education: circVal(p + '-education'),
+      description: circVal(p + '-desc'),
+      responsibilities: circVal(p + '-responsibilities'),
+      requirements: circVal(p + '-requirements'),
+      benefits: circVal(p + '-benefits'),
+      applicationProcess: circVal(p + '-process'),
+      applyLink: circVal(p + '-applylink'),
+      contactEmail: circVal(p + '-contactemail'),
+      contactPhone: circVal(p + '-contactphone'),
+      status: circVal(p + '-status') || 'Open',
+      featured: !!(document.getElementById(p + '-featured') || {}).checked,
+      createdAt: (existing && existing.createdAt) || new Date().toISOString()
+    });
+    if (kind === 'amb') { item.campus = item.location; item.perks = item.benefits.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).join(', '); }
+    return item;
+  }
+  function fillCircular(p, j, kind) {
+    circSet(p + '-edit-id', j.id);
+    circSet(p + '-title', j.title || '');
+    circSet(p + '-category', j.category || (kind === 'amb' ? (/volunteer/i.test(j.title || '') ? 'Volunteer' : 'Campus Ambassador') : 'Job'));
+    circSet(p + '-department', j.department || '');
+    circSet(p + '-location', j.location || j.campus || '');
+    circSet(p + '-workmode', j.workMode || '');
+    circSet(p + '-type', j.type || (kind === 'amb' ? 'Volunteer' : 'Full-Time'));
+    circSet(p + '-vacancies', j.vacancies || '');
+    circSet(p + '-salary', j.salary || j.stipend || '');
+    circSet(p + '-salarytype', j.salaryType || '');
+    circSet(p + '-deadline', /^(\d{4}-\d{2}-\d{2})/.test(j.deadline || '') ? String(j.deadline).slice(0, 10) : '');
+    circSet(p + '-experience', j.experience || '');
+    circSet(p + '-education', j.education || '');
+    circSet(p + '-desc', j.description || '');
+    circSet(p + '-responsibilities', j.responsibilities || '');
+    circSet(p + '-requirements', j.requirements || '');
+    circSet(p + '-benefits', j.benefits || String(j.perks || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).join('\n'));
+    circSet(p + '-process', j.applicationProcess || '');
+    circSet(p + '-applylink', j.applyLink || '');
+    circSet(p + '-contactemail', j.contactEmail || '');
+    circSet(p + '-contactphone', j.contactPhone || '');
+    circSet(p + '-status', j.status || 'Open');
+    var feat = document.getElementById(p + '-featured'); if (feat) feat.checked = !!j.featured;
+  }
+  function circStatusLabel(j) {
+    var st = String((j && j.status) || 'Open');
+    return st + ((j && j.featured) ? ' · Featured' : '');
+  }
+
   function renderRecruitmentTab(state) {
     var jobsBox = document.getElementById('nr-jobs-list');
     if (jobsBox) {
       var jobs = state.jobCirculars || [];
       jobsBox.innerHTML = jobs.length ? jobs.map(function (j) {
-        return '<div class="nr-clean-row"><div><strong>' + esc(j.title) + '</strong> <span class="nr-pill-soft">' + esc(j.type || 'Opening') + '</span><br><small>' + esc(j.location || 'Remote') + (j.deadline ? ' · Deadline: ' + esc(j.deadline) : '') + '</small></div>' +
+        return '<div class="nr-clean-row"><div><strong>' + esc(j.title) + '</strong> <span class="nr-pill-soft">' + esc(j.type || 'Opening') + '</span><br><small>' + esc(j.location || 'Remote') + (j.vacancies ? ' · Vacancies: ' + esc(j.vacancies) : '') + (j.deadline ? ' · Deadline: ' + esc(j.deadline) : '') + ' · ' + esc(circStatusLabel(j)) + '</small></div>' +
           '<div class="nr-row-actions"><button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-job="' + esc(j.id) + '">Edit</button>' +
           '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-job="' + esc(j.id) + '">Delete</button></div></div>';
       }).join('') : '<p class="nr-empty">No custom job circulars posted yet.</p>';
@@ -2693,14 +2762,7 @@
         b.addEventListener('click', guarded(function () {
           var j = (nr.load().jobCirculars || []).find(function (x) { return x.id === b.getAttribute('data-edit-job'); });
           if (!j) return;
-          document.getElementById('nr-job-edit-id').value = j.id;
-          document.getElementById('nr-job-title').value = j.title || '';
-          document.getElementById('nr-job-type').value = j.type || 'Part-Time';
-          document.getElementById('nr-job-location').value = j.location || '';
-          document.getElementById('nr-job-deadline').value = j.deadline || '';
-          if (document.getElementById('nr-job-department')) document.getElementById('nr-job-department').value = j.department || '';
-          if (document.getElementById('nr-job-salary')) document.getElementById('nr-job-salary').value = j.salary || '';
-          document.getElementById('nr-job-desc').value = j.description || '';
+          fillCircular('nr-job', j, 'job');
           afterCommit(function () { document.getElementById('nr-job-submit-btn').textContent = 'Save Job Circular →'; });
           document.getElementById('nr-job-cancel-edit').hidden = false;
         }));
@@ -2726,7 +2788,7 @@
     if (ambBox) {
       var tracks = state.ambassadorCirculars || [];
       ambBox.innerHTML = tracks.length ? tracks.map(function (t) {
-        return '<div class="nr-clean-row"><div><strong>' + esc(t.title) + '</strong> <span class="nr-pill-soft">' + esc(t.campus || 'All Campuses') + '</span><br><small>' + esc(t.perks || '') + '</small></div>' +
+        return '<div class="nr-clean-row"><div><strong>' + esc(t.title) + '</strong> <span class="nr-pill-soft">' + esc(t.campus || 'All Campuses') + '</span><br><small>' + esc((t.location || t.campus || '') + (t.deadline ? ' · Deadline: ' + t.deadline : '') + ' · ' + circStatusLabel(t)) + '</small></div>' +
           '<div class="nr-row-actions"><button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-amb="' + esc(t.id) + '">Edit</button>' +
           '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-amb="' + esc(t.id) + '">Delete</button></div></div>';
       }).join('') : '<p class="nr-empty">No custom ambassador/volunteer calls posted yet.</p>';
@@ -2734,12 +2796,7 @@
         b.addEventListener('click', guarded(function () {
           var t = (nr.load().ambassadorCirculars || []).find(function (x) { return x.id === b.getAttribute('data-edit-amb'); });
           if (!t) return;
-          document.getElementById('nr-amb-edit-id').value = t.id;
-          document.getElementById('nr-amb-title').value = t.title || '';
-          document.getElementById('nr-amb-campus').value = t.campus || '';
-          document.getElementById('nr-amb-perks').value = t.perks || '';
-          if (document.getElementById('nr-amb-deadline')) document.getElementById('nr-amb-deadline').value = t.deadline || '';
-          document.getElementById('nr-amb-desc').value = t.description || '';
+          fillCircular('nr-amb', t, 'amb');
           afterCommit(function () { document.getElementById('nr-amb-submit-btn').textContent = 'Save Track Call →'; });
           document.getElementById('nr-amb-cancel-edit').hidden = false;
         }));
@@ -4730,17 +4787,7 @@
       if (!Array.isArray(st.jobCirculars)) st.jobCirculars = [];
       var editId = document.getElementById('nr-job-edit-id').value.trim();
       var existingJob = editId ? (st.jobCirculars || []).find(function (x) { return x.id === editId; }) : null;
-      var item = {
-        id: editId || ('job-' + Date.now()),
-        title: document.getElementById('nr-job-title').value.trim(),
-        type: document.getElementById('nr-job-type').value,
-        location: document.getElementById('nr-job-location').value.trim() || 'Dhaka / Remote',
-        department: (document.getElementById('nr-job-department') || {}).value ? document.getElementById('nr-job-department').value.trim() : '',
-        salary: (document.getElementById('nr-job-salary') || {}).value ? document.getElementById('nr-job-salary').value.trim() : '',
-        deadline: document.getElementById('nr-job-deadline').value.trim(),
-        description: document.getElementById('nr-job-desc').value.trim(),
-        createdAt: (existingJob && existingJob.createdAt) || new Date().toISOString()
-      };
+      var item = collectCircular('nr-job', existingJob, editId, 'job');
       if (editId) {
         var idx = st.jobCirculars.findIndex(function (x) { return x.id === editId; });
         if (idx !== -1) st.jobCirculars[idx] = item; else st.jobCirculars.unshift(item);
@@ -4772,15 +4819,7 @@
       if (!Array.isArray(st.ambassadorCirculars)) st.ambassadorCirculars = [];
       var editId = document.getElementById('nr-amb-edit-id').value.trim();
       var existingAmb = editId ? (st.ambassadorCirculars || []).find(function (x) { return x.id === editId; }) : null;
-      var item = {
-        id: editId || ('amb-' + Date.now()),
-        title: document.getElementById('nr-amb-title').value.trim(),
-        campus: document.getElementById('nr-amb-campus').value.trim() || 'All Universities',
-        perks: document.getElementById('nr-amb-perks').value.trim(),
-        deadline: (document.getElementById('nr-amb-deadline') || {}).value ? document.getElementById('nr-amb-deadline').value.trim() : '',
-        description: document.getElementById('nr-amb-desc').value.trim(),
-        createdAt: (existingAmb && existingAmb.createdAt) || new Date().toISOString()
-      };
+      var item = collectCircular('nr-amb', existingAmb, editId, 'amb');
       if (editId) {
         var idx = st.ambassadorCirculars.findIndex(function (x) { return x.id === editId; });
         if (idx !== -1) st.ambassadorCirculars[idx] = item; else st.ambassadorCirculars.unshift(item);

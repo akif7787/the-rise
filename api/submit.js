@@ -66,9 +66,13 @@ module.exports = async (req, res) => {
       data = { id, name: text(p.name, 200, true), email: email(p.email),
         phone: text(p.whatsapp || p.phone, 50, true), city: optional(p.city, 100),
         track: text(p.track, 120, true), track_type: trackType,
-        university: text(p.university || p.institution, 300, true),
-        department: text(p.department, 200, true),
-        semester: text(p.semester, 100, true), cgpa: text(p.cgpa, 50, true),
+        occupation: optional(p.occupation, 120),
+        /* Non-student volunteers may leave study fields blank -> 'N/A'.
+           Campus Ambassador / Both still require them. */
+        university: trackType === 'volunteer' ? (optional(p.university || p.institution, 300) || 'N/A') : text(p.university || p.institution, 300, true),
+        department: trackType === 'volunteer' ? (optional(p.department, 200) || 'N/A') : text(p.department, 200, true),
+        semester: trackType === 'volunteer' ? (optional(p.semester, 100) || 'N/A') : text(p.semester, 100, true),
+        cgpa: trackType === 'volunteer' ? (optional(p.cgpa, 50) || 'N/A') : text(p.cgpa, 50, true),
         location: text(p.location, 200, true), experience: text(p.experience, 5000, true),
         social_link: optional(p.social, 500), why_join: text(p.why, 10000, true),
         photo_name: optional(p.photoName, 250), photo_note: optional(p.photoNote, 500),
@@ -114,7 +118,17 @@ module.exports = async (req, res) => {
       uploaded.push(objectPath); attachments.push({ path: objectPath, name: text(f.name, 250, true), purpose: f.purpose === 'proof' ? 'proof' : 'photo', type });
     }
     if (['article','nomination','ambassador'].includes(input.kind)) data.attachments = attachments;
-    await request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
+    const insertRow = () => request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
+    try { await insertRow(); } catch (err) {
+      /* Occupation column arrives with migrations/20261217_ambassador_occupation.sql.
+         Until it runs, keep the application (and the occupation text) instead
+         of failing: retry without the column, occupation noted in experience. */
+      if (input.kind !== 'ambassador' || data.occupation === undefined ||
+          !/occupation|PGRST204|schema cache/i.test(String((err && err.message) || ''))) throw err;
+      if (data.occupation) data.experience = ('Current occupation / status: ' + data.occupation + '\n\n' + (data.experience || '')).slice(0, 5000);
+      delete data.occupation;
+      await insertRow();
+    }
     let notificationSent = false;
     if (input.kind !== 'comment') { try { notificationSent = await require('./send-email').notifySubmission(input.kind, data); } catch (_) {} }
     return res.status(201).json({ ok: true, id, notificationSent, warning: !notificationSent && (input.kind === 'newsletter' || data.slot === 'General Contact Message') ? 'Saved to the Newsroom. The email notification could not be sent.' : undefined });
