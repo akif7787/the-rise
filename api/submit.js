@@ -1,6 +1,30 @@
 'use strict';
 const { request, body, text, email, rateLimit, failure, httpError } = require('../lib/server');
 const { createHash } = require('node:crypto');
+/* Bundled seed article/stories may not have a database row yet; comments
+   on them are still legitimate. Keys are 'article:<id>' / 'story:<id>'. */
+const { SEEDS } = require('../lib/og-data');
+/* A comment must attach to a real article/spotlight. Accepts the row id,
+   or its stored slug (canonicalised to the id). Throws 404 otherwise;
+   database errors propagate (never fail open into an orphan comment). */
+async function validateCommentTarget(data) {
+  const table = data.target_type === 'spotlight' ? 'spotlights' : 'news_articles';
+  const byId = await request('/rest/v1/' + table + '?select=id&id=eq.'
+    + encodeURIComponent(data.target_id) + '&limit=1', { service: true });
+  if (Array.isArray(byId) && byId.length) return;
+  try {
+    const bySlug = await request('/rest/v1/' + table + '?select=id&slug=eq.'
+      + encodeURIComponent(data.target_id.toLowerCase()) + '&limit=1', { service: true });
+    if (Array.isArray(bySlug) && bySlug[0] && bySlug[0].id) {
+      data.target_id = String(bySlug[0].id);
+      return;
+    }
+  } catch (_) { /* slug column not migrated yet: id/seed checks still apply */ }
+  const seedKind = data.target_type === 'spotlight' ? 'story' : 'article';
+  if (SEEDS[seedKind + ':' + data.target_id]) return;
+  throw httpError(404, 'That ' + (data.target_type === 'spotlight' ? 'story' : 'article')
+    + ' could not be found, so the comment was not posted.');
+}
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
@@ -9,6 +33,15 @@ module.exports = async (req, res) => {
     const input = body(req), p = input.payload || {}, id = input.id;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')) throw httpError(400, 'Invalid submission ID.');
     if (!['article','nomination','inquiry','newsletter','comment'].includes(input.kind)) throw httpError(400, 'Invalid form.');
+    /* Honeypot (comments): hidden fields people never fill (the comment
+       form's is named "website"). A filled value means a bot; reject
+       generically. Absent/empty is the normal human case. Scoped to
+       comments so other forms may legitimately gain a website field. */
+    for (const field of input.kind === 'comment' ? ['website', 'honeypot', '_gotcha'] : []) {
+      if (typeof p[field] === 'string' && p[field].trim()) {
+        throw httpError(400, 'Sorry, that submission could not be accepted. Please try again.');
+      }
+    }
     /* Comments are the most spam-prone public form: tighter bucket. */
     if (input.kind === 'comment') await rateLimit(req, 'comment', 10);
     else await rateLimit(req, 'submission', 20);
@@ -42,6 +75,9 @@ module.exports = async (req, res) => {
     }
     const existing = await request('/rest/v1/' + table + '?select=id&' + (input.kind === 'newsletter' ? 'email=eq.' + encodeURIComponent(data.email) : 'id=eq.' + id), { service: true });
     if (existing.length) return res.status(200).json({ ok: true, id });
+    /* Rate limit + length checks above, target must exist: the only
+       comment insert path left once anon insert is revoked (syncfix). */
+    if (input.kind === 'comment') await validateCommentTarget(data);
     const files = input.files || [];
     if (!Array.isArray(files) || files.length > 4 || (!['article','nomination'].includes(input.kind) && files.length)) throw httpError(400, 'Up to four submission images are allowed.');
     let total = 0; const attachments = [];

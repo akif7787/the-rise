@@ -98,13 +98,20 @@
     return Promise.allSettled([
       readAll('news_articles?select=*&order=created_at.desc,id.asc'),
       readAll('spotlights?select=*&order=created_at.desc,id.asc'),
-      readAll('authors?select=*&order=id.asc'),
+      readAll('authors?select=id,name,role,institution,photo_url,bio,history,links&order=id.asc'),
       readAll('ad_campaigns?select=*&status=eq.active&order=created_at.desc,id.asc'),
       readAll('site_settings?select=*&key=neq.recycleBin&order=key.asc')
     ]).then(function (results) {
       var nr = window.RiseNewsroom;
       if (!nr) return false;
       var state = nr.load();
+      // Author email is private: never pull it (explicit select above) and
+      // strip it from caches written by older builds.
+      if (state.customAuthors && typeof state.customAuthors === 'object') {
+        Object.keys(state.customAuthors).forEach(function (id) {
+          if (state.customAuthors[id]) delete state.customAuthors[id].email;
+        });
+      }
       var before = JSON.stringify(state);
       var changed = false;
       state.cloudLoaded = state.cloudLoaded || {};
@@ -120,6 +127,7 @@
             publishedAt: r.created_at, date: r.date_label, readTime: r.read_time || '5 min read',
             image: r.image_url || '', imageCaption: r.image_caption || '',
             body: Array.isArray(r.body) ? r.body : [],
+            tags: Array.isArray(r.tags) ? r.tags : (r.tags ? String(r.tags).split(/[,|]/).map(function (x) { return x.trim(); }).filter(Boolean) : []),
             sources: Array.isArray(r.sources) ? r.sources : []
           };
         });
@@ -143,6 +151,8 @@
             }),
             monogram: r.monogram || '', color: r.color || '#FF4D1A',
             summary: r.summary, headline: r.headline, publishedAt: r.created_at, featuredDate: r.featured_date,
+            imageCaption: r.image_caption || r.caption || '',
+            tags: Array.isArray(r.tags) ? r.tags : (r.tags ? String(r.tags).split(/[,|]/).map(function (x) { return x.trim(); }).filter(Boolean) : []),
             journey: Array.isArray(r.journey) ? r.journey : [],
             body: Array.isArray(r.body) ? r.body : [],
             sources: publicSources
@@ -158,7 +168,7 @@
           state.customAuthors[a.id] = {
             id: a.id, name: a.name, role: a.role, institution: a.institution, location: a.institution || '',
             photo: a.photo_url || 'akif-profile.jpg', bio: a.bio || '',
-            email: a.email || '', history: Array.isArray(a.history) ? a.history : [], links: Array.isArray(a.links) ? a.links : []
+            history: Array.isArray(a.history) ? a.history : [], links: Array.isArray(a.links) ? a.links : []
           };
         });
         changed = true;
@@ -253,6 +263,7 @@
             maintenanceMode: state.maintenanceMode
           });
         }
+        try { localStorage.setItem('rise_hide_ads_v1', state.hideAdPlacements ? '1' : '0'); } catch (_) {}
         changed = true;
       }
 

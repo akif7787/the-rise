@@ -20,19 +20,18 @@
 --   3. RLS policies + a guard trigger implementing the dashboard roles:
 --        Admin / Editor : select, hide/show, edit text, delete
 --        Moderator      : select, hide/show only (cannot edit text/delete)
---        anon           : insert a visible comment; NO select on the table
+--        anon           : NO access to the table at all (no select, no insert)
 --   4. updated_at maintenance, and (only if the earlier dashboard-sync
 --      migration is present) a site_content_version bump so open public
 --      pages refresh when comments change.
 --
--- How comments get in (two supported paths, pick one in the public UI):
---   A. POST /api/submit { kind: "comment", id: <uuid v4>, payload: {...} }
---      — server-side validation + rate limit (10/hour/IP), service-role
---      insert. PREFERRED: it is the only rate-limited path.
---   B. Direct anon INSERT into article_comments (policy below). Works, but
---      has no rate limit beyond the column checks — spam is then only
---      stopped by hiding/deleting in the dashboard. Do not expose path B
---      in the public UI if path A is available.
+-- How comments get in (ONE supported path):
+--   POST /api/submit { kind: "comment", id: <uuid v4>, payload: {...} }
+--   — server-side validation (target exists, honeypot, lengths) + rate
+--   limit (10/hour/IP), service-role insert. Direct anon/authenticated
+--   INSERT is deliberately NOT granted: it bypassed the rate limit and
+--   was a spam hole (sync audit 2026-12-16). Deploy the /api/submit
+--   comment path BEFORE running this, or comments cannot be posted.
 -- Public reads must use article_comments_public, never the base table.
 --
 -- Idempotent where possible: safe to re-run. It never deletes comment rows.
@@ -84,36 +83,19 @@ alter table public.article_comments enable row level security;
 -- ----------------------------------------------------------------------------
 -- 2. Grants + RLS policies
 --    Table privileges are the outer gate, RLS the inner one: both must pass.
---    anon gets INSERT only — no SELECT, so commenter emails (and hidden
---    comments) cannot be read with the publishable key, even by guessing ids.
+--    anon gets NOTHING on the base table — no SELECT (commenter emails and
+--    hidden comments stay private) and no INSERT (comments enter only via
+--    the rate-limited, service-role /api/submit path). Authenticated gets
+--    moderation verbs only; RLS below restricts them to team members.
 -- ----------------------------------------------------------------------------
 revoke all on public.article_comments from public, anon, authenticated;
-grant insert on public.article_comments to anon, authenticated;
 grant select, update, delete on public.article_comments to authenticated;
 grant all on public.article_comments to service_role;
 
--- Public submission: anyone may add a comment, but only a VISIBLE one that
--- satisfies the same length/format rules as the column checks (stated again
--- here so the policy is readable on its own). Nobody can insert a pre-hidden
--- comment, backdate it, or set updated_at to something else meaningful —
--- created_at/updated_at are still client-suppliable columns, so treat the
--- displayed date as approximate for path-B (direct anon) inserts; the
--- /api/submit path does not forward client timestamps.
+-- No public insert policy: drop the one an earlier draft created so
+-- re-running this file on an existing project also closes the hole
+-- (20261216_syncfix.sql does the same).
 drop policy if exists "Anyone can submit a comment" on public.article_comments;
-create policy "Anyone can submit a comment"
-  on public.article_comments
-  for insert
-  to anon, authenticated
-  with check (
-    status = 'visible'
-    and target_type in ('article', 'spotlight')
-    and char_length(btrim(target_id)) between 1 and 200
-    and (target_title is null or char_length(target_title) <= 500)
-    and char_length(btrim(name)) between 2 and 80
-    and char_length(email) <= 254
-    and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'
-    and char_length(btrim(comment)) between 2 and 2000
-  );
 
 -- Moderation read: any signed-in team member sees all comments, including
 -- hidden ones and emails. A signed-in NON-team account gets nothing.
@@ -229,8 +211,8 @@ create trigger article_comments_guard
 --    still succeeds on a project where that migration was never run.
 --    Trade-off: every new/hidden/edited comment bumps the content
 --    revision, so open public pages refresh — that is what makes comments
---    appear live, but it is also why the rate-limited /api/submit path is
---    preferred over direct anon inserts (spam would churn every visitor).
+--    appear live, but it is also why comments must enter through the
+--    rate-limited /api/submit path (spam would churn every visitor).
 -- ----------------------------------------------------------------------------
 do $$
 begin
@@ -266,9 +248,8 @@ commit;
 --    1. CAN select from article_comments_public and sees only visible rows.
 --    2. CANNOT select from article_comments at all (permission denied /
 --       empty), including by id, and cannot see a hidden comment anywhere.
---    3. CAN insert one visible comment (path B) but CANNOT insert with
---       status = 'hidden', a 1-character or 2001-character comment, or a
---       malformed email.
+--    3. CANNOT insert into article_comments directly at all (permission
+--       denied) — comments only enter via POST /api/submit kind=comment.
 --    4. CANNOT update or delete any comment.
 --
 -- C. Dashboard moderation (newsroom-secret.html -> Comments tab)

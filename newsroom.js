@@ -20,7 +20,41 @@
 
   var currentUser = null;
   var firstSyncDone = false;
+  /* Last known site_content_version revision (from the sync pull, updated
+     after every successful commit). Sent as expected_revision to
+     newsroom_apply_changes_v2 so a concurrent editor's save can never be
+     silently overwritten. */
   var syncRevision = null;
+  var applyV2Unavailable = false; /* set when the v2 RPC is not deployed yet */
+  var syncInProgress = false;
+  var dashboardDirty = false; /* unsaved form edits on screen */
+  function isModerator() { return roleOf() === 'Moderator'; }
+  function requireNotModerator(what) {
+    if (isModerator()) throw new Error('Moderators cannot ' + what + '. Ask an Admin or Editor.');
+  }
+  function isDashboardDirty() {
+    if (dashboardDirty) return true;
+    return ['nr-art-edit-id', 'nr-ed-edit-id', 'nr-spot-edit-id', 'nr-auth-edit-id', 'nr-ac-edit-id', 'nr-cat-edit-old']
+      .some(function (id) { var el = document.getElementById(id); return el && String(el.value || '').trim(); });
+  }
+  if (workspace) {
+    workspace.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && /nr-comments-search|nr-pc-|nr-camp-/.test(t.id || '')) return;
+      dashboardDirty = true;
+      updateForceSyncState();
+    });
+    workspace.addEventListener('change', function () { dashboardDirty = true; updateForceSyncState(); });
+  }
+  function updateForceSyncState() {
+    var btn = document.getElementById('nr-force-sync-btn');
+    if (!btn) return;
+    btn.disabled = !!(transaction || syncInProgress);
+    btn.title = transaction ? 'Wait for the current save to finish.'
+      : syncInProgress ? 'Sync already in progress.'
+      : isDashboardDirty() ? 'You have unsaved edits — Force Sync will ask before discarding them.'
+      : '';
+  }
   function roleOf() { return currentUser ? currentUser.role : ''; }
   function canRestoreKind(kind) {
     var role = roleOf();
@@ -50,6 +84,26 @@
     document.querySelectorAll('[data-bin-purge]').forEach(function (b) {
       gateButton(b, isAdmin, 'Only Admins can permanently delete Recycle Bin items.');
     });
+    /* Moderators review/hide only: no publish, unpublish, delete, send,
+       export or taxonomy changes (mirrors the hidden direct-publish forms). */
+    var isMod = isModerator();
+    ['nr-export-subs', 'nr-cat-submit-btn', 'nr-camp-submit-btn', 'nr-iv-send'].forEach(function (id) {
+      gateButton(document.getElementById(id), !isMod, 'Moderators cannot use this. Ask an Admin or Editor.');
+    });
+    var campFormEl = document.getElementById('nr-campaign-form');
+    if (campFormEl) campFormEl.querySelectorAll('button[type="submit"]').forEach(function (b) {
+      gateButton(b, !isMod, 'Moderators cannot send newsletter campaigns.');
+    });
+    var catFormEl = document.getElementById('nr-category-form');
+    if (catFormEl) catFormEl.querySelectorAll('input,button').forEach(function (b) {
+      gateButton(b, !isMod, 'Moderators cannot change categories.');
+    });
+    document.querySelectorAll('[data-accept-art],[data-accept-nom],[data-sel-art],[data-sel-story],' +
+      '[data-del-art-q],[data-del-nom-q],[data-del-sub],[data-edit-cat],[data-del-cat],' +
+      '[data-feature-story],[data-del-app],[data-del-ct],[data-reject-published]')
+      .forEach(function (b) {
+        if (isMod) { b.hidden = true; b.disabled = true; }
+      });
   }
   function isAuthError(err) {
     return !!err && (err.status === 401 || /jwt|access token|session (has )?expired|sign in again|unauthorized|not authenticated/i.test(String(err.message || err)));
@@ -94,6 +148,38 @@
     if (!el) { el = document.createElement('p'); el.id = 'nr-save-status'; el.className = 'rise-service-status'; el.setAttribute('role', 'alert'); workspace.prepend(el); }
     afterCommit(function () { el.textContent = 'Changes were not saved. ' + (error.message || 'Please try again.'); });
   }
+  function showSaveWarning(text) {
+    var el = document.getElementById('nr-save-warning');
+    if (!el) {
+      el = document.createElement('p');
+      el.id = 'nr-save-warning'; el.className = 'rise-service-status'; el.setAttribute('role', 'alert');
+      if (workspace) workspace.prepend(el);
+    }
+    el.textContent = text;
+  }
+  /* Concurrency conflict: stop, warn, offer reload/force-sync. The local
+     change was NOT saved and fresh data is NOT auto-loaded over the
+     editor's screen — they choose when to reload. */
+  function showRevisionConflict() {
+    var old = document.getElementById('nr-revision-conflict');
+    if (old) old.remove();
+    var box = document.createElement('div');
+    box.id = 'nr-revision-conflict'; box.className = 'rise-service-status'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<strong>⚠ Someone else saved changes since your last sync.</strong> ' +
+      'Your last change was <strong>not saved</strong> (nothing was overwritten). ' +
+      'Reload the fresh data, review it, then re-apply your change. ' +
+      '<button type="button" class="nr-btn nr-btn-primary nr-sm" id="nr-conflict-reload">Reload fresh data (Force Sync)</button> ' +
+      '<button type="button" class="nr-btn nr-btn-ghost nr-sm" id="nr-conflict-dismiss">Keep my screen for now</button>';
+    if (workspace) workspace.prepend(box);
+    document.getElementById('nr-conflict-dismiss').addEventListener('click', function () { box.remove(); });
+    document.getElementById('nr-conflict-reload').addEventListener('click', async function () {
+      if (isDashboardDirty() && !window.confirm('Reloading fresh data will discard the unsaved edits on this screen. Continue?')) return;
+      box.remove();
+      dashboardDirty = false;
+      await forceSyncNow();
+    });
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   async function runAction(callback, target, event) {
     if (transaction) { if (event) event.preventDefault(); return; }
     if (!currentUser) return callback.call(target, event);
@@ -102,38 +188,45 @@
       showActionError(new Error('Newsroom data has not finished syncing yet. Wait for sync to succeed (or use Force Sync) before editing.'));
       return;
     }
+    if (syncInProgress) {
+      if (event) event.preventDefault();
+      showActionError(new Error('A sync is in progress. Wait for it to finish before editing.'));
+      return;
+    }
     var before = { articles: JSON.parse(JSON.stringify(newsArticles)), stories: JSON.parse(JSON.stringify(stories)), authors: JSON.parse(JSON.stringify(newsAuthors)) };
     var originalState = JSON.stringify(nr.load());
     nr.beginDraft();
     transaction = { operations: [], effects: [] };
     workspace.inert = true; document.body.classList.add('nr-saving');
+    updateForceSyncState();
     var errorBox = document.getElementById('nr-save-status'); if (errorBox) errorBox.remove();
     try {
       await callback.call(target, event);
       var tx = transaction;
-      if (tx.operations.length && syncRevision !== null && sbReady() && typeof sbReady().contentVersion === 'function') {
-        var currentRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
-        if (String(currentRevision) !== String(syncRevision)) {
-          var revisionError = new Error('Newsroom content changed since your last sync. Your change was not saved; fresh data has been loaded — please review and try again.');
-          revisionError.revisionChanged = true;
-          throw revisionError;
-        }
-      }
+      var commitResult = null;
       if (tx.operations.length) {
         workspace.inert = true; document.body.classList.add('nr-saving');
-        var token = await sbReady().getAccessToken();
-        if (!token) throw new Error('Please sign in again.');
-        await sbReady().restFetch('rpc/newsroom_apply_changes', { method: 'POST', token: token, body: { operations: tx.operations } });
+        commitResult = await commitOperations(tx.operations);
       }
       var state = nr.endDraft(); transaction = null;
       if (!nr.save(state)) throw new Error('Saved to the database, but this browser could not refresh its cache. Reload the page.');
       if (tx.operations.length) {
         sbReady().announceContentChange();
-        if (typeof sbReady().contentVersion === 'function') {
+        if (commitResult && commitResult.revision != null) {
+          syncRevision = String(commitResult.revision);
+        } else if (typeof sbReady().contentVersion === 'function') {
           syncRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
         }
+        dashboardDirty = false;
       }
       tx.effects.forEach(function (effect) { effect(); });
+      if (!(commitResult && commitResult.slugStripped)) {
+        var warnEl = document.getElementById('nr-save-warning');
+        if (warnEl) warnEl.remove();
+      }
+      if (commitResult && commitResult.slugStripped) {
+        showSaveWarning('⚠ Saved, but without article/spotlight slugs: the database slug column is not there yet (migration pending). Pretty URLs keep working from headlines until then; re-save after the migration to store slugs.');
+      }
       if (tx.needsRender || tx.operations.length || JSON.stringify(state) !== originalState) renderAll();
     } catch (err) {
       nr.endDraft(); transaction = null;
@@ -141,13 +234,100 @@
       stories.splice.apply(stories, [0, stories.length].concat(before.stories));
       Object.keys(newsAuthors).forEach(function (id) { delete newsAuthors[id]; }); Object.assign(newsAuthors, before.authors);
       renderAll();
-      if (err && err.revisionChanged) await syncAdminFromSupabase();
-      showActionError(err);
+      if (err && err.revisionConflict) {
+        showRevisionConflict();
+      } else {
+        showActionError(err);
+      }
       if (isAuthError(err)) {
         lock();
         if (lockError) lockError.textContent = 'Your session has expired. Please sign in again to continue editing.';
       }
-    } finally { workspace.inert = false; document.body.classList.remove('nr-saving'); }
+    } finally { workspace.inert = false; document.body.classList.remove('nr-saving'); updateForceSyncState(); }
+  }
+
+  /* ---- Commit: v2 RPC with expected_revision, graceful v1 fallback ---- */
+  function isMissingV2Error(err) {
+    var m = String((err && err.message) || err || '');
+    return (err && err.status === 404) ||
+      /newsroom_apply_changes_v2|PGRST202|could not find the function|function .* does not exist/i.test(m);
+  }
+  function isSlugColumnError(err) {
+    var m = String((err && err.message) || err || '');
+    return /slug/i.test(m) && /column|schema cache|PGRST204|42703|does not exist|could not find/i.test(m);
+  }
+  function isRevisionConflictError(err) {
+    return /REVISION_CONFLICT/.test(String((err && err.message) || err || ''));
+  }
+  function stripSlugFromOps(operations) {
+    return operations.map(function (op) {
+      var copy = Object.assign({}, op);
+      if (copy.data && typeof copy.data === 'object' && 'slug' in copy.data) {
+        copy.data = Object.assign({}, copy.data);
+        delete copy.data.slug;
+      }
+      return copy;
+    });
+  }
+  function revisionConflictError() {
+    var e = new Error('Newsroom content changed since your last sync (another editor saved first). Your change was not saved and nothing was overwritten.');
+    e.revisionConflict = true;
+    return e;
+  }
+  async function commitOperations(operations) {
+    var sb = sbReady();
+    var token = await sb.getAccessToken();
+    if (!token) throw new Error('Please sign in again.');
+    if (syncRevision === null && typeof sb.contentVersion === 'function') {
+      syncRevision = await sb.contentVersion().then(function (r) { return String(r); }).catch(function () { return null; });
+    }
+    var slugStripped = false;
+    async function attempt(ops) {
+      /* Preferred: atomic v2 with the revision we last saw. */
+      if (!applyV2Unavailable && syncRevision !== null) {
+        var expected = /^\d+$/.test(String(syncRevision)) ? Number(syncRevision) : syncRevision;
+        try {
+          var res = await sb.restFetch('rpc/newsroom_apply_changes_v2', {
+            method: 'POST', token: token,
+            body: { operations: ops, expected_revision: expected }
+          });
+          var revision = null;
+          if (res && typeof res === 'object') {
+            if (res.revision != null) revision = res.revision;
+            else if (Array.isArray(res) && res[0] && res[0].revision != null) revision = res[0].revision;
+          }
+          return { revision: revision };
+        } catch (err) {
+          if (isRevisionConflictError(err)) throw revisionConflictError();
+          if (!isMissingV2Error(err)) throw err;
+          /* Migration not deployed yet: fall through to v1 below. */
+          applyV2Unavailable = true;
+        }
+      }
+      /* v1 fallback (pre-migration): client-side revision pre-check, then
+         the original RPC. Still never a silent overwrite on mismatch. */
+      if (syncRevision !== null && typeof sb.contentVersion === 'function') {
+        var current = await sb.contentVersion().catch(function () { return syncRevision; });
+        if (String(current) !== String(syncRevision)) throw revisionConflictError();
+      }
+      await sb.restFetch('rpc/newsroom_apply_changes', { method: 'POST', token: token, body: { operations: ops } });
+      return { revision: null };
+    }
+    try {
+      var out = await attempt(operations);
+      out.slugStripped = false;
+      return out;
+    } catch (err) {
+      /* Pre-migration database has no slug column: retry once without it. */
+      if (isSlugColumnError(err) && operations.some(function (op) { return op.data && 'slug' in op.data; })) {
+        slugStripped = true;
+        if (window.console) console.warn('Slug column missing in database; retrying save without slug.', err);
+        var retry = await attempt(stripSlugFromOps(operations));
+        retry.slugStripped = slugStripped;
+        return retry;
+      }
+      throw err;
+    }
   }
   function guarded(callback) {
     return function (event) { if (event && event.type === 'submit') event.preventDefault(); return runAction(callback, this, event); };
@@ -171,18 +351,51 @@
     });
   }
 
+  function slugifyLocal(str) {
+    return String(str || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'item';
+  }
+  /* Preserve an existing slug on rename; unique-ify against other items
+     (local state + the in-memory published lists) when creating one. */
+  function resolveSlug(item, baseText, stateList, globalList) {
+    var others = (stateList || []).concat(globalList || []);
+    if (item.slug) {
+      var clash = others.some(function (x) { return x && x.id !== item.id && x.slug === item.slug; });
+      if (!clash) return item.slug;
+    }
+    if (nr.uniqueSlug) return nr.uniqueSlug(item.slug || baseText, item.id, others);
+    return slugifyLocal(item.slug || baseText);
+  }
+  function parseSourcesText(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      var t = line.trim();
+      if (!t) return null;
+      var idx = t.indexOf('|');
+      if (idx === -1) return /^https?:\/\//i.test(t) ? { label: 'Reference', url: t } : null;
+      var label = t.slice(0, idx).trim();
+      var url = t.slice(idx + 1).trim();
+      return url ? { label: label || 'Reference', url: url } : null;
+    }).filter(Boolean);
+  }
+  function sourcesToText(sources) {
+    return (Array.isArray(sources) ? sources : []).map(function (x) {
+      return x && x.url ? ((x.label || 'Reference') + ' | ' + x.url) : '';
+    }).filter(Boolean).join('\n');
+  }
+  function isUuid(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '')); }
+
   function sbUpsertArticle(art) {
     if (!art) return;
+    art.slug = resolveSlug(art, art.headline, nr.load().publishedArticles, typeof newsArticles !== 'undefined' ? newsArticles : []);
     sbRest('news_articles?on_conflict=id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
       body: {
-        id: art.id, topic: art.topic || 'Policy & Society', badge_class: art.badgeClass || 'policy',
+        id: art.id, slug: art.slug, topic: art.topic || 'Policy & Society', badge_class: art.badgeClass || 'policy',
         headline: art.headline, dek: art.dek || '', author_id: art.authorId || '',
         author: art.author || 'The Rise Editorial Desk', affiliation: art.affiliation || '',
-        date_label: art.date !== undefined ? art.date : 'Today', read_time: art.readTime || '5 min read',
+        date_label: art.date || 'Today', read_time: art.readTime || '5 min read',
         image_url: art.image || '', image_caption: art.imageCaption || '',
-        body: art.body || [], sources: art.sources || []
+        body: art.body || [], sources: nr.cleanSources ? nr.cleanSources(art.sources) : (art.sources || [])
       }
     });
   }
@@ -216,11 +429,12 @@
         if (u) cleanSources.push({ label: '__rise_gallery', url: u });
       });
     }
+    story.slug = resolveSlug(story, story.name, nr.load().publishedStories, typeof stories !== 'undefined' ? stories : []);
     sbRest('spotlights?on_conflict=id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates' },
       body: {
-        id: story.id, name: story.name, category: story.category || 'Research',
+        id: story.id, slug: story.slug, name: story.name, category: story.category || 'Research',
         cats: story.cats || story.category || 'Research', achievement: story.achievement || '',
         image_url: story.localImage || '', monogram: story.monogram || '', color: story.color || '#FF4D1A',
         summary: story.summary || '', headline: story.headline || story.name,
@@ -233,6 +447,9 @@
   function syncAdminFromSupabase() {
     var sb = sbReady();
     if (!sb) return Promise.resolve(false);
+    if (syncInProgress) return Promise.resolve(false);
+    syncInProgress = true;
+    updateForceSyncState();
     return sb.getAccessToken().then(function (tok) {
       if (!tok) return false;
       return Promise.allSettled([
@@ -365,12 +582,19 @@
         if (typeof newsAuthors !== 'undefined') nr.hydrateAuthors(newsAuthors);
         renderAll();
         firstSyncDone = true;
+        applyV2Unavailable = false; /* re-probe v2 after each sync (migration may have landed) */
+        dashboardDirty = false;
+        if (typeof syncPopupForm === 'function') syncPopupForm(true);
+        updateForceSyncState();
         if (typeof sb.contentVersion === 'function') {
+          /* Track last known revision from the site_content_version pull. */
           return sb.contentVersion().then(function (rev) { syncRevision = String(rev); return true; }).catch(function () { syncRevision = null; return true; });
         }
         return true;
       });
-    }).catch(function (err) {
+    }).then(function (ok) { syncInProgress = false; updateForceSyncState(); return ok; })
+    .catch(function (err) {
+      syncInProgress = false; updateForceSyncState();
       showActionError(err);
       if (isAuthError(err)) {
         lock();
@@ -661,6 +885,12 @@
   function moveToRecycleBin(kind, label, sub, item) {
     var st = nr.load();
     if (!Array.isArray(st.recycleBin)) st.recycleBin = [];
+    /* Dedupe: re-deleting the same item replaces its old bin entry. */
+    if (item && item.id) {
+      st.recycleBin = st.recycleBin.filter(function (e) {
+        return !(e.kind === kind && e.item && e.item.id === item.id);
+      });
+    }
     st.recycleBin.unshift({
       id: 'bin-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       kind: kind,
@@ -746,14 +976,19 @@
     } else if (entry.kind === 'collab' && it) {
       st.partnershipConfig = st.partnershipConfig || {};
       if (!Array.isArray(st.partnershipConfig.collabs)) st.partnershipConfig.collabs = [];
+      st.partnershipConfig.collabs = st.partnershipConfig.collabs.filter(function (x) {
+        return !(x.tab === it.tab && x.title === it.title);
+      });
       st.partnershipConfig.collabs.unshift(it);
       sbSaveSetting('partnershipConfig', st.partnershipConfig);
     } else if (entry.kind === 'jobCircular' && it) {
       if (!Array.isArray(st.jobCirculars)) st.jobCirculars = [];
+      st.jobCirculars = st.jobCirculars.filter(function (x) { return x.id !== it.id; });
       st.jobCirculars.unshift(it);
       sbSaveSetting('jobCirculars', st.jobCirculars);
     } else if (entry.kind === 'ambassadorCircular' && it) {
       if (!Array.isArray(st.ambassadorCirculars)) st.ambassadorCirculars = [];
+      st.ambassadorCirculars = st.ambassadorCirculars.filter(function (x) { return x.id !== it.id; });
       st.ambassadorCirculars.unshift(it);
       sbSaveSetting('ambassadorCirculars', st.ambassadorCirculars);
     } else if (entry.kind === 'applicant' && it) {
@@ -767,6 +1002,7 @@
     } else if ((entry.kind === 'submission' || entry.kind === 'articleSubmission') && it) {
       if (!Array.isArray(st.articlesQueue)) st.articlesQueue = [];
       st.articlesQueue = st.articlesQueue.filter(function (x) { return x.id !== it.id; });
+      if (it.status === 'published') it = Object.assign({}, it, { status: 'pending' });
       st.articlesQueue.unshift(it);
       sbRest('article_submissions?on_conflict=id', {
         method: 'POST',
@@ -781,6 +1017,7 @@
     } else if ((entry.kind === 'nominationSubmission' || entry.kind === 'nomination') && it) {
       if (!Array.isArray(st.nominationsQueue)) st.nominationsQueue = [];
       st.nominationsQueue = st.nominationsQueue.filter(function (x) { return x.id !== it.id; });
+      if (it.status === 'published') it = Object.assign({}, it, { status: 'pending' });
       st.nominationsQueue.unshift(it);
       sbRest('nomination_submissions?on_conflict=id', {
         method: 'POST',
@@ -1062,6 +1299,47 @@
     }
   }
 
+  /* Reject/delete of a published submission: delete the published DB row
+     and write the tombstone so it disappears publicly and stays gone. */
+  function unpublishArticleRow(id) {
+    var st = nr.load();
+    sbSaveSetting('deletedArticleIds', st.deletedArticleIds || []);
+    sbSaveSetting('riseSelectIds', st.riseSelectIds || []);
+    sbRest('news_articles?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (typeof newsArticles !== 'undefined') {
+      var idx = newsArticles.findIndex(function (x) { return x.id === id; });
+      if (idx !== -1) newsArticles.splice(idx, 1);
+    }
+  }
+  function unpublishStoryRow(id) {
+    var st = nr.load();
+    sbSaveSetting('deletedStoryIds', st.deletedStoryIds || []);
+    sbSaveSetting('riseSelectIds', st.riseSelectIds || []);
+    sbRest('spotlights?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+    if (typeof stories !== 'undefined') {
+      var idx = stories.findIndex(function (x) { return x.id === id; });
+      if (idx !== -1) stories.splice(idx, 1);
+    }
+  }
+  function rejectArticleSubmission(id) {
+    var item = (nr.load().articlesQueue || []).find(function (x) { return x.id === id; });
+    var wasPublished = !!(item && item.status === 'published') ||
+      (nr.load().publishedArticles || []).some(function (x) { return x.id === id; });
+    if (wasPublished) requireNotModerator('unpublish a live article');
+    nr.rejectArticle(id); /* store removes published copy + tombstone */
+    sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
+    if (wasPublished) unpublishArticleRow(id);
+  }
+  function rejectNominationSubmission(id) {
+    var item = (nr.load().nominationsQueue || []).find(function (x) { return x.id === id; });
+    var wasPublished = !!(item && item.status === 'published') ||
+      (nr.load().publishedStories || []).some(function (x) { return x.id === id; });
+    if (wasPublished) requireNotModerator('unpublish a live spotlight');
+    nr.rejectNomination(id);
+    sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
+    if (wasPublished) unpublishStoryRow(id);
+  }
+
   function renderArticlesTab(state) {
     if (typeof renderCategoriesManager === 'function') renderCategoriesManager();
     /* Author select dropdown */
@@ -1090,10 +1368,16 @@
               '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' +
               '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-reject-art="' + esc(item.id) + '">Reject</button>' +
               delBtn
-            : revBtn +
-              (item.status === 'rejected' ? '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' : '') +
-              '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' +
-              delBtn;
+            : item.status === 'published'
+              ? revBtn +
+                '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Re-publish Edits</button>' +
+                '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-reject-published="1" data-reject-art="' + esc(item.id) + '">Reject &amp; Unpublish</button>' +
+                '<span class="nr-pill-soft">PUBLISHED</span>' +
+                delBtn
+              : revBtn +
+                '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' +
+                '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' +
+                delBtn;
           return '<div class="nr-q-card"><div><strong>' + esc(item.headline) + '</strong><p class="nr-sub-caption">By ' + esc(item.author) + ' · ' + esc(item.topic) + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
         }).join('');
         qBox.querySelectorAll('[data-review-art]').forEach(function (b) {
@@ -1101,16 +1385,14 @@
         });
         qBox.querySelectorAll('[data-accept-art]').forEach(function (b) {
           b.addEventListener('click', guarded(function () {
-            var id = b.getAttribute('data-accept-art');
-            publishAcceptedArticle(id);
+            requireNotModerator('publish articles');
+            publishAcceptedArticle(b.getAttribute('data-accept-art'));
             renderAll();
           }));
         });
         qBox.querySelectorAll('[data-reject-art]').forEach(function (b) {
           b.addEventListener('click', guarded(function () {
-            var id = b.getAttribute('data-reject-art');
-            nr.rejectArticle(id);
-            sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
+            rejectArticleSubmission(b.getAttribute('data-reject-art'));
             renderAll();
           }));
         });
@@ -1119,9 +1401,13 @@
             var id = b.getAttribute('data-del-art-q');
             var item = nr.load().articlesQueue.find(function (x) { return x.id === id; });
             confirmDelete(item ? item.headline : 'this submitted article', function () {
+              requireNotModerator('delete submissions');
+              var wasPublished = !!(item && item.status === 'published') ||
+                (nr.load().publishedArticles || []).some(function (x) { return x.id === id; });
               if (item) moveToRecycleBin('submission', item.headline || 'Submitted Article', 'By ' + (item.author || 'Guest'), Object.assign({}, item));
-              nr.deleteArticleSubmission(id);
+              nr.deleteArticleSubmission(id); /* also unpublishes */
               sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+              if (wasPublished) unpublishArticleRow(id);
               renderAll();
             });
           }));
@@ -1157,9 +1443,23 @@
           document.getElementById('nr-art-dek').value = art.dek || '';
           document.getElementById('nr-art-topic').value = art.topic || 'Policy & Society';
           var authSel = document.getElementById('nr-art-author-select');
-          if (authSel) authSel.value = (art.authorId && Array.from(authSel.options).some(function (o) { return o.value === art.authorId; })) ? art.authorId : '';
+          var authCustom = document.getElementById('nr-art-author-custom');
+          if (authSel && art.authorId && Array.from(authSel.options).some(function (o) { return o.value === art.authorId; })) {
+            authSel.value = art.authorId;
+            if (authCustom) authCustom.value = (art.author && newsAuthors[art.authorId] && art.author !== newsAuthors[art.authorId].name) ? art.author : '';
+          } else {
+            if (authSel) authSel.value = '';
+            /* Guest / deleted-author byline is preserved, not converted. */
+            if (authCustom) authCustom.value = (art.author && art.author !== 'The Rise Editorial Desk') ? art.author : '';
+          }
           var dateEl = document.getElementById('nr-art-date');
           if (dateEl) dateEl.value = art.date || '';
+          var rtEl = document.getElementById('nr-art-readtime');
+          if (rtEl) rtEl.value = art.readTime || '';
+          var capEl = document.getElementById('nr-art-caption');
+          if (capEl) capEl.value = art.imageCaption || '';
+          var srcEl = document.getElementById('nr-art-sources');
+          if (srcEl) srcEl.value = sourcesToText(art.sources);
           document.getElementById('nr-art-image').value = art.image || '';
           setArticleBlocksFromBody(art.body || []);
           var subBtn = document.getElementById('nr-art-submit-btn');
@@ -1262,11 +1562,17 @@
         var dateEl = document.getElementById('nr-ed-date');
         if (dateEl) dateEl.value = art.date || '';
         document.getElementById('nr-ed-image').value = art.image || '';
+        var capEl = document.getElementById('nr-ed-caption');
+        if (capEl) capEl.value = art.imageCaption || '';
+        var srcEl = document.getElementById('nr-ed-sources');
+        if (srcEl) srcEl.value = sourcesToText(art.sources);
         var bodyEl = document.getElementById('nr-ed-body');
         if (bodyEl) {
-          bodyEl.value = (art.body || []).map(function (p) {
-            return String(p || '').replace(/<\/p>\s*<p>/gi, '\n\n').replace(/<[^>]+>/g, '').trim();
-          }).filter(Boolean).join('\n\n');
+          /* Rich body: keep the stored HTML so formatting survives editing. */
+          bodyEl.innerHTML = (art.body || []).map(function (p) {
+            var t = String(p || '').trim();
+            return /^<[a-z]/i.test(t) ? t : '<p>' + esc(t) + '</p>';
+          }).join('');
         }
         var subBtn = document.getElementById('nr-ed-submit-btn');
         var canBtn = document.getElementById('nr-ed-cancel-edit');
@@ -1311,11 +1617,19 @@
       } else {
         qBox.innerHTML = state.nominationsQueue.map(function (item) {
           var revBtn = '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-review-nom="' + esc(item.id) + '">👁 Review &amp; Edit</button>';
+          var delBtn = '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-del-nom-q="' + esc(item.id) + '">Delete</button>';
           var actions = item.status === 'pending'
             ? revBtn +
               '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-nom="' + esc(item.id) + '">Accept &amp; Publish</button>' +
-              '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-reject-nom="' + esc(item.id) + '">Reject</button>'
-            : revBtn + '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>';
+              '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-reject-nom="' + esc(item.id) + '">Reject</button>' + delBtn
+            : item.status === 'published'
+              ? revBtn +
+                '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-nom="' + esc(item.id) + '">Re-publish Edits</button>' +
+                '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-reject-published="1" data-reject-nom="' + esc(item.id) + '">Reject &amp; Unpublish</button>' +
+                '<span class="nr-pill-soft">PUBLISHED</span>' + delBtn
+              : revBtn +
+                '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-nom="' + esc(item.id) + '">Accept &amp; Publish</button>' +
+                '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' + delBtn;
           return '<div class="nr-q-card"><div><strong>' + esc(item.name) + '</strong><p class="nr-sub-caption">' + esc(item.achievement) + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
         }).join('');
         qBox.querySelectorAll('[data-review-nom]').forEach(function (b) {
@@ -1323,17 +1637,31 @@
         });
         qBox.querySelectorAll('[data-accept-nom]').forEach(function (b) {
           b.addEventListener('click', guarded(function () {
-            var id = b.getAttribute('data-accept-nom');
-            publishAcceptedNomination(id);
+            requireNotModerator('publish spotlights');
+            publishAcceptedNomination(b.getAttribute('data-accept-nom'));
             renderAll();
           }));
         });
         qBox.querySelectorAll('[data-reject-nom]').forEach(function (b) {
           b.addEventListener('click', guarded(function () {
-            var id = b.getAttribute('data-reject-nom');
-            nr.rejectNomination(id);
-            sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
+            rejectNominationSubmission(b.getAttribute('data-reject-nom'));
             renderAll();
+          }));
+        });
+        qBox.querySelectorAll('[data-del-nom-q]').forEach(function (b) {
+          b.addEventListener('click', guarded(function () {
+            var id = b.getAttribute('data-del-nom-q');
+            var item = nr.load().nominationsQueue.find(function (x) { return x.id === id; });
+            confirmDelete(item ? item.name : 'this nomination', function () {
+              requireNotModerator('delete nominations');
+              var wasPublished = !!(item && item.status === 'published') ||
+                (nr.load().publishedStories || []).some(function (x) { return x.id === id; });
+              if (item) moveToRecycleBin('nominationSubmission', item.name || 'Nomination', item.achievement || '', Object.assign({}, item));
+              nr.deleteNominationSubmission(id); /* also unpublishes */
+              sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+              if (wasPublished) unpublishStoryRow(id);
+              renderAll();
+            });
           }));
         });
       }
@@ -1351,7 +1679,10 @@
         var editBtn = currentUser && currentUser.role !== 'Moderator'
           ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-edit-story="' + esc(s.id) + '">Edit</button>'
           : '';
-        return '<div class="nr-clean-row"><div><a href="story.html?id=' + encodeURIComponent(s.id) + '" target="_blank"><strong>' + esc(s.name) + '</strong></a><br><small>' + esc(s.achievement) + '</small></div><div class="nr-row-actions">' + selBtn + editBtn + delBtn + '</div></div>';
+        var featBtn = currentUser && currentUser.role !== 'Moderator'
+          ? '<button type="button" class="nr-btn ' + (s.isFeatured ? 'nr-btn-primary' : 'nr-btn-ghost') + ' nr-sm" data-feature-story="' + esc(s.id) + '">' + (s.isFeatured ? '★ Featured — Clear' : 'Set Featured') + '</button>'
+          : '';
+        return '<div class="nr-clean-row"><div><a href="story.html?id=' + encodeURIComponent(s.id) + '" target="_blank"><strong>' + esc(s.name) + '</strong></a><br><small>' + esc(s.achievement) + '</small></div><div class="nr-row-actions">' + featBtn + selBtn + editBtn + delBtn + '</div></div>';
       }).join('');
       pubBox.querySelectorAll('[data-edit-story]').forEach(function (b) {
         b.addEventListener('click', function () {
@@ -1365,6 +1696,12 @@
           document.getElementById('nr-spot-body').value = (item.body || []).join('\n\n');
           document.getElementById('nr-spot-gallery').value = (item.gallery || []).map(function (g) { return typeof g === 'string' ? g : g.src; }).join('\n');
           document.getElementById('nr-spot-location').value = '';
+          var setVal = function (id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
+          setVal('nr-spot-summary', item.summary);
+          setVal('nr-spot-headline', item.headline);
+          setVal('nr-spot-monogram', item.monogram);
+          setVal('nr-spot-featured-date', item.featuredDate);
+          setVal('nr-spot-cats', item.cats);
           document.getElementById('nr-spot-featured').checked = !!item.isFeatured;
           ['category', 'color'].forEach(function (key) {
             var select = document.getElementById('nr-spot-' + key);
@@ -1378,6 +1715,28 @@
           document.getElementById('nr-spot-pub-msg').textContent = '';
           document.getElementById('nr-spot-name').focus();
         });
+      });
+      pubBox.querySelectorAll('[data-feature-story]').forEach(function (b) {
+        b.addEventListener('click', guarded(function () {
+          requireNotModerator('change the featured spotlight');
+          var id = b.getAttribute('data-feature-story');
+          var st = nr.load();
+          var target = (st.publishedStories || []).find(function (x) { return x.id === id; }) ||
+            (typeof stories !== 'undefined' ? stories.find(function (x) { return x.id === id; }) : null);
+          var clearing = !!(target && target.isFeatured) || st.featuredSpotlightId === id;
+          /* Clearing leaves NO featured spotlight (no fallback to first). */
+          (st.publishedStories || []).forEach(function (other) {
+            var next = !clearing && other.id === id;
+            if (!!other.isFeatured !== next && isUuid(other.id)) {
+              sbRest('spotlights?id=eq.' + encodeURIComponent(other.id), { method: 'PATCH', body: { is_featured: next } });
+            }
+            other.isFeatured = next;
+          });
+          if (typeof stories !== 'undefined') stories.forEach(function (other) { other.isFeatured = !clearing && other.id === id; });
+          st.featuredSpotlightId = clearing ? '' : id;
+          nr.save(st);
+          renderAll();
+        }));
       });
       pubBox.querySelectorAll('[data-sel-story]').forEach(function (b) {
         b.addEventListener('click', guarded(function () {
@@ -1453,10 +1812,16 @@
         var id = b.getAttribute('data-del-author');
         var au = newsAuthors[id];
         confirmDelete(au ? au.name : 'this author', function () {
+          var linked = (nr.load().publishedArticles || []).filter(function (a) { return a.authorId === id; });
+          if (linked.length > 45) throw new Error('This author is linked to too many articles to clear in one save (50-change limit). Nothing was deleted.');
           if (au) moveToRecycleBin('author', au.name, (au.role || '') + ' · ' + (au.institution || ''), Object.assign({}, au));
-          nr.deleteAuthor(id);
+          nr.deleteAuthor(id); /* store clears authorId links, keeps byline */
           sbSaveSetting('deletedAuthorIds', nr.load().deletedAuthorIds);
           sbRest('authors?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+          linked.forEach(function (a) {
+            if (isUuid(a.id)) sbRest('news_articles?id=eq.' + encodeURIComponent(a.id), { method: 'PATCH', body: { author_id: '' } });
+          });
+          if (typeof newsArticles !== 'undefined') newsArticles.forEach(function (a) { if (a.authorId === id) a.authorId = ''; });
           delete newsAuthors[id];
           renderAll();
         });
@@ -1665,6 +2030,7 @@
           var id = b.getAttribute('data-del-sub');
           var sub = (nr.load().subscribers || []).find(function (x) { return x.id === id; });
           confirmDelete(sub ? sub.email : 'this subscriber', function () {
+            requireNotModerator('remove subscribers');
             if (sub) moveToRecycleBin('subscriber', sub.email, 'Source: ' + (sub.source || 'index.html'), Object.assign({}, sub));
             nr.deleteSubscriber(id);
             sbRest('newsletter_subscribers?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
@@ -1676,7 +2042,8 @@
     var histBox = document.getElementById('nr-campaigns-history');
     if (histBox) {
       histBox.innerHTML = (state.campaigns || []).slice(0, 5).map(function (c) {
-        return '<div class="nr-clean-row"><div><strong>' + esc(c.subject) + '</strong><br><small>Sent to ' + c.recipientCount + ' subscribers · ' + esc(fmtDate(c.sentAt)) + '</small></div></div>';
+        var statusTxt = c.status && c.status !== 'sent' ? ' · ' + esc(String(c.status).toUpperCase()) : '';
+        return '<div class="nr-clean-row"><div><strong>' + esc(c.subject) + '</strong><br><small>Sent to ' + c.recipientCount + ' subscribers · ' + esc(fmtDate(c.sentAt)) + statusTxt + '</small></div></div>';
       }).join('');
     }
   }
@@ -2317,7 +2684,8 @@
     if (typeof renderHideAdsControl === 'function') renderHideAdsControl();
     if (typeof syncSocialInputs === 'function') syncSocialInputs();
     if (typeof renderSystemHealth === 'function') renderSystemHealth();
-    if (currentUser && currentUser.role === 'Moderator') document.querySelectorAll('[data-accept-art],[data-accept-nom],[data-sel-art],[data-sel-story]').forEach(function (button) { button.hidden = true; });
+    if (typeof syncPopupForm === 'function') syncPopupForm(false);
+    if (currentUser && currentUser.role === 'Moderator') document.querySelectorAll('[data-accept-art],[data-accept-nom],[data-sel-art],[data-sel-story],[data-del-art-q],[data-del-nom-q],[data-del-sub],[data-edit-cat],[data-del-cat],[data-feature-story],[data-del-app],[data-del-ct],[data-reject-published]').forEach(function (button) { button.hidden = true; button.disabled = true; });
     refreshPhotoCardAutofill();
     renderRecycleBinTab(state);
     applyRoleGating();
@@ -2361,6 +2729,7 @@
       if (eds[i].contains(range.commonAncestorContainer)) {
         activeBlockEditor = eds[i];
         savedRteRange = range.cloneRange();
+        if (typeof syncRteToolbar === 'function') syncRteToolbar();
         break;
       }
     }
@@ -2379,6 +2748,7 @@
       }
     }
     var ok = false;
+    try { document.execCommand('styleWithCSS', false, true); } catch (_) {}
     try {
       ok = document.execCommand(cmd, false, value === undefined ? null : value);
     } catch (_) {}
@@ -2387,6 +2757,105 @@
     }
     ed.focus();
     captureRteSelection(ed);
+    if (typeof syncRteToolbar === 'function') syncRteToolbar();
+  }
+
+  function rteSelectionNode() {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    var range = sel.getRangeAt(0);
+    var ed = activeBlockEditor;
+    if (!ed || !ed.contains(range.commonAncestorContainer)) return null;
+    return { sel: sel, range: range, ed: ed };
+  }
+  function rteBlockAncestor(node, ed) {
+    var el = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    while (el && el !== ed && !/^(P|H1|H2|H3|H4|BLOCKQUOTE|LI|DIV)$/.test(el.tagName)) el = el.parentElement;
+    return el && el !== ed ? el : null;
+  }
+  function rteComputedAt(node) {
+    var el = node && node.nodeType === 1 ? node : (node && node.parentElement);
+    if (!el || !window.getComputedStyle) return null;
+    var cs = window.getComputedStyle(el);
+    return { size: Math.round(parseFloat(cs.fontSize) || 0), family: cs.fontFamily || '', color: cs.color || '', align: cs.textAlign || '' };
+  }
+  function rgbToHex(rgb) {
+    var m = String(rgb || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+    if (!m) return /^#[0-9a-f]{6}$/i.test(String(rgb)) ? String(rgb) : '';
+    return '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + Number(n).toString(16)).slice(-2); }).join('');
+  }
+  function syncRteToolbar() {
+    if (!rteToolbar) return;
+    var ctx = rteSelectionNode();
+    var status = document.getElementById('nr-rte-status');
+    if (!ctx) { if (status) status.textContent = 'Click in the article to format'; return; }
+    ['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight','justifyFull'].forEach(function (cmd) {
+      var btn = rteToolbar.querySelector('[data-rte-cmd="' + cmd + '"]');
+      if (!btn) return;
+      var on = false;
+      try { on = document.queryCommandState(cmd); } catch (_) {}
+      btn.classList.toggle('is-active', Boolean(on));
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var block = rteBlockAncestor(ctx.range.startContainer, ctx.ed);
+    var blockSel = document.getElementById('nr-rte-block');
+    var styleName = 'Normal';
+    if (block) {
+      var tag = block.tagName === 'LI' ? 'P' : block.tagName;
+      if (blockSel && ['P','H1','H2','H3','BLOCKQUOTE'].indexOf(tag) !== -1) blockSel.value = tag;
+      styleName = { P: 'Normal', H1: 'Heading 1', H2: 'Heading 2', H3: 'Heading 3', H4: 'Heading 4', BLOCKQUOTE: 'Quote', LI: 'List item', DIV: 'Normal' }[block.tagName] || 'Normal';
+    }
+    var a = rteComputedAt(ctx.range.startContainer);
+    var b = rteComputedAt(ctx.range.endContainer);
+    var mixed = Boolean(a && b && !ctx.range.collapsed && (a.size !== b.size || a.family !== b.family || a.color !== b.color));
+    var sizeSel = document.getElementById('nr-rte-size');
+    var sizeCustom = document.getElementById('nr-rte-size-custom');
+    if (a && a.size) {
+      if (sizeSel) sizeSel.value = mixed ? '' : (Array.from(sizeSel.options).some(function (o) { return o.value === String(a.size); }) ? String(a.size) : '');
+      if (sizeCustom && document.activeElement !== sizeCustom) sizeCustom.value = mixed ? '' : a.size;
+    }
+    var fontSel = document.getElementById('nr-rte-font');
+    var familyName = a ? a.family.split(',')[0].replace(/["']/g, '').trim() : '';
+    if (fontSel && familyName) {
+      var match = Array.from(fontSel.options).find(function (o) { return o.value && o.value.toLowerCase().indexOf(familyName.toLowerCase()) !== -1; });
+      fontSel.value = mixed ? '' : (match ? match.value : '');
+    }
+    var colorIn = document.getElementById('nr-rte-color');
+    var hex = a ? rgbToHex(a.color) : '';
+    if (colorIn && hex) { colorIn.value = hex; colorIn.parentElement.style.setProperty('--nr-rte-swatch', hex); }
+    if (status) {
+      status.textContent = styleName + ' · ' + (familyName || 'Default font') + ' · ' +
+        (mixed ? 'Mixed sizes' : ((a && a.size) ? a.size + 'px' : '—')) +
+        (a && a.align ? ' · Align ' + a.align : '') +
+        (ctx.range.collapsed ? ' · Cursor' : ' · Selected');
+    }
+  }
+  function applyRteInlineStyle(prop, value) {
+    var ctx = rteSelectionNode();
+    var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+    if (!ed) return;
+    if (!ctx) {
+      ed.focus();
+      var sel0 = window.getSelection();
+      if (savedRteRange && ed.contains(savedRteRange.commonAncestorContainer)) { sel0.removeAllRanges(); sel0.addRange(savedRteRange); }
+      ctx = rteSelectionNode();
+      if (!ctx) return;
+    }
+    var range = ctx.range;
+    var span = document.createElement('span');
+    span.style[prop] = value;
+    if (range.collapsed) {
+      span.textContent = '\u200b';
+      range.insertNode(span);
+      var r = document.createRange(); r.setStart(span.firstChild, 1); r.collapse(true);
+      ctx.sel.removeAllRanges(); ctx.sel.addRange(r);
+    } else {
+      try { range.surroundContents(span); }
+      catch (_) { span.appendChild(range.extractContents()); range.insertNode(span); }
+      var r2 = document.createRange(); r2.selectNodeContents(span);
+      ctx.sel.removeAllRanges(); ctx.sel.addRange(r2);
+    }
+    ed.focus(); captureRteSelection(ed); syncRteToolbar();
   }
 
   function createArticleBlockEl(idx, initial) {
@@ -2543,28 +3012,48 @@
         applyRteCommand(btn.getAttribute('data-rte-cmd'), null);
       });
     });
+    function rteCaptureOnFocus(el) {
+      if (!el) return;
+      el.addEventListener('mousedown', function () {
+        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+        if (ed) captureRteSelection(ed);
+      });
+    }
     var sizeSel = document.getElementById('nr-rte-size');
-    if (sizeSel) {
-      sizeSel.addEventListener('mousedown', function () {
-        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-        if (ed) captureRteSelection(ed);
-      });
-      sizeSel.addEventListener('change', function () {
-        if (!sizeSel.value) return;
-        applyRteCommand('fontSize', sizeSel.value);
-        sizeSel.value = '';
-      });
-    }
+    rteCaptureOnFocus(sizeSel);
+    if (sizeSel) sizeSel.addEventListener('change', function () {
+      if (sizeSel.value) applyRteInlineStyle('fontSize', sizeSel.value + 'px');
+    });
+    var sizeCustom = document.getElementById('nr-rte-size-custom');
+    rteCaptureOnFocus(sizeCustom);
+    if (sizeCustom) sizeCustom.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var n = Math.max(8, Math.min(96, parseInt(sizeCustom.value, 10) || 0));
+      if (n) applyRteInlineStyle('fontSize', n + 'px');
+    });
+    var fontSel = document.getElementById('nr-rte-font');
+    rteCaptureOnFocus(fontSel);
+    if (fontSel) fontSel.addEventListener('change', function () {
+      if (fontSel.value) applyRteCommand('fontName', fontSel.value);
+    });
     var blockSel = document.getElementById('nr-rte-block');
-    if (blockSel) {
-      blockSel.addEventListener('mousedown', function () {
-        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
-        if (ed) captureRteSelection(ed);
-      });
-      blockSel.addEventListener('change', function () {
-        applyRteCommand('formatBlock', blockSel.value);
-      });
-    }
+    rteCaptureOnFocus(blockSel);
+    if (blockSel) blockSel.addEventListener('change', function () {
+      applyRteCommand('formatBlock', blockSel.value);
+    });
+    var colorIn = document.getElementById('nr-rte-color');
+    rteCaptureOnFocus(colorIn);
+    if (colorIn) colorIn.addEventListener('input', function () {
+      colorIn.parentElement.style.setProperty('--nr-rte-swatch', colorIn.value);
+      applyRteCommand('foreColor', colorIn.value);
+    });
+    var hlIn = document.getElementById('nr-rte-highlight');
+    rteCaptureOnFocus(hlIn);
+    if (hlIn) hlIn.addEventListener('input', function () {
+      hlIn.parentElement.style.setProperty('--nr-rte-swatch', hlIn.value);
+      if (!document.execCommand || !applyRteCommand('hiliteColor', hlIn.value)) applyRteCommand('backColor', hlIn.value);
+    });
     var linkBtn = document.getElementById('nr-rte-link-btn');
     if (linkBtn) {
       linkBtn.addEventListener('mousedown', function (e) {
@@ -2574,11 +3063,65 @@
       });
       linkBtn.addEventListener('click', function () {
         var url = prompt('Enter link URL (https://...)');
-        if (url && /^https?:\/\//i.test(url.trim())) {
-          applyRteCommand('createLink', url.trim());
-        }
+        if (url && /^https?:\/\//i.test(url.trim())) applyRteCommand('createLink', url.trim());
       });
     }
+    var imgBtn = document.getElementById('nr-rte-image-btn');
+    var imgFile = document.getElementById('nr-rte-image-file');
+    if (imgBtn && imgFile) {
+      imgBtn.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        var ed = activeBlockEditor || (blocksBox && blocksBox.querySelector('.nr-rte-editor'));
+        if (ed) captureRteSelection(ed);
+      });
+      imgBtn.addEventListener('click', function () { imgFile.click(); });
+      imgFile.addEventListener('change', guarded(function () {
+        var f = imgFile.files && imgFile.files[0];
+        imgFile.value = '';
+        if (!f) return;
+        return uploadFileToMedia(f, function (url) {
+          applyRteCommand('insertImage', url);
+        }, document.getElementById('nr-art-pub-msg'));
+      }));
+    }
+    if (blocksBox) blocksBox.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      var k = String(e.key || '').toLowerCase();
+      var map = { b: 'bold', i: 'italic', u: 'underline', z: e.shiftKey ? 'redo' : 'undo', y: 'redo' };
+      if (k === 'k') {
+        e.preventDefault();
+        var url = prompt('Enter link URL (https://...)');
+        if (url && /^https?:\/\//i.test(url.trim())) applyRteCommand('createLink', url.trim());
+      } else if (map[k]) {
+        e.preventDefault();
+        applyRteCommand(map[k], null);
+      }
+    });
+    syncRteToolbar();
+    /* Keep the toolbar pinned while any part of the editor is on screen,
+       even after its natural sticky range inside the wrap ends. */
+    var rteWrap = rteToolbar.parentElement;
+    function pinRteToolbar() {
+      if (!rteWrap) return;
+      var wrapRect = rteWrap.getBoundingClientRect();
+      var shouldPin = wrapRect.top < 8 && wrapRect.bottom > 60;
+      if (shouldPin) {
+        rteToolbar.style.left = wrapRect.left + 'px';
+        rteToolbar.style.width = wrapRect.width + 'px';
+        if (!rteToolbar.classList.contains('is-fixed')) {
+          rteWrap.style.paddingTop = rteToolbar.offsetHeight + 'px';
+          rteToolbar.classList.add('is-fixed');
+        }
+      } else if (rteToolbar.classList.contains('is-fixed')) {
+        rteToolbar.classList.remove('is-fixed');
+        rteToolbar.style.left = '';
+        rteToolbar.style.width = '';
+        rteWrap.style.paddingTop = '';
+      }
+    }
+    window.addEventListener('scroll', pinRteToolbar, { passive: true });
+    window.addEventListener('resize', pinRteToolbar);
+    pinRteToolbar();
   }
 
   var artCoverInput = document.getElementById('nr-art-image-file');
@@ -2656,6 +3199,7 @@
         return;
       }
       var authorId = document.getElementById('nr-art-author-select').value;
+      var customAuthor = ((document.getElementById('nr-art-author-custom') || {}).value || '').trim();
       var authorObj = (typeof newsAuthors !== 'undefined' && authorId) ? newsAuthors[authorId] : null;
       var existingArt = (editId && typeof newsArticles !== 'undefined') ? newsArticles.find(function (x) { return x.id === editId; }) : null;
       var dateInput = document.getElementById('nr-art-date');
@@ -2663,14 +3207,18 @@
         headline: document.getElementById('nr-art-headline').value.trim(),
         dek: document.getElementById('nr-art-dek').value.trim(),
         topic: document.getElementById('nr-art-topic').value,
-        authorId: authorId,
-        author: authorObj ? authorObj.name : 'The Rise Editorial Desk',
-        affiliation: authorObj ? authorObj.institution : 'Dhaka, Bangladesh',
-        date: dateInput ? dateInput.value.trim() : '',
+        /* Guest byline wins and clears the author link; a blank date on
+           edit keeps the existing date (never writes empty). */
+        authorId: customAuthor ? '' : authorId,
+        author: customAuthor || (authorObj ? authorObj.name : ((existingArt && existingArt.author) || 'The Rise Editorial Desk')),
+        affiliation: (!customAuthor && authorObj) ? authorObj.institution : ((existingArt && existingArt.affiliation) || 'Dhaka, Bangladesh'),
+        date: (dateInput && dateInput.value.trim()) || (existingArt && existingArt.date) || '',
+        readTime: ((document.getElementById('nr-art-readtime') || {}).value || '').trim(),
         image: document.getElementById('nr-art-image').value.trim(),
+        imageCaption: ((document.getElementById('nr-art-caption') || {}).value || '').trim(),
         bodyHtml: bodyHtml,
         bodyText: bodyText,
-        sources: existingArt && Array.isArray(existingArt.sources) ? existingArt.sources : ''
+        sources: parseSourcesText((document.getElementById('nr-art-sources') || {}).value)
       };
       var art;
       if (editId && typeof nr.updatePublishedArticle === 'function') {
@@ -2711,6 +3259,8 @@
     var subBtn = document.getElementById('nr-ed-submit-btn');
     if (subBtn) afterCommit(function () { subBtn.textContent = 'Publish Editorial Now →'; });
     if (cancelEdEditBtn) cancelEdEditBtn.hidden = true;
+    var edBodyEl = document.getElementById('nr-ed-body');
+    if (edBodyEl) afterCommit(function () { edBodyEl.innerHTML = ''; });
     if (dirEdForm) afterCommit(function () { dirEdForm.reset(); });
   }
   if (cancelEdEditBtn) cancelEdEditBtn.addEventListener('click', resetEditorialFormMode);
@@ -2720,7 +3270,10 @@
       e.preventDefault();
       var editIdEl = document.getElementById('nr-ed-edit-id');
       var editId = editIdEl ? editIdEl.value.trim() : '';
-      var bodyText = document.getElementById('nr-ed-body').value.trim();
+      var edBodyEl = document.getElementById('nr-ed-body');
+      /* Rich bodyHtml is preserved end-to-end (contenteditable editor). */
+      var bodyHtml = edBodyEl ? edBodyEl.innerHTML.trim() : '';
+      var bodyText = edBodyEl ? (edBodyEl.textContent || '').trim() : '';
       if (!bodyText) {
         afterCommit(function () { document.getElementById('nr-ed-pub-msg').textContent = 'Please write the editorial content first.'; });
         return;
@@ -2740,11 +3293,13 @@
         authorId: customAuthor ? '' : authorId,
         author: resolvedAuthor,
         affiliation: (!customAuthor && authorObj) ? authorObj.institution : 'Opinion & Analysis · The Rise BD',
-        date: dateInput ? dateInput.value.trim() : '',
+        date: (dateInput && dateInput.value.trim()) || (existingEd && existingEd.date) || '',
         readTime: rtInput ? rtInput.value.trim() : '',
         image: document.getElementById('nr-ed-image').value.trim(),
+        imageCaption: ((document.getElementById('nr-ed-caption') || {}).value || '').trim(),
+        bodyHtml: bodyHtml,
         bodyText: bodyText,
-        sources: existingEd && Array.isArray(existingEd.sources) ? existingEd.sources : ''
+        sources: parseSourcesText((document.getElementById('nr-ed-sources') || {}).value)
       };
       var art;
       if (editId && typeof nr.updatePublishedArticle === 'function') {
@@ -2788,18 +3343,29 @@
         : [];
       var existingStory = editId ? ((nr.load().publishedStories || []).find(function (x) { return x.id === editId; }) ||
         (typeof stories !== 'undefined' ? stories.find(function (x) { return x.id === editId; }) : null)) : null;
+      var spotName = document.getElementById('nr-spot-name').value.trim();
+      var spotAchievement = document.getElementById('nr-spot-achievement').value.trim();
+      var summaryInput = ((document.getElementById('nr-spot-summary') || {}).value || '').trim();
+      /* Summary refresh on rename: an untouched auto summary that still
+         mentions the old name/achievement is regenerated. */
+      if (existingStory && summaryInput && summaryInput === String(existingStory.summary || '').trim() &&
+          (spotName !== existingStory.name || spotAchievement !== existingStory.achievement) &&
+          ((existingStory.name && summaryInput.indexOf(existingStory.name) !== -1) ||
+           (existingStory.achievement && summaryInput.indexOf(existingStory.achievement) !== -1))) {
+        summaryInput = spotAchievement;
+      }
       var story = nr.publishSpotlightDirect({
         id: editId || undefined,
         existingSnapshot: existingStory || undefined,
-        cats: existingStory ? existingStory.cats : undefined,
-        headline: existingStory ? existingStory.headline : undefined,
-        summary: existingStory ? existingStory.summary : undefined,
-        monogram: existingStory ? existingStory.monogram : undefined,
-        featuredDate: existingStory ? existingStory.featuredDate : undefined,
-        name: document.getElementById('nr-spot-name').value.trim(),
+        cats: ((document.getElementById('nr-spot-cats') || {}).value || '').trim(),
+        headline: ((document.getElementById('nr-spot-headline') || {}).value || '').trim(),
+        summary: summaryInput,
+        monogram: ((document.getElementById('nr-spot-monogram') || {}).value || '').trim(),
+        featuredDate: ((document.getElementById('nr-spot-featured-date') || {}).value || '').trim(),
+        name: spotName,
         category: document.getElementById('nr-spot-category').value,
         location: document.getElementById('nr-spot-location').value.trim(),
-        achievement: document.getElementById('nr-spot-achievement').value.trim(),
+        achievement: spotAchievement,
         color: colorEl ? colorEl.value : '#FF4D1A',
         cutoutImage: cutoutEl ? cutoutEl.value.trim() : '',
         image: document.getElementById('nr-spot-image').value.trim(),
@@ -2872,6 +3438,18 @@
         }
       });
       if (typeof newsAuthors !== 'undefined') newsAuthors[au.id] = au;
+      if (editId) {
+        /* Author rename propagates to article bylines. */
+        var stA = nr.load();
+        var linkedArts = (stA.publishedArticles || []).filter(function (a) { return a.authorId === au.id && a.author !== au.name; });
+        if (linkedArts.length > 45) throw new Error('This author has too many articles to update bylines in one save (50-change limit). Nothing was saved.');
+        linkedArts.forEach(function (a) {
+          a.author = au.name;
+          if (isUuid(a.id)) sbRest('news_articles?id=eq.' + encodeURIComponent(a.id), { method: 'PATCH', body: { author: au.name } });
+        });
+        nr.save(stA);
+        if (typeof newsArticles !== 'undefined') newsArticles.forEach(function (a) { if (a.authorId === au.id) a.author = au.name; });
+      }
       afterCommit(function () { document.getElementById('nr-auth-msg').textContent = editId ? 'Author profile updated!' : 'Author profile created!'; });
       afterCommit(resetAuthFormMode);
       renderAll();
@@ -3045,6 +3623,37 @@
   }
 
   var popForm = document.getElementById('nr-popup-form');
+  var popupDirty = false;
+  if (popForm) popForm.addEventListener('input', function () { popupDirty = true; });
+  /* Hydrate the popup form from the current saved popup so saving is
+     never a blind overwrite. Unsaved typing is not clobbered. */
+  function syncPopupForm(force) {
+    if (!popForm) return;
+    if (popupDirty && !force) return;
+    var pop = nr.load().popup;
+    var set = function (id, v) { var el = document.getElementById(id); if (el) el.value = v || ''; };
+    var dateVal = function (v) {
+      if (!v) return '';
+      return /Z$|[+-]\d{2}:?\d{2}$/.test(String(v)) ? dhakaInputValue(v) : String(v).slice(0, 16);
+    };
+    if (pop && typeof pop === 'object') {
+      set('nr-pop-title', pop.title);
+      set('nr-pop-msg', pop.message);
+      set('nr-pop-img', pop.imageUrl);
+      set('nr-pop-cta', pop.ctaText);
+      set('nr-pop-href', pop.ctaHref);
+      set('nr-pop-start', dateVal(pop.startAt));
+      set('nr-pop-end', dateVal(pop.endAt));
+      var act = document.getElementById('nr-pop-active');
+      if (act) act.checked = pop.active !== false;
+    } else {
+      ['nr-pop-title', 'nr-pop-msg', 'nr-pop-img', 'nr-pop-cta', 'nr-pop-href', 'nr-pop-start', 'nr-pop-end']
+        .forEach(function (id) { set(id, ''); });
+      var act2 = document.getElementById('nr-pop-active');
+      if (act2) act2.checked = true;
+    }
+    popupDirty = false;
+  }
   if (popForm) {
     popForm.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
@@ -3059,7 +3668,7 @@
         active: document.getElementById('nr-pop-active').checked
       });
       sbSaveSetting('popup', nr.load().popup);
-      afterCommit(function () { document.getElementById('nr-pop-status').textContent = 'Popup scheduled & active on public pages!'; });
+      afterCommit(function () { popupDirty = false; document.getElementById('nr-pop-status').textContent = 'Popup scheduled & active on public pages!'; });
     }));
   }
   var popClearBtn = document.getElementById('nr-pop-clear-btn');
@@ -3067,63 +3676,93 @@
     popClearBtn.addEventListener('click', guarded(function () {
       nr.clearPopup();
       sbSaveSetting('popup', null);
-      afterCommit(function () { document.getElementById('nr-pop-status').textContent = 'Popup disabled.'; });
+      afterCommit(function () {
+        popupDirty = false;
+        if (popForm) popForm.reset();
+        document.getElementById('nr-pop-status').textContent = 'Popup disabled.';
+      });
     }));
   }
 
   var campForm = document.getElementById('nr-campaign-form');
   var campaignAttempt = null;
+  function updateCampaignStatus(id, status, recipientCount) {
+    var apply = function () {
+      return runAction(function () {
+        var st = nr.load();
+        var camp = (st.campaigns || []).find(function (c) { return c.id === id; });
+        if (!camp) return;
+        camp.status = status;
+        if (recipientCount != null) camp.recipientCount = recipientCount;
+        if (status === 'sent') camp.sentAt = new Date().toISOString();
+        nr.save(st);
+        sbSaveSetting('campaigns', st.campaigns);
+        renderAll();
+      });
+    };
+    if (transaction) { setTimeout(apply, 1500); return; }
+    apply();
+  }
   if (campForm) {
     campForm.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
+      requireNotModerator('send newsletter campaigns');
       var state = nr.load();
       var topicFilter = document.getElementById('nr-camp-topic') ? document.getElementById('nr-camp-topic').value : 'ALL';
       var subject = document.getElementById('nr-camp-subject').value.trim();
       var headline = document.getElementById('nr-camp-headline').value.trim();
       var body = document.getElementById('nr-camp-body').value.trim();
-      var targets = state.subscribers.filter(function (s) {
+      var targets = state.subscribers.filter(function (sub) {
         if (topicFilter === 'ALL') return true;
-        if (!Array.isArray(s.topics) || !s.topics.length) return topicFilter === 'Latest Stories' || topicFilter === 'All Topics';
-        return s.topics.indexOf(topicFilter) !== -1 || s.topics.indexOf('All Topics') !== -1;
+        if (!Array.isArray(sub.topics) || !sub.topics.length) return topicFilter === 'Latest Stories' || topicFilter === 'All Topics';
+        return sub.topics.indexOf(topicFilter) !== -1 || sub.topics.indexOf('All Topics') !== -1;
       });
       var msgEl = document.getElementById('nr-camp-msg');
-      var emails = targets.map(function (s) { return s.email; });
+      var emails = targets.map(function (sub) { return sub.email; });
       var campaignFingerprint = JSON.stringify([emails, subject, headline, body]);
       if (!campaignAttempt || campaignAttempt.fingerprint !== campaignFingerprint) campaignAttempt = { fingerprint: campaignFingerprint, id: crypto.randomUUID() };
       if (!emails.length) {
         if (msgEl) afterCommit(function () { msgEl.textContent = 'No matching subscribers; no email sent.'; });
-        afterCommit(function () { campForm.reset(); });
         renderAll();
         return;
       }
-      if (msgEl) afterCommit(function () { msgEl.textContent = 'Sending to ' + emails.length + ' subscriber(s) via Resend…'; });
-      return (sbReady() && typeof sbReady().getAccessToken === 'function' ? sbReady().getAccessToken() : Promise.resolve(null)).then(function (tok) {
-        return fetch('/api/send-email', {
-          method: 'POST',
-          headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'Authorization': 'Bearer ' + tok } : {}),
-          body: JSON.stringify({
-            action: 'broadcast', requestId: campaignAttempt.id,
-            recipients: emails,
-            subject: subject,
-            headline: headline,
-            body: body
-          })
-        }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
-      }).then(function (res) {
-        if (res.ok && res.data && res.data.ok) {
-          afterCommit(function () { campaignAttempt = null; });
-          nr.saveCampaign({ subject: '[' + topicFilter + '] ' + subject, headline: headline, body: body, recipientCount: res.data.sent });
-          sbSaveSetting('campaigns', nr.load().campaigns);
-          if (msgEl) afterCommit(function () { msgEl.textContent = 'Sent to ' + res.data.sent + ' subscriber(s) via Resend!'; });
-          afterCommit(function () { campForm.reset(); });
-          renderAll();
-        } else {
-          var errMsg = (res.data && res.data.error) || 'Resend API unavailable';
-          if (msgEl) afterCommit(function () { msgEl.textContent = 'Delivery incomplete: ' + errMsg; });
-        }
-      }).catch(function () {
-        if (msgEl) afterCommit(function () { msgEl.textContent = 'Delivery could not be confirmed. Your message is still here; retry when the service is available.'; });
+      var attemptId = campaignAttempt.id;
+      /* 1) Commit the campaign record (status queued) in this transaction.
+         2) Only after that commit succeeds does the email actually send —
+            a failed save can no longer send mail. */
+      nr.saveCampaign({
+        id: attemptId, subject: '[' + topicFilter + '] ' + subject, headline: headline,
+        body: body, topic: topicFilter, status: 'queued', recipientCount: emails.length
       });
+      sbSaveSetting('campaigns', nr.load().campaigns);
+      if (msgEl) afterCommit(function () { msgEl.textContent = 'Campaign saved. Sending to ' + emails.length + ' subscriber(s) via Resend…'; });
+      afterCommit(function () {
+        (sbReady() && typeof sbReady().getAccessToken === 'function' ? sbReady().getAccessToken() : Promise.resolve(null)).then(function (tok) {
+          return fetch('/api/send-email', {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, tok ? { 'Authorization': 'Bearer ' + tok } : {}),
+            body: JSON.stringify({
+              action: 'broadcast', requestId: attemptId,
+              recipients: emails, subject: subject, headline: headline, body: body
+            })
+          }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+        }).then(function (res) {
+          if (res.ok && res.data && res.data.ok) {
+            campaignAttempt = null;
+            if (msgEl) msgEl.textContent = 'Sent to ' + res.data.sent + ' subscriber(s) via Resend!';
+            campForm.reset();
+            updateCampaignStatus(attemptId, 'sent', res.data.sent);
+          } else {
+            var errMsg = (res.data && res.data.error) || 'Resend API unavailable';
+            if (msgEl) msgEl.textContent = 'Campaign saved but delivery incomplete: ' + errMsg + ' Your message is still here; retry to resend.';
+            updateCampaignStatus(attemptId, 'failed', null);
+          }
+        }).catch(function () {
+          if (msgEl) msgEl.textContent = 'Campaign saved but delivery could not be confirmed. Your message is still here; retry when the service is available.';
+          updateCampaignStatus(attemptId, 'failed', null);
+        });
+      });
+      renderAll();
     }));
   }
 
@@ -3224,8 +3863,16 @@
   var exportBtn = document.getElementById('nr-export-subs');
   if (exportBtn) {
     exportBtn.addEventListener('click', guarded(function () {
+      requireNotModerator('export subscriber data');
       var subs = nr.load().subscribers;
-      var csv = 'Email,Source,SubscribedAt\n' + subs.map(function (s) { return '"' + s.email + '","' + s.source + '","' + s.subscribedAt + '"'; }).join('\n');
+      var csvCell = function (v) {
+        var t = String(v == null ? '' : v);
+        if (/^[=+\-@]/.test(t)) t = "'" + t; /* spreadsheet formula guard */
+        return '"' + t.replace(/"/g, '""') + '"';
+      };
+      var csv = 'Email,Topics,Source,SubscribedAt\n' + subs.map(function (sub) {
+        return [sub.email, (Array.isArray(sub.topics) ? sub.topics.join('; ') : ''), sub.source, sub.subscribedAt].map(csvCell).join(',');
+      }).join('\n');
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = 'therisebd-subscribers.csv';
@@ -3314,23 +3961,49 @@
   }
 
   var forceSyncBtn = document.getElementById('nr-force-sync-btn');
+  async function forceSyncNow() {
+    var m = document.getElementById('nr-settings-util-msg');
+    if (transaction || syncInProgress) {
+      if (m) m.textContent = transaction ? 'Wait for the current save to finish before syncing.' : 'Sync already in progress…';
+      return false;
+    }
+    if (m) m.textContent = 'Syncing fresh data from Supabase…';
+    if (forceSyncBtn) forceSyncBtn.disabled = true;
+    if (workspace) workspace.inert = true;
+    var synced = false;
+    try {
+      synced = await syncAdminFromSupabase();
+    } finally {
+      if (workspace) workspace.inert = false;
+      updateForceSyncState();
+    }
+    if (!synced) {
+      if (m) m.textContent = 'Sync failed. Editing stays blocked until a sync succeeds — check the error above and try again.';
+      return false;
+    }
+    syncSocialInputs();
+    renderSystemHealth();
+    renderLeadershipVisibility();
+    renderHideAdsControl();
+    renderCategoriesManager();
+    syncMaintenanceForm();
+    if (typeof syncPopupForm === 'function') syncPopupForm(true);
+    if (m) m.textContent = 'Cloud data synced successfully!';
+    return true;
+  }
   if (forceSyncBtn) {
     forceSyncBtn.addEventListener('click', async function () {
-      var m = document.getElementById('nr-settings-util-msg');
-      if (m) m.textContent = 'Syncing fresh data from Supabase…';
-      var synced = await syncAdminFromSupabase();
-      if (!synced) {
-        if (m) m.textContent = 'Sync failed. Editing stays blocked until a sync succeeds — check the error above and try again.';
+      /* Race guard: never sync over a save in flight or unsaved edits
+         without asking first. */
+      if (transaction || syncInProgress) { updateForceSyncState(); return; }
+      if (isDashboardDirty() &&
+          !window.confirm('You have unsaved edits on this screen. Force Sync will reload fresh data and discard them. Continue?')) {
         return;
       }
-      syncSocialInputs();
-      renderSystemHealth();
-      renderLeadershipVisibility();
-      renderHideAdsControl();
-      renderCategoriesManager();
-      syncMaintenanceForm();
-      if (m) m.textContent = 'Cloud data synced successfully!';
+      dashboardDirty = false;
+      await forceSyncNow();
     });
+    updateForceSyncState();
   }
 
   function maintenanceDhakaToday() {
@@ -3529,6 +4202,59 @@
   }
   renderHideAdsControl();
 
+  /* Category rename/delete propagation: articles, spotlights (category +
+     cats), both submission queues and subscriber topics all move together.
+     Delete sends orphans to "Uncategorized". Returns affected-row count;
+     throws before mutating if it cannot fit one atomic save. */
+  function propagateCategory(oldName, newName) {
+    var st = nr.load();
+    var arts = (st.publishedArticles || []).filter(function (a) { return a.topic === oldName; });
+    var spots = (st.publishedStories || []).filter(function (x) {
+      return x.category === oldName || (x.cats && String(x.cats).indexOf(oldName) !== -1);
+    });
+    var artQ = (st.articlesQueue || []).filter(function (x) { return x.topic === oldName; });
+    var nomQ = (st.nominationsQueue || []).filter(function (x) { return x.category === oldName; });
+    var subs = (st.subscribers || []).filter(function (x) {
+      return Array.isArray(x.topics) && x.topics.indexOf(oldName) !== -1;
+    });
+    var opCount = arts.concat(spots, artQ, nomQ, subs).filter(function (x) { return isUuid(x.id); }).length;
+    if (opCount + 1 > 50) {
+      throw new Error('This category is used by too many items to update atomically in one save (50-change limit). Nothing was changed.');
+    }
+    arts.forEach(function (a) {
+      a.topic = newName;
+      if (isUuid(a.id)) sbRest('news_articles?id=eq.' + encodeURIComponent(a.id), { method: 'PATCH', body: { topic: newName } });
+    });
+    var catsRe = new RegExp('(^|[\\s,|])' + oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[\\s,|])', 'g');
+    var replaceCats = function (cats) { return String(cats).replace(catsRe, '$1' + newName); };
+    spots.forEach(function (x) {
+      if (x.category === oldName) x.category = newName;
+      if (x.cats && String(x.cats).indexOf(oldName) !== -1) x.cats = replaceCats(x.cats);
+      if (isUuid(x.id)) sbRest('spotlights?id=eq.' + encodeURIComponent(x.id), { method: 'PATCH', body: { category: x.category, cats: x.cats || x.category } });
+    });
+    artQ.forEach(function (x) {
+      x.topic = newName;
+      if (isUuid(x.id)) sbRest('article_submissions?id=eq.' + encodeURIComponent(x.id), { method: 'PATCH', body: { topic: newName } });
+    });
+    nomQ.forEach(function (x) {
+      x.category = newName;
+      if (isUuid(x.id)) sbRest('nomination_submissions?id=eq.' + encodeURIComponent(x.id), { method: 'PATCH', body: { category: newName } });
+    });
+    subs.forEach(function (x) {
+      var seen = {};
+      x.topics = x.topics.map(function (t) { return t === oldName ? newName : t; })
+        .filter(function (t) { if (seen[t]) return false; seen[t] = true; return true; });
+      if (isUuid(x.id)) sbRest('newsletter_subscribers?id=eq.' + encodeURIComponent(x.id), { method: 'PATCH', body: { topics: x.topics } });
+    });
+    nr.save(st);
+    if (typeof newsArticles !== 'undefined') newsArticles.forEach(function (a) { if (a.topic === oldName) a.topic = newName; });
+    if (typeof stories !== 'undefined') stories.forEach(function (x) {
+      if (x.category === oldName) x.category = newName;
+      if (x.cats && String(x.cats).indexOf(oldName) !== -1) x.cats = replaceCats(x.cats);
+    });
+    return arts.length + spots.length + artQ.length + nomQ.length + subs.length;
+  }
+
   function renderCategoriesManager() {
     var cats = nr.getCategories ? nr.getCategories() : [];
     var artTopicSel = document.getElementById('nr-art-topic');
@@ -3574,12 +4300,17 @@
         var cur = nr.getCategories();
         if (cur.length <= 1) throw new Error('At least one category must remain.');
         confirmDelete('category "' + targetName + '"', function () {
-          var next = nr.saveCategories(cur.filter(function (x) { return x !== targetName; }));
+          requireNotModerator('delete categories');
+          var affected = propagateCategory(targetName, 'Uncategorized');
+          var list = cur.filter(function (x) { return x !== targetName; });
+          if (affected && list.indexOf('Uncategorized') === -1) list.push('Uncategorized');
+          var next = nr.saveCategories(list);
           sbSaveSetting('articleCategories', next);
           renderCategoriesManager();
           afterCommit(function () {
             var m = document.getElementById('nr-cat-msg');
-            if (m) m.textContent = 'Category "' + targetName + '" deleted and synced site-wide!';
+            if (m) m.textContent = 'Category "' + targetName + '" deleted' +
+              (affected ? '; ' + affected + ' item(s) moved to Uncategorized.' : ' and synced site-wide!');
           });
         });
       }));
@@ -3610,28 +4341,10 @@
         if (cur.indexOf(newName) === -1) cur.push(newName);
         nextList = cur;
       }
+      requireNotModerator('change categories');
+      if (oldName && oldName !== newName) propagateCategory(oldName, newName);
       var saved = nr.saveCategories(nextList);
       sbSaveSetting('articleCategories', saved);
-      if (oldName && oldName !== newName) {
-        var catState = nr.load();
-        var renameOpCount = (catState.publishedArticles || []).filter(function (a) { return a.topic === oldName; }).length +
-          (catState.subscribers || []).filter(function (sub) { return Array.isArray(sub.topics) && sub.topics.indexOf(oldName) !== -1 && /^[0-9a-f-]{36}$/i.test(String(sub.id || '')); }).length;
-        if (renameOpCount + 1 > 50) throw new Error('This category is used by too many articles/subscribers to rename atomically in one save (50-change limit). Rename was not saved.');
-        (catState.publishedArticles || []).forEach(function (art) {
-          if (art.topic === oldName) { art.topic = newName; sbUpsertArticle(art); }
-        });
-        (catState.articlesQueue || []).forEach(function (item) { if (item.topic === oldName) item.topic = newName; });
-        (catState.subscribers || []).forEach(function (sub) {
-          if (Array.isArray(sub.topics) && sub.topics.indexOf(oldName) !== -1) {
-            sub.topics = sub.topics.map(function (t) { return t === oldName ? newName : t; });
-            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(sub.id || ''))) {
-              sbRest('newsletter_subscribers?id=eq.' + encodeURIComponent(sub.id), { method: 'PATCH', body: { topics: sub.topics } });
-            }
-          }
-        });
-        nr.save(catState);
-        if (typeof newsArticles !== 'undefined') newsArticles.forEach(function (art) { if (art.topic === oldName) art.topic = newName; });
-      }
       afterCommit(function () { resetCatForm(); });
       renderCategoriesManager();
       afterCommit(function () {
@@ -4272,8 +4985,9 @@
     var st = nr.load();
     st.deletedArticleIds = (st.deletedArticleIds || []).filter(function (x) { return x !== pub.id; });
     nr.save(st);
-    if (typeof newsArticles !== 'undefined' && !newsArticles.some(function (x) { return x.id === pub.id; })) {
-      newsArticles.unshift(pub);
+    if (typeof newsArticles !== 'undefined') {
+      var aIdx = newsArticles.findIndex(function (x) { return x.id === pub.id; });
+      if (aIdx !== -1) newsArticles[aIdx] = pub; else newsArticles.unshift(pub);
     }
     sbSaveSetting('deletedArticleIds', st.deletedArticleIds);
     sbUpsertArticle(pub);
@@ -4288,11 +5002,12 @@
     st.deletedStoryIds = (st.deletedStoryIds || []).filter(function (x) { return x !== pub.id; });
     if (st.featuredSpotlightId === pub.id && !pub.isFeatured) st.featuredSpotlightId = '';
     nr.save(st);
-    if (typeof stories !== 'undefined' && !stories.some(function (x) { return x.id === pub.id; })) {
-      stories.unshift(pub);
+    if (typeof stories !== 'undefined') {
+      var sIdx = stories.findIndex(function (x) { return x.id === pub.id; });
+      if (sIdx !== -1) stories[sIdx] = pub; else stories.unshift(pub);
     }
     sbSaveSetting('deletedStoryIds', st.deletedStoryIds);
-    sbUpsertSpotlight(pub, false);
+    sbUpsertSpotlight(pub, !!pub.isFeatured);
     sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'published' } });
     return pub;
   }
@@ -4320,6 +5035,12 @@
     document.getElementById('nr-sr-body').value = item.bodyText || '';
     afterCommit(function () { document.getElementById('nr-sr-msg').textContent = ''; });
     modal.querySelector('button[type=submit]').hidden = currentUser.role === 'Moderator';
+    var rejBtnEl = document.getElementById('nr-sr-reject');
+    if (rejBtnEl) {
+      var isPublishedItem = item.status === 'published';
+      rejBtnEl.hidden = currentUser.role === 'Moderator' && isPublishedItem;
+      rejBtnEl.textContent = isPublishedItem ? 'Reject & Unpublish' : 'Reject';
+    }
     var oldFiles = modal.querySelector('.nr-submission-files'); if (oldFiles) oldFiles.remove();
     if (item.attachments && item.attachments.length) {
       var box = document.createElement('div'); box.className = 'nr-submission-files';
@@ -4396,19 +5117,15 @@
     if (rejBtn) rejBtn.addEventListener('click', guarded(function () {
       var id = document.getElementById('nr-sr-id').value;
       var kind = document.getElementById('nr-sr-kind').value;
-      if (kind === 'article') {
-        nr.rejectArticle(id);
-        sbRest('article_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
-      } else {
-        nr.rejectNomination(id);
-        sbRest('nomination_submissions?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'rejected' } });
-      }
+      if (kind === 'article') rejectArticleSubmission(id);
+      else rejectNominationSubmission(id);
       modal.hidden = true;
       renderAll();
     }));
 
     form.addEventListener('submit', guarded(function (e) {
       e.preventDefault();
+      requireNotModerator('publish submissions');
       var info = saveReviewDraft();
       if (!info) return;
       if (info.kind === 'article') publishAcceptedArticle(info.id);

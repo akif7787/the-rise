@@ -4541,3 +4541,296 @@ body.ambassador-page .nom-side-card p{line-height:1.65}
   body.ambassador-page .nom-form,body.ambassador-page .std-card,body.ambassador-page .nom-side-card{padding:20px}
   body.ambassador-page .hero-actions .button{flex:1 1 auto;text-align:center}
 }
+
+/* ==========================================================================
+   MOBILE FIXES — 2026-12-16 (user phone report)
+   1 Ticker faster + smooth on mobile (was 90s = stuck-looking)
+   2 Latest Articles heading left on mobile
+   3 Category pills: one swipeable row, all categories
+   4 Newsletter compact on mobile, envelopes only peeking from corners
+   ========================================================================== */
+html body #main .ticker-track{
+  will-change:transform;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
+@media (max-width:780px){
+  /* 1) Ticker: 90s -> 36s, readable but clearly moving */
+  html body #main .ticker-track{
+    animation-duration:36s !important;
+  }
+  html body #main .ticker-viewport{overflow:hidden !important;}
+
+  /* 2) Latest Articles head: heading left, controls full-width below */
+  html body #main #home-news-dispatch .home-dispatch-section-head{
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:flex-start !important;
+    justify-content:flex-start !important;
+    text-align:left !important;
+    gap:14px !important;
+  }
+  html body #main #home-news-dispatch .home-dispatch-section-head > div:first-child{
+    align-self:flex-start !important;
+    text-align:left !important;
+    margin-right:auto !important;
+  }
+  html body #main #home-news-dispatch .home-dispatch-section-head h2{
+    text-align:left !important;
+    margin:0 !important;
+  }
+  html body #main #home-news-dispatch .home-dispatch-controls{
+    width:100% !important;
+    max-width:100% !important;
+    display:flex !important;
+    align-items:center !important;
+    gap:8px !important;
+    flex-wrap:nowrap !important;
+  }
+  /* 3) Pills: single swipe row with fade hint at right edge */
+  html body #main #home-news-dispatch .home-dispatch-filters{
+    flex:1 1 auto !important;
+    min-width:0 !important;
+    display:flex !important;
+    flex-wrap:nowrap !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    -webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;
+    scrollbar-width:none;
+    padding:2px 18px 6px 2px !important;
+    -webkit-mask-image:linear-gradient(to right,#000 88%,transparent 100%);
+            mask-image:linear-gradient(to right,#000 88%,transparent 100%);
+  }
+  html body #main #home-news-dispatch .home-dispatch-filters::-webkit-scrollbar{display:none;}
+  html body #main #home-news-dispatch .home-dispatch-filter-btn{
+    flex:0 0 auto !important;
+    white-space:nowrap !important;
+    scroll-snap-align:start;
+  }
+  html body #main #home-news-dispatch .home-dispatch-nav-arrows{flex:0 0 auto !important;}
+  html body #main #home-news-dispatch .home-dispatch-all{flex:0 0 auto !important;white-space:nowrap !important;}
+
+  /* 4) Newsletter: compact, envelopes clipped to corner peek only */
+  html body #main section#newsletter.newsletter.nl-fancy{
+    overflow:hidden !important;
+    padding:30px 18px 34px !important;
+    margin-block:24px !important;
+  }
+  html body #main #newsletter .nl-fancy-inner{position:relative !important;z-index:2 !important;}
+  html body #main #newsletter .nl-env{
+    width:150px !important;
+    bottom:-58px !important;
+    opacity:.5 !important;
+    z-index:1 !important;
+    pointer-events:none !important;
+  }
+  html body #main #newsletter .nl-env-left{left:-52px !important;right:auto !important;transform:rotate(10deg) !important;}
+  html body #main #newsletter .nl-env-right{right:-52px !important;left:auto !important;transform:rotate(-10deg) !important;}
+  html body #main #newsletter h2{font-size:clamp(28px,8vw,36px) !important;line-height:1.15 !important;margin-block:10px !important;}
+  html body #main #newsletter .nl-fancy-sub{font-size:13.5px !important;line-height:1.55 !important;margin-bottom:14px !important;}
+  html body #main #newsletter .nl-fancy-row{flex-direction:column !important;gap:8px !important;}
+  html body #main #newsletter .nl-fancy-row input,
+  html body #main #newsletter .nl-fancy-btn{width:100% !important;box-sizing:border-box !important;}
+  html body #main #newsletter .newsletter-note{margin-top:10px !important;}
+}
+@media (max-width:420px){
+  html body #main #newsletter .nl-env{width:128px !important;bottom:-52px !important;}
+  html body #main #newsletter .nl-env-left{left:-48px !important;}
+  html body #main #newsletter .nl-env-right{right:-48px !important;}
+}
+
+/* ==========================================================================
+   NAV CENTER — 2026-12-16 (user request, cache 20261216-anim1)
+   Main links (Home/Articles/E-Newspaper/Spotlights/Categories/Inside)
+   sat too far left because flex space-between gave the wide right
+   actions block more pull than the narrow Menu button. Grid
+   1fr/auto/1fr pins the link group to the true centre of the row
+   (the row itself is centred in the viewport) at every width.
+   Menu stays left, Get Featured/Subscribe/Search stay right.
+   Narrower bands drop Get Featured (<=1180px) then Subscribe
+   (<=960px, still in topbar + menu) so nothing can overlap.
+   Mobile (<=768px): Menu/Search on row 1, links as a centred
+   swipeable row underneath instead of hidden behind the toggle.
+   ========================================================================== */
+@media (min-width:769px){
+  html body .site-header .nav-row{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+    align-items:center !important;
+    column-gap:14px !important;
+  }
+  html body .site-header .nav-row .menu-toggle{ justify-self:start !important; }
+  html body .site-header .nav-row #main-nav{
+    justify-self:center !important;
+    justify-content:center !important;
+    flex:none !important;
+  }
+  html body .site-header .nav-row .nav-actions{ justify-self:end !important; }
+}
+@media (max-width:1180px){
+  html body .site-header .nav-row .nav-featured{ display:none !important; }
+}
+@media (max-width:960px){
+  html body .site-header .nav-row .button.nav-subscribe{ display:none !important; }
+}
+@media (min-width:769px) and (max-width:900px){
+  html body .site-header .nav-row #main-nav{ gap:9px !important; }
+  html body .site-header .nav-row #main-nav > a,
+  html body .site-header .nav-row #main-nav .nav-drop-btn{ font-size:11.5px !important; }
+}
+@media (max-width:768px){
+  html body .site-header .nav-row{
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-areas:"menu actions" "nav nav" !important;
+    align-items:center !important;
+    column-gap:10px !important;
+    row-gap:0 !important;
+    padding-bottom:6px !important;
+  }
+  html body .site-header .nav-row .menu-toggle{ grid-area:menu !important; justify-self:start !important; }
+  html body .site-header .nav-row .nav-actions{ grid-area:actions !important; justify-self:end !important; }
+  html body .site-header .nav-row .nav-featured,
+  html body .site-header .nav-row .button.nav-subscribe{ display:none !important; }
+  html body .site-header .nav-row #main-nav{
+    grid-area:nav !important;
+    display:flex !important;
+    position:static !important;
+    width:100% !important;
+    box-sizing:border-box !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:safe center !important;
+    gap:20px !important;
+    padding:4px 6px 8px !important;
+    margin:0 !important;
+    background:transparent !important;
+    border:0 !important;
+    box-shadow:none !important;
+    overflow-x:auto !important;
+    overflow-y:visible !important;
+    scrollbar-width:none !important;
+    -webkit-overflow-scrolling:touch !important;
+  }
+  html body .site-header .nav-row #main-nav::-webkit-scrollbar{ display:none !important; }
+  html body .site-header .nav-row #main-nav > a,
+  html body .site-header .nav-row #main-nav .nav-drop-btn{
+    flex:0 0 auto !important;
+    white-space:nowrap !important;
+    font-size:13px !important;
+    padding:8px 2px !important;
+  }
+  html body .site-header .nav-row #main-nav > a.mobile-only{ display:none !important; }
+  /* Inside dropdown escapes the scroll row: anchor to the whole nav-row */
+  html body .site-header .nav-row .nav-inside-dropdown{ position:static !important; flex:0 0 auto !important; width:auto !important; }
+  html body .site-header .nav-row .nav-inside-dropdown .nav-drop-btn{
+    width:auto !important; justify-content:center !important; padding:8px 2px !important; font-size:13px !important;
+  }
+  html body .site-header .nav-row .nav-inside-dropdown .nav-drop-menu{
+    position:absolute !important;
+    top:calc(100% + 8px) !important;
+    right:8px !important;
+    left:auto !important;
+    min-width:220px !important;
+    padding:10px !important;
+    background:#FFFFFF !important;
+    border:1px solid rgba(23,19,16,.1) !important;
+    border-radius:16px !important;
+    box-shadow:0 24px 60px rgba(23,19,16,.18) !important;
+    z-index:999 !important;
+  }
+}
+
+/* ===== Ramos-style scroll animation (20261216-anim1) =====
+   Progressive: every hidden start-state is gated on html.rise-anim-on,
+   which JS adds only when motion is allowed -- no-JS/reduced-motion
+   readers always see full content. Latest Articles cards: NO motion. */
+html.rise-anim-on .rise-line-mask{display:block;overflow:hidden;padding-bottom:.09em;margin-bottom:-.09em}
+html.rise-anim-on .rise-line-inner{display:block;transform:translate3d(0,115%,0);transition:transform .9s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--line-idx,0)*110ms);will-change:transform}
+html.rise-anim-on .rise-hero-in .rise-line-inner,
+html.rise-anim-on .rise-lines.is-shown .rise-line-inner{transform:translate3d(0,0,0)}
+html.rise-anim-on .rise-hero-fade{opacity:0;transform:translate3d(0,18px,0);transition:opacity .8s cubic-bezier(.16,1,.3,1),transform .85s cubic-bezier(.16,1,.3,1);transition-delay:calc(120ms + var(--line-idx,0)*110ms)}
+html.rise-anim-on .hero-visual.rise-hero-fade{transform:translate3d(0,24px,0) scale(.965)}
+html.rise-anim-on .rise-hero-in .rise-hero-fade{opacity:1;transform:translate3d(0,0,0) scale(1)}
+/* Softer card entrance than before: fade + rise, 80ms stagger */
+html.rise-anim-on .rise-anim-item{transform:translate3d(0,36px,0) scale(.97);transition-delay:calc(var(--reveal-idx,0)*80ms)}
+html.rise-anim-on .rise-anim-item[data-anim="left"]{transform:translate3d(-36px,10px,0) scale(.98)}
+html.rise-anim-on .rise-anim-item[data-anim="right"]{transform:translate3d(36px,10px,0) scale(.98)}
+html.rise-anim-on .rise-anim-item.is-shown{opacity:1;transform:translate3d(0,0,0) scale(1)}
+/* Soft dissolve at hero bottom edge (Ramos viewport fade) */
+.hero{position:relative}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:44px;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.9));pointer-events:none}
+.hero-line{transform-origin:left center}
+/* Latest Articles: absolutely no card motion (user ban) */
+#home-news-dispatch .rise-swipe-card{opacity:1 !important;transform:none !important;transition:none !important;animation:none !important}
+@media (max-width:768px){
+  html.rise-anim-on .rise-anim-item,
+  html.rise-anim-on .rise-anim-item[data-anim="left"],
+  html.rise-anim-on .rise-anim-item[data-anim="right"]{transform:translate3d(0,18px,0);transition-delay:calc(var(--reveal-idx,0)*60ms)}
+  html.rise-anim-on .rise-anim-item.is-shown{transform:translate3d(0,0,0)}
+  html.rise-anim-on .rise-line-inner{transition-duration:.7s}
+  .hero::after{height:28px}
+}
+@media (prefers-reduced-motion:reduce){
+  .rise-line-inner,.rise-hero-fade{opacity:1 !important;transform:none !important;transition:none !important}
+}
+
+/* ===== Sync-fix + stronger animation (20261216-syncfix1) =====
+   Small additions only. Latest Articles (#home-news-dispatch) stays
+   motionless via the anim1 rule above; nothing here re-enables it. */
+/* First visit, hide-ads setting not known yet: placeholders hidden only
+   until the initial cloud pull settles (bootstrap removes the class). */
+html.rise-ads-pending .ad-slot,html.rise-ads-pending .ad-row,
+html.rise-ads-pending [data-ad-placement],html.rise-ads-pending [data-article-sidebar-ad],
+html.rise-ads-pending [data-articles-ad],html.rise-ads-pending #nr-lower-ad-slot{display:none!important}
+/* References / সূত্র + image captions */
+.rise-sources{margin:28px 0;padding:18px 20px;border:1px solid rgba(23,19,16,.12);border-radius:14px;background:rgba(255,77,26,.04)}
+.rise-sources h3{margin:0 0 10px;font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+.rise-sources ul{margin:0;padding-left:18px}
+.rise-sources li{margin:6px 0;overflow-wrap:anywhere}
+.rise-sources a{color:#C92905;text-decoration:underline;text-underline-offset:3px}
+.story-portrait-figure{margin:0}
+.story-image-caption{margin-top:8px;font-size:13px;line-height:1.5;opacity:.75}
+.rise-anchor-alias{display:block;height:0;scroll-margin-top:90px}
+/* Hero pre-hide (inline head script, auto-removed after 3.5s if JS stalls) */
+html.rise-hero-prehide .hero-copy,html.rise-hero-prehide .hero-visual{opacity:0;transform:translate3d(0,28px,0)}
+/* Stronger, clearly visible reveals: 48px rise, ~1.05s, 110ms stagger.
+   Ease is less front-loaded than anim1's expo curve, so motion is still
+   visible mid-transition instead of finishing in the first 200ms. */
+html.rise-anim-on .rise-anim-item{transform:translate3d(0,48px,0) scale(.96);
+  transition:opacity 1s cubic-bezier(.25,.8,.25,1),transform 1.1s cubic-bezier(.25,.8,.25,1);
+  transition-delay:calc(var(--reveal-idx,0)*110ms)}
+html.rise-anim-on .rise-anim-item[data-anim="left"]{transform:translate3d(-48px,14px,0) scale(.97)}
+html.rise-anim-on .rise-anim-item[data-anim="right"]{transform:translate3d(48px,14px,0) scale(.97)}
+html.rise-anim-on .rise-anim-item.is-shown{opacity:1;transform:translate3d(0,0,0) scale(1)}
+/* Image clip/scale reveal inside revealed cards (Latest Articles excluded:
+   its cards are never tagged .rise-anim-item). */
+html.rise-anim-on .rise-anim-item img{transform:scale(1.14);transition:transform 1.25s cubic-bezier(.25,.8,.25,1);transition-delay:calc(var(--reveal-idx,0)*110ms)}
+html.rise-anim-on .rise-anim-item.is-shown img{transform:scale(1)}
+html.rise-anim-on .rise-line-inner{transform:translate3d(0,118%,0);
+  transition:transform 1.15s cubic-bezier(.25,.8,.25,1);transition-delay:calc(var(--line-idx,0)*140ms)}
+html.rise-anim-on .rise-hero-in .rise-line-inner,
+html.rise-anim-on .rise-lines.is-shown .rise-line-inner{transform:translate3d(0,0,0)}
+html.rise-anim-on .rise-hero-fade{opacity:0;transform:translate3d(0,36px,0);
+  transition:opacity 1s cubic-bezier(.25,.8,.25,1),transform 1.1s cubic-bezier(.25,.8,.25,1);
+  transition-delay:calc(160ms + var(--line-idx,0)*130ms)}
+html.rise-anim-on .hero-visual.rise-hero-fade{transform:translate3d(0,44px,0) scale(.94);
+  clip-path:inset(7% 5% 7% 5% round 24px);
+  transition:opacity 1s cubic-bezier(.25,.8,.25,1),transform 1.15s cubic-bezier(.25,.8,.25,1),clip-path 1.15s cubic-bezier(.25,.8,.25,1);
+  transition-delay:calc(160ms + var(--line-idx,0)*130ms)}
+html.rise-anim-on .rise-hero-in .rise-hero-fade{opacity:1;transform:translate3d(0,0,0) scale(1);clip-path:inset(0 0 0 0 round 0)}
+@media (max-width:768px){
+  /* Mobile: moderate, not zero. */
+  html.rise-anim-on .rise-anim-item,
+  html.rise-anim-on .rise-anim-item[data-anim="left"],
+  html.rise-anim-on .rise-anim-item[data-anim="right"]{transform:translate3d(0,28px,0);
+    transition-duration:.85s,.9s;transition-delay:calc(var(--reveal-idx,0)*80ms)}
+  html.rise-anim-on .rise-anim-item.is-shown{transform:translate3d(0,0,0)}
+  html.rise-anim-on .rise-line-inner{transition-duration:.9s;transition-delay:calc(var(--line-idx,0)*100ms)}
+  html.rise-anim-on .rise-hero-fade{transform:translate3d(0,24px,0)}
+}
+@media (prefers-reduced-motion:reduce){
+  html.rise-hero-prehide .hero-copy,html.rise-hero-prehide .hero-visual{opacity:1!important;transform:none!important}
+  html.rise-anim-on .rise-anim-item,html.rise-anim-on .rise-anim-item img{opacity:1!important;transform:none!important;transition:none!important}
+}

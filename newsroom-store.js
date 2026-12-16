@@ -144,6 +144,58 @@
     return String(str || 'item').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || ('item-' + Date.now());
   }
 
+  /* Slug must stay stable across renames and unique across other items:
+     preserve an existing slug, otherwise slugify and suffix -2, -3, ...
+     until it does not collide with a different item's slug. */
+  function uniqueSlug(base, selfId, list) {
+    var root = slugify(base).slice(0, 80) || 'item';
+    var taken = {};
+    (list || []).forEach(function (x) { if (x && x.id !== selfId && x.slug) taken[String(x.slug)] = true; });
+    if (!taken[root]) return root;
+    for (var i = 2; i < 1000; i++) {
+      var suffix = '-' + i;
+      var cand = root.slice(0, 80 - suffix.length) + suffix;
+      if (!taken[cand]) return cand;
+    }
+    return root.slice(0, 60) + '-' + Date.now();
+  }
+
+  function cleanSources(value) {
+    var arr = Array.isArray(value) ? value : (value ? [{ label: 'Source / Reference', url: value }] : []);
+    return arr.map(function (x) {
+      if (!x) return null;
+      if (typeof x === 'string') return x.trim() ? { label: 'Source / Reference', url: x.trim() } : null;
+      var url = String(x.url || '').trim();
+      if (!url) return null;
+      return { label: String(x.label || 'Source / Reference').trim() || 'Source / Reference', url: url };
+    }).filter(Boolean);
+  }
+
+  /* Public location from a nominator's full address: city/region only.
+     Drops house/road/village/postal segments, keeps the last two
+     remaining segments (e.g. "House 5, Road 2, Dhanmondi, Dhaka" -> "Dhaka";
+     "Senbag, Noakhali" stays "Senbag, Noakhali"). */
+  function publicLocation(address) {
+    var parts = String(address || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    var detailed = /\d|house|road|street|lane|avenue|block|sector|village|para|moholla|post\b|p\.o\.|holding|floor|flat|ward|union|upazila/i;
+    var kept = parts.filter(function (x) { return !detailed.test(x); });
+    if (!kept.length) kept = parts.slice(-1);
+    var loc = kept.slice(-2).join(', ');
+    return loc || 'Bangladesh';
+  }
+  function stripAddress(text, address, location) {
+    var out = String(text || '');
+    var full = String(address || '').trim();
+    if (full && out.indexOf(full) !== -1) out = out.split(full).join(location);
+    /* Also remove any detailed segment (house/road/...) quoted on its own. */
+    full.split(',').map(function (x) { return x.trim(); }).filter(function (x) {
+      return x.length > 3 && /\d|house|road|street|lane|holding|floor|flat/i.test(x);
+    }).forEach(function (seg) {
+      if (out.indexOf(seg) !== -1) out = out.split(seg).join(location);
+    });
+    return out;
+  }
+
   function topicToBadge(topic) {
     var t = String(topic || '').toLowerCase();
     if (t.indexOf('ai') !== -1 || t.indexOf('tech') !== -1) return 'tech';
@@ -250,29 +302,50 @@
     var wordCount = String(item.bodyText || '').trim().split(/\s+/).filter(Boolean).length;
     var readMins = Math.max(2, Math.ceil(wordCount / 180));
 
+    var priorPub = state.publishedArticles.find(function (p) { return p.id === item.id; });
     var published = {
       id: item.id,
-      slug: slugify(item.headline).slice(0, 80),
+      slug: (priorPub && priorPub.slug) ? priorPub.slug : uniqueSlug(item.headline, item.id, state.publishedArticles),
       topic: item.topic || 'Policy & Society',
       badgeClass: topicToBadge(item.topic),
       headline: item.headline,
       dek: item.dek || paragraphs[0],
+      authorId: (priorPub && priorPub.authorId) || '',
       author: item.author,
       affiliation: item.affiliation || (item.city ? item.city + ', Bangladesh' : 'Bangladesh'),
-      date: formatDisplayDate(),
+      date: (priorPub && priorPub.date) || formatDisplayDate(),
       readTime: readMins + ' min read',
-      image: item.image || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
-      imageCaption: 'Published via The Rise BD Newsroom.',
+      image: item.image || (priorPub && priorPub.image) || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
+      imageCaption: (priorPub && priorPub.imageCaption) || 'Published via The Rise BD Newsroom.',
       body: paragraphs,
-      sources: item.sources ? [{ label: 'Author Reference / Source', url: item.sources }] : []
+      sources: cleanSources(item.sources ? [{ label: 'Author Reference / Source', url: item.sources }] : [])
     };
-    var existingPub = state.publishedArticles.find(function (p) { return p.id === published.id; });
-    if (!existingPub) {
+    /* Re-accepting an edited submission updates the same published row. */
+    if (priorPub) {
+      Object.assign(priorPub, published);
+    } else {
       state.publishedArticles.unshift(published);
-      existingPub = published;
+      priorPub = published;
     }
+    state.deletedArticleIds = (state.deletedArticleIds || []).filter(function (x) { return x !== item.id; });
     save(state);
-    return existingPub;
+    return priorPub;
+  }
+
+  function unpublishArticleFromState(state, id) {
+    var wasPublished = state.publishedArticles.some(function (a) { return a.id === id; });
+    state.publishedArticles = state.publishedArticles.filter(function (a) { return a.id !== id; });
+    if (state.deletedArticleIds.indexOf(id) === -1) state.deletedArticleIds.push(id);
+    state.riseSelectIds = (state.riseSelectIds || []).filter(function (x) { return !(x.type === 'article' && x.id === id); });
+    return wasPublished;
+  }
+  function unpublishStoryFromState(state, id) {
+    var wasPublished = state.publishedStories.some(function (x) { return x.id === id; });
+    state.publishedStories = state.publishedStories.filter(function (x) { return x.id !== id; });
+    if (state.deletedStoryIds.indexOf(id) === -1) state.deletedStoryIds.push(id);
+    if (state.featuredSpotlightId === id) state.featuredSpotlightId = '';
+    state.riseSelectIds = (state.riseSelectIds || []).filter(function (x) { return !(x.type === 'story' && x.id === id); });
+    return wasPublished;
   }
 
   function rejectArticle(id) {
@@ -281,6 +354,8 @@
     if (!item) return false;
     item.status = 'rejected';
     item.reviewedAt = new Date().toISOString();
+    /* Rejecting a published submission unpublishes it (row + tombstone). */
+    unpublishArticleFromState(state, id);
     save(state);
     return true;
   }
@@ -288,6 +363,7 @@
   function deleteArticleSubmission(id) {
     var state = load();
     state.articlesQueue = state.articlesQueue.filter(function (a) { return a.id !== id; });
+    unpublishArticleFromState(state, id);
     save(state);
     return true;
   }
@@ -299,36 +375,48 @@
     item.status = 'published';
     item.reviewedAt = new Date().toISOString();
 
-    var paragraphs = String(item.bodyText || '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+    var location = publicLocation(item.address);
+    var paragraphs = String(item.bodyText || '').split(/\n\s*\n/).map(function (p) { return stripAddress(p.trim(), item.address, location); }).filter(Boolean);
     if (!paragraphs.length) paragraphs = [item.achievement + ' — featured in The Rise BD.'];
 
+    var priorStory = state.publishedStories.find(function (s) { return s.id === item.id; });
     var published = {
       id: item.id,
+      slug: (priorStory && priorStory.slug) ? priorStory.slug : uniqueSlug(item.name, item.id, state.publishedStories),
       name: item.name,
       category: item.category || 'Research',
-      cats: item.cats || item.category || 'Research',
+      cats: item.cats || (priorStory && priorStory.cats) || item.category || 'Research',
       achievement: item.achievement,
-      localImage: item.localImage || '',
+      color: (priorStory && priorStory.color) || '#FF4D1A',
+      isFeatured: !!(priorStory && priorStory.isFeatured),
+      cutoutImage: (priorStory && priorStory.cutoutImage) || '',
+      localImage: item.localImage || (priorStory && priorStory.localImage) || '',
       sample: false,
       alt: item.name + ' — ' + item.achievement,
-      summary: item.achievement + ' (' + item.address + ').',
-      headline: item.headline || (item.name + ': ' + item.achievement),
-      featuredDate: formatDisplayDate(),
+      /* City/region only — never the nominator's full address. */
+      summary: stripAddress(item.achievement, item.address, location) + ' (' + location + ').',
+      headline: item.headline || (priorStory && priorStory.headline) || (item.name + ': ' + item.achievement),
+      monogram: (priorStory && priorStory.monogram) || '',
+      featuredDate: (priorStory && priorStory.featuredDate) || formatDisplayDate(),
       journey: [
-        ['Background', item.name + ' from ' + item.address + '.'],
-        ['Achievement', item.achievement],
+        ['Background', item.name + ' from ' + location + '.'],
+        ['Achievement', stripAddress(item.achievement, item.address, location)],
         ['Verification', item.proofLink ? 'Verified via submitted documentation & reference link.' : 'Verified by The Rise BD Newsroom editors.']
       ],
       body: paragraphs,
-      sources: item.proofLink ? [{ label: 'Verification Reference', url: item.proofLink }] : []
+      gallery: (priorStory && priorStory.gallery) || [],
+      sources: cleanSources(item.proofLink ? [{ label: 'Verification Reference', url: item.proofLink }] : ((priorStory && priorStory.sources) || []))
     };
-    var existingStory = state.publishedStories.find(function (s) { return s.id === published.id; });
-    if (!existingStory) {
+    /* Re-accepting an edited nomination updates the same published row. */
+    if (priorStory) {
+      Object.assign(priorStory, published);
+    } else {
       state.publishedStories.unshift(published);
-      existingStory = published;
+      priorStory = published;
     }
+    state.deletedStoryIds = (state.deletedStoryIds || []).filter(function (x) { return x !== item.id; });
     save(state);
-    return existingStory;
+    return priorStory;
   }
 
   function rejectNomination(id) {
@@ -337,6 +425,15 @@
     if (!item) return false;
     item.status = 'rejected';
     item.reviewedAt = new Date().toISOString();
+    unpublishStoryFromState(state, id);
+    save(state);
+    return true;
+  }
+
+  function deleteNominationSubmission(id) {
+    var state = load();
+    state.nominationsQueue = state.nominationsQueue.filter(function (n) { return n.id !== id; });
+    unpublishStoryFromState(state, id);
     save(state);
     return true;
   }
@@ -371,7 +468,7 @@
     var readMins = Math.max(2, Math.ceil(plainWords / 180));
     var art = {
       id: id,
-      slug: slugify(payload.headline).slice(0, 80),
+      slug: payload.slug ? uniqueSlug(payload.slug, id, state.publishedArticles) : uniqueSlug(payload.headline, id, state.publishedArticles),
       topic: payload.topic || 'Policy & Society',
       badgeClass: payload.badgeClass || topicToBadge(payload.topic),
       headline: payload.headline,
@@ -382,9 +479,9 @@
       date: payload.date || formatDisplayDate(),
       readTime: payload.readTime || (readMins + ' min read'),
       image: payload.image || 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80',
-      imageCaption: payload.imageCaption || 'Published from The Rise BD Newsroom.',
+      imageCaption: payload.imageCaption !== undefined ? payload.imageCaption : 'Published from The Rise BD Newsroom.',
       body: bodyArr,
-      sources: Array.isArray(payload.sources) ? payload.sources : (payload.sources ? [{ label: 'Source / Reference', url: payload.sources }] : [])
+      sources: cleanSources(payload.sources)
     };
     state.publishedArticles.unshift(art);
     save(state);
@@ -404,7 +501,7 @@
     var existing = state.publishedArticles.find(function (x) { return x.id === id; });
     var updated = Object.assign({}, existing || { id: id }, {
       id: id,
-      slug: (existing && existing.slug) || slugify(payload.headline).slice(0, 80),
+      slug: (existing && existing.slug) || uniqueSlug(payload.headline, id, state.publishedArticles),
       topic: payload.topic || (existing && existing.topic) || 'Policy & Society',
       badgeClass: payload.badgeClass || ((existing && existing.badgeClass === 'editorial') ? 'editorial' : topicToBadge(payload.topic || (existing && existing.topic))),
       headline: payload.headline,
@@ -412,12 +509,12 @@
       authorId: payload.authorId !== undefined ? payload.authorId : ((existing && existing.authorId) || ''),
       author: payload.author || (existing && existing.author) || 'The Rise Editorial',
       affiliation: payload.affiliation || (existing && existing.affiliation) || 'The Rise BD Newsroom · Dhaka',
-      date: payload.date !== undefined ? payload.date : ((existing && existing.date) || formatDisplayDate()),
+      date: payload.date || (existing && existing.date) || formatDisplayDate(),
       readTime: payload.readTime || (readMins + ' min read'),
       image: payload.image !== undefined ? payload.image : ((existing && existing.image) || ''),
-      imageCaption: payload.imageCaption || (existing && existing.imageCaption) || 'Published from The Rise BD Newsroom.',
+      imageCaption: payload.imageCaption !== undefined ? payload.imageCaption : ((existing && existing.imageCaption) || 'Published from The Rise BD Newsroom.'),
       body: bodyArr.length ? bodyArr : ((existing && existing.body) || []),
-      sources: Array.isArray(payload.sources) ? payload.sources : (payload.sources ? [{ label: 'Source / Reference', url: payload.sources }] : ((existing && existing.sources) || []))
+      sources: payload.sources !== undefined ? cleanSources(payload.sources) : cleanSources((existing && existing.sources) || [])
     });
     var idx = state.publishedArticles.findIndex(function (x) { return x.id === id; });
     if (idx !== -1) state.publishedArticles[idx] = updated;
@@ -457,10 +554,10 @@
       : [];
     var story = {
       id: id,
-      slug: (prior && prior.slug) || slugify(payload.name).slice(0, 80),
+      slug: (prior && prior.slug) || uniqueSlug(payload.name, id, state.publishedStories),
       name: payload.name,
       category: payload.category || 'Research',
-      cats: (prior && payload.category && prior.category && payload.category !== prior.category) ? payload.category : (payload.cats || (prior && prior.cats) || payload.category || 'Research'),
+      cats: payload.cats !== undefined && payload.cats !== '' ? payload.cats : ((prior && payload.category && prior.category && payload.category !== prior.category && payload.cats === undefined) ? payload.category : ((prior && payload.cats === undefined && prior.cats) || payload.category || 'Research')),
       achievement: payload.achievement,
       color: payload.color || '#FF4D1A',
       isFeatured: !!payload.setFeatured,
@@ -468,9 +565,9 @@
       localImage: payload.image || payload.cutoutImage || '',
       sample: false,
       alt: payload.name + ' — ' + payload.achievement,
-      summary: payload.summary || (prior && prior.summary) || payload.achievement,
-      headline: payload.headline || (prior && prior.headline) || (payload.name + ': ' + payload.achievement),
-      monogram: payload.monogram || (prior && prior.monogram) || '',
+      summary: payload.summary !== undefined && payload.summary !== '' ? payload.summary : ((prior && payload.summary === undefined && prior.summary) || payload.achievement),
+      headline: payload.headline !== undefined && payload.headline !== '' ? payload.headline : ((prior && payload.headline === undefined && prior.headline) || (payload.name + ': ' + payload.achievement)),
+      monogram: payload.monogram !== undefined ? payload.monogram : ((prior && prior.monogram) || ''),
       featuredDate: payload.featuredDate || (prior && prior.featuredDate) || formatDisplayDate(),
       journey: (prior && prior.journey) ? prior.journey : [
         ['Profile', payload.name + (payload.location ? ' (' + payload.location + ')' : '')],
@@ -479,7 +576,7 @@
       ],
       body: paragraphs,
       gallery: galleryList,
-      sources: payload.sourceLink ? [{ label: 'Reference', url: payload.sourceLink }] : ((prior && prior.sources) || [])
+      sources: cleanSources(payload.sources !== undefined ? payload.sources : (payload.sourceLink ? [{ label: 'Reference', url: payload.sourceLink }] : ((prior && prior.sources) || [])))
     };
     if (prior) {
       story = Object.assign({}, prior, story);
@@ -588,6 +685,8 @@
     var state = load();
     delete state.customAuthors[id];
     if (state.deletedAuthorIds.indexOf(id) === -1) state.deletedAuthorIds.push(id);
+    /* Clear broken author links; the printed byline name stays. */
+    (state.publishedArticles || []).forEach(function (a) { if (a.authorId === id) a.authorId = ''; });
     save(state);
     return true;
   }
@@ -663,14 +762,18 @@
   function saveCampaign(payload) {
     var state = load();
     var camp = {
-      id: 'camp-' + Date.now(),
+      id: payload.id || ('camp-' + Date.now()),
       subject: payload.subject,
       headline: payload.headline,
       body: payload.body,
-      recipientCount: payload.recipientCount || state.subscribers.length,
-      sentAt: new Date().toISOString()
+      topic: payload.topic || 'ALL',
+      status: payload.status || 'sent',
+      recipientCount: payload.recipientCount != null ? payload.recipientCount : state.subscribers.length,
+      sentAt: payload.sentAt || new Date().toISOString()
     };
-    state.campaigns.unshift(camp);
+    var idx = state.campaigns.findIndex(function (c) { return c.id === camp.id; });
+    if (idx !== -1) state.campaigns[idx] = Object.assign({}, state.campaigns[idx], camp);
+    else state.campaigns.unshift(camp);
     save(state);
     return camp;
   }
@@ -936,6 +1039,10 @@
     deleteArticleSubmission: deleteArticleSubmission,
     acceptNomination: acceptNomination,
     rejectNomination: rejectNomination,
+    deleteNominationSubmission: deleteNominationSubmission,
+    uniqueSlug: uniqueSlug,
+    cleanSources: cleanSources,
+    publicLocation: publicLocation,
     updateAdStatus: updateAdStatus,
     deleteSubscriber: deleteSubscriber,
     publishArticleDirect: publishArticleDirect,

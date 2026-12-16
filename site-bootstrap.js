@@ -37,16 +37,42 @@ window.RisePlainText = function (value, maxLength) {
       document.body.prepend(el);
     }
   }
-  function applyEarlyMaintenanceGate() {
+  function cachedHideAds() {
+    try {
+      var flag = localStorage.getItem('rise_hide_ads_v1');
+      if (flag === '1') return true;
+      if (flag === '0') return false;
+      var raw = localStorage.getItem('rise_newsroom_v1');
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      if (typeof parsed.hideAdPlacements === 'boolean') return parsed.hideAdPlacements;
+      if (parsed.partnershipConfig && typeof parsed.partnershipConfig.hideAdPlacements === 'boolean') {
+        return parsed.partnershipConfig.hideAdPlacements;
+      }
+      return null;
+    } catch (_) { return null; }
+  }
+  function applyEarlyMaintenanceGate(adsKnown) {
     if (!window.RiseNewsroom) return;
     var st = window.RiseNewsroom.load() || {};
     // Apply the cached hidden-ads state before script.js loads, so a
     // returning visitor does not see ad placements flash and then vanish.
-    // (A first-ever visit has no cache; the class is applied right after
-    // the initial pull below, before any page renderer runs.)
+    // First-ever visit (no cache): placeholders stay hidden under
+    // rise-ads-pending only until the initial pull settles below --
+    // script.js renderers run after that, so no campaign can render or
+    // count an impression before the setting is known, and if ads are
+    // meant to show the blank lasts only for that first pull.
+    var cached = cachedHideAds();
     var hideAds = !admin && !/newsroom-secret/i.test(location.pathname) &&
-      Boolean(st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements));
+      Boolean(cached !== null ? cached
+        : (st.hideAdPlacements || (st.partnershipConfig && st.partnershipConfig.hideAdPlacements)));
     document.documentElement.classList.toggle('rise-ads-hidden', hideAds);
+    document.documentElement.classList.toggle('rise-ads-pending',
+      !admin && !adsKnown && cached === null && !hideAds);
+    if (adsKnown) {
+      try { localStorage.setItem('rise_hide_ads_v1', hideAds ? '1' : '0'); } catch (_) {}
+    }
     if (admin || /newsroom-secret/i.test(location.pathname)) return;
     var fallback = st.partnershipConfig && st.partnershipConfig.maintenanceMode;
     var m = Object.assign({ enabled: false, launchDate: '', headline: '', message: '' }, fallback || {}, st.maintenanceMode || {});
@@ -103,11 +129,11 @@ window.RisePlainText = function (value, maxLength) {
     await RiseSupabase.pullPublicContent();
     initialPullAt = Date.now();
     initialPullOk = !(window.RiseCloudErrors || []).length;
-    applyEarlyMaintenanceGate();
-    await loadScript('public-forms.js?v=20261216-gnews1');
-    await loadScript('script.js?v=20261216-gnews1');
-    await loadScript('publication.js?v=20261216-gnews1');
-    if (admin) { await loadScript('newsroom.js?v=20261216-gnews1'); await loadScript('photo-collage.js?v=20261216-gnews1'); }
+    applyEarlyMaintenanceGate(true);
+    await loadScript('public-forms.js?v=20261216-syncfix1');
+    await loadScript('script.js?v=20261216-syncfix1');
+    await loadScript('publication.js?v=20261216-syncfix1');
+    if (admin) { await loadScript('newsroom.js?v=20261216-syncfix1'); await loadScript('photo-collage.js?v=20261216-syncfix1'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {
@@ -122,7 +148,7 @@ window.RisePlainText = function (value, maxLength) {
             // Capture the revision BEFORE reading rows; a concurrent commit is picked up next time.
             var version = null;
             try { version = await RiseSupabase.contentVersion(); } catch (_) {}
-            await RiseSupabase.pullPublicContent(); showCloudStatus(); applyEarlyMaintenanceGate();
+            await RiseSupabase.pullPublicContent(); showCloudStatus(); applyEarlyMaintenanceGate(true);
             if (!(window.RiseCloudErrors || []).length) lastVersion = version;
           } while (queued && !document.hidden);
         } finally { refreshing = false; }
@@ -177,6 +203,7 @@ window.RisePlainText = function (value, maxLength) {
 
     }
   } catch (err) {
+    document.documentElement.classList.remove('rise-ads-pending');
     var status = document.createElement('p'); status.className = 'rise-service-status'; status.textContent = 'The page could not finish loading. Please reload to try again.'; document.body.prepend(status);
     console.error(err);
   }
