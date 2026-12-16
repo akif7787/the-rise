@@ -110,5 +110,6 @@
   RiseNewsroom.submitArticle = function (p) { return submit('article', p); };
   RiseNewsroom.submitNomination = function (p) { return submit('nomination', p); };
   RiseNewsroom.submitAd = function (p) { return submit('inquiry', p); };
+  RiseNewsroom.submitAmbassador = function (p) { return submit('ambassador', p); };
   RiseNewsroom.addSubscriber = function (email, source, topics) { return submit('newsletter', { email: email, source: source, topics: topics }); };
 })();

@@ -130,10 +130,10 @@ window.RisePlainText = function (value, maxLength) {
     initialPullAt = Date.now();
     initialPullOk = !(window.RiseCloudErrors || []).length;
     applyEarlyMaintenanceGate(true);
-    await loadScript('public-forms.js?v=20261216-adminlog1');
-    await loadScript('script.js?v=20261216-adminlog1');
-    await loadScript('publication.js?v=20261216-adminlog1');
-    if (admin) { await loadScript('admin-log.js?v=20261216-adminlog1'); await loadScript('newsroom.js?v=20261216-adminlog1'); await loadScript('photo-collage.js?v=20261216-adminlog1'); }
+    await loadScript('public-forms.js?v=20261217-epaper2');
+    await loadScript('script.js?v=20261217-epaper2');
+    await loadScript('publication.js?v=20261217-epaper2');
+    if (admin) { await loadScript('admin-log.js?v=20261217-epaper2'); await loadScript('newsroom.js?v=20261217-epaper2'); await loadScript('photo-collage.js?v=20261217-epaper2'); }
     window.__RiseReady = true;
     showCloudStatus();
     if (!admin) {

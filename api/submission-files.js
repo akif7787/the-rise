@@ -5,8 +5,11 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ ok: false });
   try {
     const user = await member(req), input = body(req);
-    const table = { article: 'article_submissions', nomination: 'nomination_submissions' }[input.kind];
+    const table = { article: 'article_submissions', nomination: 'nomination_submissions', ambassador: 'ambassador_applications' }[input.kind];
     if (!table || typeof input.id !== 'string') throw httpError(400, 'Invalid submission.');
+    /* Ambassador photos are personal data: Admin/Editor only (RLS on
+       ambassador_applications enforces the same rule for the row read). */
+    if (input.kind === 'ambassador' && !['Admin', 'Editor'].includes(user.role)) throw httpError(403, 'Only Admins and Editors can view ambassador application photos.');
     const rows = await request('/rest/v1/' + table + '?select=attachments&id=eq.' + encodeURIComponent(input.id), { token: user.token });
     if (!rows?.[0]) throw httpError(404, 'Submission not found.');
     const files = await Promise.all((rows[0].attachments || []).map(async f => {

@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
   try {
     const input = body(req), p = input.payload || {}, id = input.id;
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id || '')) throw httpError(400, 'Invalid submission ID.');
-    if (!['article','nomination','inquiry','newsletter','comment'].includes(input.kind)) throw httpError(400, 'Invalid form.');
+    if (!['article','nomination','inquiry','newsletter','comment','ambassador'].includes(input.kind)) throw httpError(400, 'Invalid form.');
     /* Honeypot (comments): hidden fields people never fill (the comment
        form's is named "website"). A filled value means a bot; reject
        generically. Absent/empty is the normal human case. Scoped to
@@ -52,6 +52,27 @@ module.exports = async (req, res) => {
     } else if (input.kind === 'nomination') {
       table = 'nomination_submissions'; data = { id, name: text(p.name, 200, true), email: email(p.email), whatsapp: optional(p.whatsapp, 50), address: optional(p.address, 1000), category: text(p.category, 100, true), achievement: text(p.achievement, 1000, true), headline: optional(p.headline, 500), body_text: text(p.bodyText, 100000, true), proof_link: optional(p.proofLink, 2000) };
       if (!data.proof_link && !(input.files || []).some(f => f.purpose === 'proof')) throw httpError(400, 'Add a proof image or verification link.');
+    } else if (input.kind === 'ambassador') {
+      /* Campus Ambassador / Volunteer application -> ambassador_applications
+         (migrations/20261216_ambassador_applications.sql). Personal data:
+         Admin/Editor read it in the dashboard; Moderator and anon cannot.
+         Status starts 'new' and is managed in the dashboard
+         (new/shortlisted/interview/rejected/selected). Until the migration
+         runs this insert fails honestly and the page offers the prepared
+         Email/WhatsApp packet instead — never a fake success. */
+      const trackType = ['ambassador','volunteer','both'].includes(p.trackType) ? p.trackType
+        : (/both/i.test(p.track || '') ? 'both' : /volunteer/i.test(p.track || '') ? 'volunteer' : 'ambassador');
+      table = 'ambassador_applications';
+      data = { id, name: text(p.name, 200, true), email: email(p.email),
+        phone: text(p.whatsapp || p.phone, 50, true), city: optional(p.city, 100),
+        track: text(p.track, 120, true), track_type: trackType,
+        university: text(p.university || p.institution, 300, true),
+        department: text(p.department, 200, true),
+        semester: text(p.semester, 100, true), cgpa: text(p.cgpa, 50, true),
+        location: text(p.location, 200, true), experience: text(p.experience, 5000, true),
+        social_link: optional(p.social, 500), why_join: text(p.why, 10000, true),
+        photo_name: optional(p.photoName, 250), photo_note: optional(p.photoNote, 500),
+        status: 'new' };
     } else if (input.kind === 'inquiry') {
       table = 'ad_inquiries'; data = { id, name: text(p.name, 200, true), company: optional(p.company, 500), slot: optional(p.slot, 200), message: text(p.message, 20000, true) };
     } else if (input.kind === 'comment') {
@@ -79,7 +100,7 @@ module.exports = async (req, res) => {
        comment insert path left once anon insert is revoked (syncfix). */
     if (input.kind === 'comment') await validateCommentTarget(data);
     const files = input.files || [];
-    if (!Array.isArray(files) || files.length > 4 || (!['article','nomination'].includes(input.kind) && files.length)) throw httpError(400, 'Up to four submission images are allowed.');
+    if (!Array.isArray(files) || files.length > 4 || (!['article','nomination','ambassador'].includes(input.kind) && files.length) || (input.kind === 'ambassador' && files.length > 1)) throw httpError(400, 'Up to four submission images are allowed.');
     let total = 0; const attachments = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
@@ -92,7 +113,7 @@ module.exports = async (req, res) => {
       await request('/storage/v1/object/submission-files/' + objectPath, { service: true, method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'true' }, body: bytes });
       uploaded.push(objectPath); attachments.push({ path: objectPath, name: text(f.name, 250, true), purpose: f.purpose === 'proof' ? 'proof' : 'photo', type });
     }
-    if (['article','nomination'].includes(input.kind)) data.attachments = attachments;
+    if (['article','nomination','ambassador'].includes(input.kind)) data.attachments = attachments;
     await request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
     let notificationSent = false;
     if (input.kind !== 'comment') { try { notificationSent = await require('./send-email').notifySubmission(input.kind, data); } catch (_) {} }

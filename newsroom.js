@@ -136,6 +136,11 @@
     if (directArt) directArt.closest('.nr-panel').style.display = isMod ? 'none' : '';
     if (directEd) directEd.closest('.nr-panel').style.display = isMod ? 'none' : '';
     if (directSpot) directSpot.closest('.nr-panel').style.display = isMod ? 'none' : '';
+    /* Ambassador applications hold personal data: Admin/Editor only.
+       Moderators never see the panel (RLS enforces it in the database). */
+    var ambPanel = document.getElementById('nr-amb-applicants-panel');
+    if (ambPanel) ambPanel.style.display = isMod ? 'none' : '';
+    if (isMod && typeof clearAmbassadorCache === 'function') clearAmbassadorCache();
     applyRoleGating();
   }
 
@@ -496,7 +501,11 @@
           });
         }
         if (res[3].status === 'fulfilled' && Array.isArray(res[3].value)) {
-          state.adsQueue = res[3].value.map(function (r) {
+          var adRows = res[3].value;
+          if (currentUser && currentUser.role === 'Moderator') {
+            adRows = adRows.filter(function (r) { return String(r.slot || '').indexOf('AMBASSADOR:') !== 0; });
+          }
+          state.adsQueue = adRows.map(function (r) {
             return {
               id: r.id, status: r.status, name: r.name, company: r.company,
               slot: r.slot, message: r.message, submittedAt: r.submitted_at
@@ -2313,6 +2322,12 @@
       whatsapp: parsed['WhatsApp Number'] || '',
       city: parsed['City / Country'] || parsed['City / District'] || '',
       inst: parsed['University / College / Workplace'] || '',
+      department: parsed['Department / Subject'] || '',
+      semester: parsed['Current Semester / Year'] || '',
+      cgpa: parsed['CGPA'] || '',
+      location: parsed['Current Location'] || '',
+      experience: parsed['Club / Campus Ambassador Experience'] || '',
+      photo: parsed['Photo'] || '',
       portfolio: parsed['Portfolio / CV / LinkedIn'] || parsed['LinkedIn / Facebook Profile'] || '',
       note: parsed['Short Pitch'] || parsed['Motivation & Impact Plan'] || item.message || '',
       roleOrTrack: String(item.slot || '').replace(/^(CAREER:|AMBASSADOR:)/, '')
@@ -2384,6 +2399,287 @@
     });
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* Campus Ambassador / Volunteer applications (ambassador2)            */
+  /* New applications live in public.ambassador_applications (kind       */
+  /* 'ambassador' via /api/submit). Personal data: Admin/Editor only —   */
+  /* Moderators get no panel, no fetch and no legacy rows; RLS in        */
+  /* migrations/20261216_ambassador_applications.sql is the real gate.   */
+  /* Legacy AMBASSADOR: rows in ad_inquiries are shown merged until the  */
+  /* migration moves them into the private table. Status flow:          */
+  /* new -> shortlisted -> interview -> selected / rejected.             */
+  /* ------------------------------------------------------------------ */
+  var ambassadorCache = null; /* null = not loaded yet; memory only */
+  var ambassadorBusy = false;
+  var ambassadorLoadError = '';
+  var AMB_STATUSES = [
+    ['new', 'NEW'], ['shortlisted', 'SHORTLISTED'], ['interview', 'INTERVIEW'],
+    ['rejected', 'REJECTED'], ['selected', 'SELECTED']
+  ];
+  function canManageAmbassadors() {
+    return roleOf() === 'Admin' || roleOf() === 'Editor';
+  }
+  function clearAmbassadorCache() { ambassadorCache = null; ambassadorLoadError = ''; }
+  function ambMsg(text) {
+    var el = document.getElementById('nr-amb-applicants-msg');
+    if (el) el.textContent = text || '';
+  }
+  function ambSetupError(err) {
+    var m = String((err && err.message) || err || '');
+    return (err && err.status === 404) ||
+      /ambassador_applications|PGRST205|schema cache|relation .* does not exist|could not find the table/i.test(m);
+  }
+  function normalizeAmbassadorRow(r) {
+    return {
+      id: r.id, source: 'new', name: r.name || '', email: r.email || '',
+      phone: r.phone || '', city: r.city || '', track: r.track || '',
+      university: r.university || '', department: r.department || '',
+      semester: r.semester || '', cgpa: r.cgpa || '', location: r.location || '',
+      experience: r.experience || '', social: r.social_link || '',
+      why: r.why_join || '', photoName: r.photo_name || '',
+      photoNote: r.photo_note || '', attachments: r.attachments || [],
+      status: AMB_STATUSES.some(function (x) { return x[0] === r.status; }) ? r.status : 'new',
+      submittedAt: r.submitted_at || ''
+    };
+  }
+  function legacyAmbassadorItems(state) {
+    return (state.adsQueue || [])
+      .filter(function (x) { return String(x.slot || '').indexOf('AMBASSADOR:') === 0; })
+      .map(function (item) {
+        var info = parseApplicantDetails(item);
+        return {
+          id: item.id, source: 'legacy', name: item.name || '',
+          email: info.email, phone: info.whatsapp, city: info.city,
+          track: info.roleOrTrack, university: info.inst,
+          department: info.department, semester: info.semester,
+          cgpa: info.cgpa, location: info.location,
+          experience: info.experience, social: info.portfolio,
+          why: info.note, photoName: info.photo, photoNote: '',
+          attachments: [],
+          status: item.status === 'active' ? 'selected'
+            : item.status === 'contacted' ? 'interview' : 'new',
+          submittedAt: item.submittedAt || ''
+        };
+      });
+  }
+  async function loadAmbassadorApplications() {
+    if (!canManageAmbassadors() || ambassadorBusy) return;
+    var sb = sbReady();
+    if (!sb || !currentUser) return;
+    ambassadorBusy = true;
+    try {
+      var tok = await sb.getAccessToken();
+      if (!tok) throw new Error('Please sign in again to load applications.');
+      var rows = await sb.readAll(
+        'ambassador_applications?select=*&order=submitted_at.desc,id.asc', tok);
+      ambassadorCache = (Array.isArray(rows) ? rows : []).map(normalizeAmbassadorRow);
+      ambassadorLoadError = '';
+    } catch (err) {
+      ambassadorCache = ambassadorCache || [];
+      ambassadorLoadError = ambSetupError(err)
+        ? 'New ambassador applications are not set up in the database yet. Run migrations/20261216_ambassador_applications.sql manually in Supabase (after a backup), then press Refresh. Older applications below still work, and the public form falls back to Email/WhatsApp until then.'
+        : 'Applications could not load: ' + ((err && err.message) || 'unknown error') + ' Press Refresh to try again.';
+      if (isAuthError(err)) ambMsg('Your session may have expired. Sign in again, then press Refresh.');
+    } finally {
+      ambassadorBusy = false;
+      renderAmbassadorApplicants(nr.load());
+    }
+  }
+  async function ambassadorAction(method, id, body, successText) {
+    if (ambassadorBusy || !canManageAmbassadors()) return;
+    var sb = sbReady();
+    if (!sb || !currentUser) return;
+    ambassadorBusy = true;
+    ambMsg('Saving…');
+    try {
+      var tok = await sb.getAccessToken();
+      if (!tok) throw new Error('Please sign in again.');
+      var rows = await sb.restFetch('ambassador_applications?id=eq.' + encodeURIComponent(id), {
+        method: method, token: tok, body: body === null ? undefined : body,
+        headers: { Prefer: 'return=representation' }
+      });
+      if (!Array.isArray(rows) || rows.length !== 1) {
+        throw new Error('Nothing was changed. Your role may not allow this, or the application no longer exists.');
+      }
+      if (window.RiseAdminLog) {
+        var who = (ambassadorCache || []).find(function (x) { return String(x.id) === String(id); });
+        window.RiseAdminLog.logAction(
+          (method === 'DELETE' ? 'Deleted ambassador application' : 'Updated ambassador application status to ' + (body && body.status || '')) +
+            (who && who.name ? ' — ' + who.name : ''),
+          'ambassadorApplication', id, who ? who.name : null, {});
+      }
+      ambassadorBusy = false;
+      ambassadorCache = null;
+      await loadAmbassadorApplications();
+      ambMsg(successText);
+    } catch (err) {
+      ambMsg('Not saved: ' + ((err && err.message) || 'please try again.'));
+      renderAmbassadorApplicants(nr.load());
+    } finally { ambassadorBusy = false; }
+  }
+  function renderAmbassadorApplicants(state) {
+    var box = document.getElementById('nr-amb-applicants-list');
+    var panel = document.getElementById('nr-amb-applicants-panel');
+    if (!box) return;
+    if (!canManageAmbassadors()) {
+      if (panel) panel.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    if (panel) panel.style.display = '';
+    if (ambassadorCache === null && !ambassadorBusy) {
+      box.innerHTML = '<p class="nr-empty">Loading applications…</p>';
+      loadAmbassadorApplications();
+      /* legacy rows still render below on the next pass */
+    }
+    var items = (ambassadorCache || []).concat(legacyAmbassadorItems(state || nr.load()));
+    var note = ambassadorLoadError
+      ? '<p class="nr-empty">' + esc(ambassadorLoadError) + '</p>' : '';
+    if (!items.length) {
+      box.innerHTML = note + '<p class="nr-empty">No ambassador or volunteer applications yet.</p>';
+      return;
+    }
+    box.innerHTML = note + items.map(function (a) {
+      var statusLabel = (AMB_STATUSES.find(function (x) { return x[0] === a.status; }) || AMB_STATUSES[0])[1];
+      var digits = String(a.phone || '').replace(/[^0-9]/g, '');
+      var waHref = digits ? 'https://wa.me/' + digits + '?text=' + encodeURIComponent(
+        'Hello ' + (a.name || '') + ', this is The Rise team about your Campus Ambassador / Volunteer application.') : '';
+      var fields = [
+        ['Email', a.email], ['WhatsApp / Phone', a.phone],
+        ['City / District', a.city], ['University / College', a.university],
+        ['Department / Subject', a.department],
+        ['Semester / Year', a.semester], ['CGPA', a.cgpa],
+        ['Current Location', a.location],
+        ['Club / Ambassador Experience', a.experience],
+        ['Why join The Rise', a.why],
+        ['Photo', a.photoName ? (a.photoName + (a.photoNote ? ' — ' + a.photoNote : '')) : 'N/A'],
+        ['Applied', a.submittedAt ? fmtDate(a.submittedAt) : '']
+      ].filter(function (f) { return f[1]; });
+      return '<div class="nr-q-card" style="flex-wrap:wrap;align-items:flex-start">' +
+        '<div style="flex:1;min-width:260px"><strong>' + esc(a.name) + '</strong> ' +
+        '<span class="nr-pill-soft">' + esc(a.track || 'Campus Ambassador') + '</span> ' +
+        '<span class="nr-trend ' + (a.status === 'selected' ? 'up' : 'warn') + '">' + esc(statusLabel) + '</span>' +
+        (a.source === 'legacy' ? ' <span class="nr-pill-soft">OLDER APPLICATION</span>' : '') +
+        fields.map(function (f) {
+          return '<p class="nr-sub-caption" style="margin:4px 0"><strong>' + esc(f[0]) + ':</strong> ' + esc(f[1]) + '</p>';
+        }).join('') +
+        (a.social ? '<p class="nr-sub-caption"><a href="' + esc(RiseSafeUrl(a.social)) + '" target="_blank" rel="noopener noreferrer">Facebook / LinkedIn profile ↗</a></p>' : '') +
+        '<div class="nr-row-actions" style="margin-top:8px;flex-wrap:wrap">' +
+        (a.email ? '<a class="nr-btn nr-btn-ghost nr-sm" href="mailto:' + esc(a.email) + '?subject=' + encodeURIComponent('The Rise — Campus Ambassador / Volunteer application') + '">✉ Email</a>' : '') +
+        (waHref ? '<a class="nr-btn nr-btn-ghost nr-sm" href="' + esc(waHref) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') +
+        '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-amb-iv="' + esc(a.id) + '" data-amb-source="' + esc(a.source) + '">📅 Interview &amp; Email</button>' +
+        (a.attachments && a.attachments.length
+          ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-amb-photo="' + esc(a.id) + '">View uploaded photo</button><span data-amb-photo-links="' + esc(a.id) + '"></span>'
+          : '') +
+        '</div></div>' +
+        '<div class="nr-row-actions">' +
+        '<label class="nr-mini-lbl" for="amb-status-' + esc(a.id) + '">Status</label>' +
+        '<select id="amb-status-' + esc(a.id) + '" data-amb-app-status="' + esc(a.id) + '" data-amb-source="' + esc(a.source) + '">' +
+        AMB_STATUSES.map(function (x) {
+          return '<option value="' + x[0] + '"' + (a.status === x[0] ? ' selected' : '') + '>' + x[1] + '</option>';
+        }).join('') +
+        '</select>' +
+        '<button type="button" class="nr-btn nr-btn-danger nr-sm" data-amb-del="' + esc(a.id) + '" data-amb-source="' + esc(a.source) + '">Delete</button>' +
+        '</div></div>';
+    }).join('');
+
+    box.querySelectorAll('[data-amb-app-status]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var id = sel.getAttribute('data-amb-app-status');
+        var source = sel.getAttribute('data-amb-source');
+        if (source === 'legacy') {
+          /* Older rows only have new/contacted/active until the migration
+             moves them; map honestly and say so. */
+          var mapped = sel.value === 'selected' ? 'active'
+            : (sel.value === 'interview' || sel.value === 'shortlisted') ? 'contacted' : 'new';
+          if (sel.value === 'rejected') {
+            ambMsg('Older applications cannot be marked Rejected until the migration runs. Use Delete, or run the migration first.');
+            renderAmbassadorApplicants(nr.load());
+            return;
+          }
+          guarded(function () {
+            nr.updateAdStatus(id, mapped);
+            sbRest('ad_inquiries?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { status: mapped } });
+            renderAll();
+          })();
+          return;
+        }
+        ambassadorAction('PATCH', id, { status: sel.value },
+          'Status updated to ' + sel.value.toUpperCase() + '.');
+      });
+    });
+    box.querySelectorAll('[data-amb-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-amb-del');
+        var source = b.getAttribute('data-amb-source');
+        var a = items.find(function (x) { return String(x.id) === String(id); });
+        if (source === 'legacy') {
+          guarded(function () {
+            var item = (nr.load().adsQueue || []).find(function (x) { return x.id === id; });
+            confirmDelete(item ? item.name : 'this applicant', function () {
+              if (item) moveToRecycleBin('applicant', item.name, item.slot || '', Object.assign({}, item));
+              var st = nr.load();
+              st.adsQueue = (st.adsQueue || []).filter(function (x) { return x.id !== id; });
+              nr.save(st);
+              sbRest('ad_inquiries?id=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+              renderAll();
+            });
+          })();
+          return;
+        }
+        if (!window.confirm('Permanently delete the application from ' + ((a && a.name) || 'this applicant') +
+            '?\n\nThis removes their personal details and cannot be undone.')) return;
+        ambassadorAction('DELETE', id, null, 'Application deleted.');
+      });
+    });
+    box.querySelectorAll('[data-amb-iv]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-amb-iv');
+        var a = items.find(function (x) { return String(x.id) === String(id); });
+        if (a) openInterviewModal({ id: a.id, name: a.name },
+          { email: a.email, roleOrTrack: a.track || 'Campus Ambassador' });
+      });
+    });
+    box.querySelectorAll('[data-amb-photo]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var id = b.getAttribute('data-amb-photo');
+        var slot = box.querySelector('[data-amb-photo-links="' + id + '"]');
+        b.disabled = true;
+        try {
+          var tok = await sbReady().getAccessToken();
+          var response = await fetch('/api/submission-files', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+            body: JSON.stringify({ kind: 'ambassador', id: id })
+          });
+          var result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not load the photo.');
+          if (slot) {
+            slot.replaceChildren();
+            (result.files || []).forEach(function (file) {
+              if (!/^https:\/\//.test(String(file.url || ''))) return;
+              var link = document.createElement('a');
+              link.href = file.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+              link.className = 'nr-btn nr-btn-ghost nr-sm';
+              link.textContent = 'Open photo: ' + (file.name || 'photo');
+              slot.append(link);
+            });
+          }
+          b.hidden = true;
+        } catch (err) {
+          ambMsg('Photo could not load: ' + ((err && err.message) || 'please try again.'));
+          b.disabled = false;
+        }
+      });
+    });
+  }
+  var ambRefreshBtn = document.getElementById('nr-amb-applicants-refresh');
+  if (ambRefreshBtn) ambRefreshBtn.addEventListener('click', function () {
+    ambassadorCache = null; ambassadorLoadError = '';
+    loadAmbassadorApplications();
+  });
+
   function renderRecruitmentTab(state) {
     var jobsBox = document.getElementById('nr-jobs-list');
     if (jobsBox) {
@@ -2402,6 +2698,8 @@
           document.getElementById('nr-job-type').value = j.type || 'Part-Time';
           document.getElementById('nr-job-location').value = j.location || '';
           document.getElementById('nr-job-deadline').value = j.deadline || '';
+          if (document.getElementById('nr-job-department')) document.getElementById('nr-job-department').value = j.department || '';
+          if (document.getElementById('nr-job-salary')) document.getElementById('nr-job-salary').value = j.salary || '';
           document.getElementById('nr-job-desc').value = j.description || '';
           afterCommit(function () { document.getElementById('nr-job-submit-btn').textContent = 'Save Job Circular →'; });
           document.getElementById('nr-job-cancel-edit').hidden = false;
@@ -2440,6 +2738,7 @@
           document.getElementById('nr-amb-title').value = t.title || '';
           document.getElementById('nr-amb-campus').value = t.campus || '';
           document.getElementById('nr-amb-perks').value = t.perks || '';
+          if (document.getElementById('nr-amb-deadline')) document.getElementById('nr-amb-deadline').value = t.deadline || '';
           document.getElementById('nr-amb-desc').value = t.description || '';
           afterCommit(function () { document.getElementById('nr-amb-submit-btn').textContent = 'Save Track Call →'; });
           document.getElementById('nr-amb-cancel-edit').hidden = false;
@@ -2463,9 +2762,8 @@
     }
 
     var jobApps = (state.adsQueue || []).filter(function (x) { return String(x.slot || '').indexOf('CAREER:') === 0; });
-    var ambApps = (state.adsQueue || []).filter(function (x) { return String(x.slot || '').indexOf('AMBASSADOR:') === 0; });
     renderApplicantList('nr-job-applicants-list', jobApps, 'No job applications yet.');
-    renderApplicantList('nr-amb-applicants-list', ambApps, 'No ambassador or volunteer applications yet.');
+    renderAmbassadorApplicants(state);
   }
 
   function renderContactsTab(state) {
@@ -4431,13 +4729,17 @@
       var st = nr.load();
       if (!Array.isArray(st.jobCirculars)) st.jobCirculars = [];
       var editId = document.getElementById('nr-job-edit-id').value.trim();
+      var existingJob = editId ? (st.jobCirculars || []).find(function (x) { return x.id === editId; }) : null;
       var item = {
         id: editId || ('job-' + Date.now()),
         title: document.getElementById('nr-job-title').value.trim(),
         type: document.getElementById('nr-job-type').value,
         location: document.getElementById('nr-job-location').value.trim() || 'Dhaka / Remote',
+        department: (document.getElementById('nr-job-department') || {}).value ? document.getElementById('nr-job-department').value.trim() : '',
+        salary: (document.getElementById('nr-job-salary') || {}).value ? document.getElementById('nr-job-salary').value.trim() : '',
         deadline: document.getElementById('nr-job-deadline').value.trim(),
-        description: document.getElementById('nr-job-desc').value.trim()
+        description: document.getElementById('nr-job-desc').value.trim(),
+        createdAt: (existingJob && existingJob.createdAt) || new Date().toISOString()
       };
       if (editId) {
         var idx = st.jobCirculars.findIndex(function (x) { return x.id === editId; });
@@ -4469,12 +4771,15 @@
       var st = nr.load();
       if (!Array.isArray(st.ambassadorCirculars)) st.ambassadorCirculars = [];
       var editId = document.getElementById('nr-amb-edit-id').value.trim();
+      var existingAmb = editId ? (st.ambassadorCirculars || []).find(function (x) { return x.id === editId; }) : null;
       var item = {
         id: editId || ('amb-' + Date.now()),
         title: document.getElementById('nr-amb-title').value.trim(),
         campus: document.getElementById('nr-amb-campus').value.trim() || 'All Universities',
         perks: document.getElementById('nr-amb-perks').value.trim(),
-        description: document.getElementById('nr-amb-desc').value.trim()
+        deadline: (document.getElementById('nr-amb-deadline') || {}).value ? document.getElementById('nr-amb-deadline').value.trim() : '',
+        description: document.getElementById('nr-amb-desc').value.trim(),
+        createdAt: (existingAmb && existingAmb.createdAt) || new Date().toISOString()
       };
       if (editId) {
         var idx = st.ambassadorCirculars.findIndex(function (x) { return x.id === editId; });
@@ -4517,8 +4822,14 @@
         }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
       }).then(function (res) {
         if (res.ok && res.data && res.data.ok) {
-          nr.updateAdStatus(appId, 'contacted');
-          sbRest('ad_inquiries?id=eq.' + encodeURIComponent(appId), { method: 'PATCH', body: { status: 'contacted' } });
+          var isAmbassadorRow = (ambassadorCache || []).some(function (x) { return String(x.id) === String(appId); });
+          if (isAmbassadorRow) {
+            /* Direct REST after the email succeeded; status -> interview. */
+            ambassadorAction('PATCH', appId, { status: 'interview' }, 'Interview invitation sent; status set to INTERVIEW.');
+          } else {
+            nr.updateAdStatus(appId, 'contacted');
+            sbRest('ad_inquiries?id=eq.' + encodeURIComponent(appId), { method: 'PATCH', body: { status: 'contacted' } });
+          }
           afterCommit(function () { msgEl.textContent = 'Interview invitation sent to ' + to + '!'; });
           renderAll();
           afterCommit(function () { setTimeout(function () { if (ivModal) ivModal.hidden = true; }, 1200); });
