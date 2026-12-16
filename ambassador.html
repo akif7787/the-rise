@@ -17,22 +17,22 @@
   <meta name="theme-color" content="#6335EB">
   <meta name="description" content="Campus Ambassador & Volunteer Program at The Rise — represent your university, discover achievers, and lift inspiring stories.">
   <title>Campus Ambassador &amp; Volunteer — The Rise</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216-syncfix1">
-  <link rel="icon" href="favicon.ico?v=20261216-syncfix1" sizes="any">
-  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=20261216-syncfix1">
-  <link rel="apple-touch-icon" href="favicon-98x98.png?v=20261216-syncfix1">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261216-adminlog1">
+  <link rel="icon" href="favicon.ico?v=20261216-adminlog1" sizes="any">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png?v=20261216-adminlog1">
+  <link rel="apple-touch-icon" href="favicon-98x98.png?v=20261216-adminlog1">
   <link rel="preconnect" href="https://ptomtfvwhhocaxgpvesg.supabase.co" crossorigin>
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261216-syncfix1">
+  <link rel="stylesheet" href="styles.css?v=20261216-adminlog1">
   <link rel="stylesheet" href="https://unpkg.com/lenis@1.3.27/dist/lenis.css">
   <script src="https://unpkg.com/lenis@1.3.27/dist/lenis.min.js" defer></script>
-  <script src="supabase-bridge.js?v=20261216-syncfix1" defer></script>
-  <script src="newsroom-store.js?v=20261216-syncfix1" defer></script>
-  <script src="site-bootstrap.js?v=20261216-syncfix1" defer></script>
-  <link rel="stylesheet" href="publication.css?v=20261216-syncfix1">
+  <script src="supabase-bridge.js?v=20261216-adminlog1" defer></script>
+  <script src="newsroom-store.js?v=20261216-adminlog1" defer></script>
+  <script src="site-bootstrap.js?v=20261216-adminlog1" defer></script>
+  <link rel="stylesheet" href="publication.css?v=20261216-adminlog1">
   <link rel="canonical" href="https://www.therisebd.com/ambassador.html">
   <meta property="og:site_name" content="The Rise">
   <meta property="og:type" content="website">
@@ -52,7 +52,7 @@
   <!-- Google Analytics 4: replace G-XXXXXXXXXX with your GA4 Measurement ID -->
   <!-- <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-XXXXXXXXXX');</script> -->
-  <link rel="stylesheet" href="redesign-theme.css?v=20261216-syncfix1">
+  <link rel="stylesheet" href="redesign-theme.css?v=20261216-adminlog1">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <link rel="alternate" type="application/rss+xml" title="The Rise — Latest" href="https://www.therisebd.com/feed.xml">
 </head>
@@ -60,7 +60,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header id="home" class="site-header wrap">
     <div class="topbar"><time id="today">Loading date…</time><span class="edition">BANGLADESH FIRST. BOUNDLESS IN SPIRIT.</span><span class="topbar-actions"><a class="button subscribe small" href="index.html#newsletter">Subscribe</a></span></div>
-    <a class="masthead" href="index.html#home" aria-label="The Rise home"><img class="masthead-logo" src="logo-lockup.png?v=20261216-syncfix1" alt="The Rise."></a>
+    <a class="masthead" href="index.html#home" aria-label="The Rise home"><img class="masthead-logo" src="logo-lockup.png?v=20261216-adminlog1" alt="The Rise."></a>
     <p class="masthead-caption">PEOPLE. PURPOSE. PROGRESS.</p>
     <div class="nav-row">
       <button class="menu-toggle icon-button" id="menu-toggle" aria-label="Open menu" aria-controls="site-menu" aria-expanded="false"><span class="menu-icon" aria-hidden="true"><span></span><span></span></span>Menu</button>
@@ -70,13 +70,16 @@
         <a href="spotlights.html">Spotlights</a>
         <a href="categories.html">Categories</a>
         <div class="nav-dropdown nav-inside-dropdown">
-          <button type="button" class="nav-drop-btn" aria-haspopup="true" aria-expanded="false">Inside The Rise <span class="nav-drop-caret" aria-hidden="true">▾</span></button>
+          <button type="button" class="nav-drop-btn active" aria-haspopup="true" aria-expanded="false">Inside The Rise <span class="nav-drop-caret" aria-hidden="true">▾</span></button>
           <div class="nav-drop-menu" role="menu" aria-label="Inside The Rise">
             <a role="menuitem" href="advertise.html">Advertise</a>
             <a role="menuitem" href="about.html">About</a>
             <a role="menuitem" href="contact.html">Contact Us</a>
             <a role="menuitem" href="careers.html">Life at The Rise</a>
             <a role="menuitem" href="advertise.html">Partnership</a>
+            <span class="nav-drop-label" aria-hidden="true">Join The Rise</span>
+            <a role="menuitem" href="careers.html#circulars">Careers &amp; Jobs</a>
+            <a role="menuitem" class="active" href="ambassador.html">Campus Ambassador &amp; Volunteer</a>
           </div>
         </div>
         <a class="mobile-only" href="nominate.html">Get Featured</a>
@@ -145,6 +148,7 @@
 
       <div class="nom-layout">
         <form id="ambassador-form" class="ad-form nom-form" novalidate>
+          <p class="amb-form-note">Fill in what you can. For anything you do not have or do not want to share, simply write <strong>No</strong> or <strong>N/A</strong> — your application will still be accepted.</p>
           <div class="nom-row-2">
             <div>
               <label for="amb-name">Full Name <span class="req">*</span></label>
@@ -179,19 +183,50 @@
               <input id="amb-inst" name="institution" type="text" placeholder="e.g. BUET, DU, NSU, BRACU, or Community Org" required>
             </div>
           </div>
+          <div class="nom-row-2">
+            <div>
+              <label for="amb-semester">Current Semester / Year <span class="req">*</span></label>
+              <input id="amb-semester" name="semester" type="text" placeholder="e.g. 6th semester, 3rd year — or N/A" required>
+            </div>
+            <div>
+              <label for="amb-cgpa">CGPA <span class="req">*</span></label>
+              <input id="amb-cgpa" name="cgpa" type="text" inputmode="decimal" placeholder="e.g. 3.50 / 4.00 — or N/A" required>
+            </div>
+          </div>
+          <div class="nom-row-2">
+            <div>
+              <label for="amb-location">Current Location (Area / City) <span class="req">*</span></label>
+              <input id="amb-location" name="location" type="text" placeholder="e.g. Mirpur, Dhaka — or N/A" required>
+            </div>
+            <div>
+              <label for="amb-photo">Your Photo <span class="amb-optional">(optional)</span></label>
+              <input id="amb-photo" name="photo" type="file" accept="image/*">
+              <div class="amb-photo-preview" id="amb-photo-preview" hidden>
+                <img id="amb-photo-img" alt="Your selected photo preview">
+                <span id="amb-photo-name"></span>
+              </div>
+              <p class="amb-field-help">Preview only — please attach this photo when you send by Email or WhatsApp.</p>
+            </div>
+          </div>
+          <label for="amb-experience">Club / Campus Ambassador Experience <span class="req">*</span></label>
+          <textarea id="amb-experience" name="experience" rows="3" placeholder="Any club, society or campus ambassador work — past or current. If none, write No or N/A." required></textarea>
           <label for="amb-social">Facebook / LinkedIn Profile Link</label>
           <input id="amb-social" name="social" type="url" placeholder="https://linkedin.com/in/... or https://facebook.com/...">
           <label for="amb-why">Why do you want to join The Rise? <span class="req">*</span></label>
           <textarea id="amb-why" name="why" rows="5" placeholder="Tell us about your campus clubs, community work, or how you hope to contribute..." required></textarea>
           <p class="nom-error" id="amb-error" role="alert"></p>
           <button class="button navy" type="submit">Prepare Application →</button>
-          <div id="amb-result" class="nom-result" hidden>
+          <div id="amb-result" class="nom-result rise-result-card" hidden>
+            <button type="button" class="rise-result-close" data-result-close aria-label="Close and edit application">✕</button>
+            <span class="rise-result-badge">✓ Application saved</span>
             <h3>Your application is ready!</h3>
-            <p>Click Email or WhatsApp below to send your details to our team.</p>
-            <div class="nom-send-actions">
-              <a id="amb-send-email" class="button navy" href="#">Send via Email (hello@therisebd.com) →</a>
+            <p>Your details are saved with our team. Send a copy by Email or WhatsApp below — and attach your photo if you selected one.</p>
+            <ul class="rise-result-summary" data-result-summary></ul>
+            <div class="nom-send-actions rise-result-actions">
+              <a id="amb-send-email" class="button navy" href="#">Send via Email →</a>
               <a id="amb-send-wa" class="ad-button whatsapp" href="#" target="_blank" rel="noopener noreferrer">Send via WhatsApp →</a>
             </div>
+            <button type="button" class="rise-result-edit" data-result-close>← Edit my details</button>
           </div>
         </form>
 
@@ -215,13 +250,13 @@
     </section>
   </main>
 
-  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html" class="footer-logo"><img class="brand-lockup" src="logo-lockup-white.png?v=20261216-syncfix1" alt="The Rise."></a><p>An independent magazine concept celebrating the people who move us forward. Rooted in Bangladesh. Open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a>
-        <a href="epaper.html" class="epaper-nav-link">E-Newspaper</a><a href="articles.html?view=editorial">Editorial</a><a href="index.html#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Careers &amp; Jobs</a><a href="ambassador.html">Campus Ambassador &amp; Volunteer</a><a href="advertise.html">Advertise With Us</a><a href="about.html">About The Rise</a><a href="contact.html">Contact Us</a><a href="standards.html">Editorial Standards</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
+  <footer class="site-footer"><div class="wrap"><div class="footer-top"><div class="footer-about"><a href="index.html" class="footer-logo"><img class="brand-lockup" src="logo-lockup-white.png?v=20261216-adminlog1" alt="The Rise."></a><p>Stories, news &amp; people on the rise. An independent Bangladesh-first magazine — rooted in Bangladesh, open to the world.</p><a class="contact-link" href="mailto:hello@therisebd.com">hello@therisebd.com</a></div><div><h2>Explore</h2><a href="spotlights.html">Latest Stories</a><a href="articles.html">Articles &amp; Newsroom</a><a href="categories.html">Categories</a>
+        <a href="epaper.html" class="epaper-nav-link">E-Newspaper</a><a href="articles.html?view=editorial">Editorial</a><a href="index.html#editors-pick">Editor’s Pick</a></div><div><h2>Submit &amp; Join</h2><a href="nominate.html">Submit a Nomination</a><a href="submit-article.html">Submit an Article</a><a href="careers.html">Careers, Jobs &amp; Campus Ambassador</a><a href="advertise.html">Advertise With Us</a><a href="about.html">About The Rise</a><a href="contact.html">Contact Us</a><a href="standards.html">Editorial Standards</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></div><div><h2>Follow</h2><a href="https://www.linkedin.com/" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer">Facebook</a><a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a></div></div><div class="footer-wordmark" aria-hidden="true">THE RISE<span>.</span></div><div class="footer-bottom"><span>© 2026 The Rise. All rights reserved.</span><span>PEOPLE. PURPOSE. PROGRESS.</span><a href="#home">Back to top</a></div></div></footer>
   <button id="back-to-top" aria-label="Back to top" hidden>↑</button>
 <div class="site-menu clean-menu" id="site-menu" data-lenis-prevent hidden role="dialog" aria-modal="true" aria-label="Site menu">
     <div class="clean-menu-inner">
       <div class="clean-menu-top">
-        <a class="clean-menu-logo" href="index.html#home"><img class="brand-lockup" src="logo-lockup.png?v=20261216-syncfix1" alt="The Rise."></a>
+        <a class="clean-menu-logo" href="index.html#home"><img class="brand-lockup" src="logo-lockup.png?v=20261216-adminlog1" alt="The Rise."></a>
         <button class="clean-menu-close" id="menu-close" type="button" aria-label="Close menu">✕</button>
       </div>
       <div class="clean-menu-search">
@@ -242,7 +277,7 @@
   <aside class="mobile-sidebar clean-menu" id="mobile-sidebar" data-lenis-prevent hidden role="dialog" aria-modal="true" aria-label="Menu">
     <div class="clean-menu-inner">
       <div class="clean-menu-top">
-        <a class="clean-menu-logo" href="index.html#home"><img class="brand-lockup" src="logo-lockup.png?v=20261216-syncfix1" alt="The Rise."></a>
+        <a class="clean-menu-logo" href="index.html#home"><img class="brand-lockup" src="logo-lockup.png?v=20261216-adminlog1" alt="The Rise."></a>
         <button class="clean-menu-close" id="mobile-sidebar-close" type="button" aria-label="Close menu">✕</button>
       </div>
       <div class="clean-menu-search">

@@ -1965,6 +1965,11 @@ function buildEditorialTrustNote() {
         values[f.label] = val || '—';
       }
 
+      if (cfg.photoId) {
+        var photoEl = document.getElementById(cfg.photoId);
+        var photoFile = photoEl && photoEl.files && photoEl.files[0];
+        values['Photo'] = photoFile ? (photoFile.name + ' (attach this photo with the Email/WhatsApp message)') : 'N/A';
+      }
       var lines = [cfg.header, '===================================='];
       Object.keys(values).forEach(function (k) {
         lines.push(k + ': ' + values[k]);
@@ -1991,9 +1996,19 @@ function buildEditorialTrustNote() {
         waBtn.href = 'https://wa.me/8801643442518?text=' + encodeURIComponent(packet);
       }
       if (resEl) {
-        riseFixResultCopy(resEl);
+        var summaryEl = resEl.querySelector('[data-result-summary]');
+        if (summaryEl) {
+          summaryEl.replaceChildren();
+          [cfg.subjectField, 'Full Name', 'Email Address', 'WhatsApp Number'].forEach(function (k) {
+            if (!values[k]) return;
+            var li = document.createElement('li');
+            var strong = document.createElement('strong'); strong.textContent = k + ': ';
+            li.append(strong, document.createTextNode(values[k]));
+            summaryEl.append(li);
+          });
+        }
         resEl.hidden = false;
-        resEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        resEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
   }
@@ -2027,6 +2042,7 @@ function buildEditorialTrustNote() {
     header: 'THE RISE — CAMPUS AMBASSADOR & VOLUNTEER APPLICATION',
     subjectPrefix: 'The Rise Community Application — ',
     subjectField: 'Program Track',
+    photoId: 'amb-photo',
     fields: [
       { id: 'amb-name', label: 'Full Name', required: true },
       { id: 'amb-whatsapp', label: 'WhatsApp Number', required: true },
@@ -2034,10 +2050,42 @@ function buildEditorialTrustNote() {
       { id: 'amb-city', label: 'City / District', required: true },
       { id: 'amb-track', label: 'Program Track', required: true },
       { id: 'amb-inst', label: 'University / College / Workplace', required: true },
+      { id: 'amb-semester', label: 'Current Semester / Year', required: true },
+      { id: 'amb-cgpa', label: 'CGPA', required: true },
+      { id: 'amb-location', label: 'Current Location', required: true },
+      { id: 'amb-experience', label: 'Club / Campus Ambassador Experience', required: true },
       { id: 'amb-social', label: 'LinkedIn / Facebook Profile', required: false },
       { id: 'amb-why', label: 'Motivation & Impact Plan', required: true }
     ]
   });
+
+  document.querySelectorAll('[data-result-close]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var card = btn.closest('.rise-result-card');
+      if (card) card.hidden = true;
+      var form = btn.closest('form');
+      var first = form && form.querySelector('input, select, textarea');
+      if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); first.focus({ preventScroll: true }); }
+    });
+  });
+
+  var ambPhoto = document.getElementById('amb-photo');
+  if (ambPhoto) {
+    ambPhoto.addEventListener('change', function () {
+      var box = document.getElementById('amb-photo-preview');
+      var img = document.getElementById('amb-photo-img');
+      var nameEl = document.getElementById('amb-photo-name');
+      var file = ambPhoto.files && ambPhoto.files[0];
+      if (!box || !img) return;
+      if (!file) { box.hidden = true; return; }
+      if (img.dataset.objectUrl) URL.revokeObjectURL(img.dataset.objectUrl);
+      var url = URL.createObjectURL(file);
+      img.dataset.objectUrl = url;
+      img.src = url;
+      if (nameEl) nameEl.textContent = file.name;
+      box.hidden = false;
+    });
+  }
 })();
 
 /* Advertise enquiry form (advertise.html): saved for the Newsroom team,
@@ -5656,7 +5704,7 @@ if (!window.__riseCloudSyncBound) {
           (dateStr ? '<div class="rise-maint-date-box"><span>UNDER MAINTENANCE UNTIL</span><strong>' + RiseEscape(dateStr) + '</strong></div>' : '') +
           '<div class="rise-maint-about">' +
             '<h2>About The Rise</h2>' +
-            '<p>The Rise is an independent, Bangladesh-first digital magazine celebrating achievers, researchers, innovators, and changemakers. Every story is verified against primary proof—rooted in Bangladesh, open to the world.</p>' +
+            '<p>The Rise is an independent, Bangladesh-first digital magazine — stories, news, articles and the people behind the work. Every story is verified against primary proof—rooted in Bangladesh, open to the world.</p>' +
           '</div>' +
           '<div class="rise-maint-foot">' +
             '<span>Editorial &amp; Partnerships: <a href="mailto:hello@therisebd.com">hello@therisebd.com</a></span>' +
@@ -5963,8 +6011,22 @@ if (!window.__riseCloudSyncBound) {
     if (!btn) return;
     var closeTimer = null;
     var pinned = false;
+    var menu = dropdown.querySelector('.nav-drop-menu');
+    function placeMenu() {
+      /* Mobile: the link row scrolls sideways (overflow-x:auto), which
+         clips an absolutely-positioned menu to invisibility. Anchor the
+         menu fixed to the viewport under the button instead. */
+      if (!menu) return;
+      if (window.innerWidth <= 768) {
+        var rect = btn.getBoundingClientRect();
+        menu.style.setProperty('--rise-drop-top', Math.round(rect.bottom + 8) + 'px');
+      } else {
+        menu.style.removeProperty('--rise-drop-top');
+      }
+    }
     function open() {
       if (closeTimer) { window.clearTimeout(closeTimer); closeTimer = null; }
+      placeMenu();
       dropdown.classList.add('is-open');
       btn.setAttribute('aria-expanded', 'true');
     }
@@ -6000,6 +6062,12 @@ if (!window.__riseCloudSyncBound) {
         btn.focus();
       }
     });
+    window.addEventListener('resize', function () {
+      if (dropdown.classList.contains('is-open')) placeMenu();
+    });
+    window.addEventListener('scroll', function () {
+      if (dropdown.classList.contains('is-open')) placeMenu();
+    }, { passive: true });
   });
 })();
 

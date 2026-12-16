@@ -13,7 +13,7 @@
   var lockError = document.getElementById('nr-lock-error');
 
   var ROLE_TABS = {
-    Admin: ['insights', 'riseselect', 'articles', 'comments', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin', 'settings'],
+    Admin: ['insights', 'riseselect', 'articles', 'comments', 'editorial', 'spotlights', 'authors', 'ads', 'newsletter', 'sections', 'team', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin', 'settings', 'log'],
     Editor: ['insights', 'riseselect', 'articles', 'comments', 'editorial', 'spotlights', 'authors', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin'],
     Moderator: ['insights', 'articles', 'comments', 'editorial', 'spotlights', 'newsletter', 'recruitment', 'contacts', 'photocards', 'collage', 'recyclebin']
   };
@@ -40,7 +40,7 @@
   if (workspace) {
     workspace.addEventListener('input', function (e) {
       var t = e.target;
-      if (t && /nr-comments-search|nr-pc-|nr-camp-/.test(t.id || '')) return;
+      if (t && /nr-comments-search|nr-log-|nr-pc-|nr-camp-/.test(t.id || '')) return;
       dashboardDirty = true;
       updateForceSyncState();
     });
@@ -125,6 +125,8 @@
       var tab = btn.getAttribute('data-nr-tab');
       btn.style.display = allowed.indexOf(tab) !== -1 ? '' : 'none';
     });
+    /* Activity Log is Admin-only (database RLS enforces it too). */
+    if (window.RiseAdminLog) window.RiseAdminLog.applyLogTabVisibility(user.role);
 
     /* Moderators can review queues but cannot direct-publish or delete live items */
     var isMod = user.role === 'Moderator';
@@ -195,6 +197,8 @@
     }
     var before = { articles: JSON.parse(JSON.stringify(newsArticles)), stories: JSON.parse(JSON.stringify(stories)), authors: JSON.parse(JSON.stringify(newsAuthors)) };
     var originalState = JSON.stringify(nr.load());
+    var beforeState = null;
+    try { beforeState = JSON.parse(originalState); } catch (e) {}
     nr.beginDraft();
     transaction = { operations: [], effects: [] };
     workspace.inert = true; document.body.classList.add('nr-saving');
@@ -218,6 +222,10 @@
           syncRevision = await sbReady().contentVersion().catch(function () { return syncRevision; });
         }
         dashboardDirty = false;
+        /* Activity Log: derive entries from the exact operations that
+           just committed. Fire-and-forget; failures are silent and can
+           never affect the save that already succeeded. */
+        if (window.RiseAdminLog) window.RiseAdminLog.logOperations(tx.operations, beforeState);
       }
       tx.effects.forEach(function (effect) { effect(); });
       if (!(commitResult && commitResult.slugStripped)) {
@@ -613,9 +621,11 @@
     applyRolePermissions(user);
     switchTab('insights');
     renderAll();
+    if (window.RiseAdminLog) window.RiseAdminLog.onUnlock(user);
   }
 
   function lock() {
+    if (window.RiseAdminLog) window.RiseAdminLog.onLock();
 
   try { sessionStorage.removeItem(SESSION_USER_KEY); } catch (e) {}
     currentUser = null; firstSyncDone = false; syncRevision = null;
@@ -737,15 +747,21 @@
   if (logoutBtn) {
     logoutBtn.addEventListener('click', function () {
       var sb = sbReady();
-      if (sb && typeof sb.signOut === 'function') {
-        sb.signOut().finally(lock);
-      } else {
-        lock();
-      }
+      var endLog = window.RiseAdminLog
+        ? window.RiseAdminLog.endSession('logout')
+        : Promise.resolve();
+      Promise.resolve(endLog).finally(function () {
+        if (sb && typeof sb.signOut === 'function') {
+          sb.signOut().finally(lock);
+        } else {
+          lock();
+        }
+      });
     });
   }
 
   function switchTab(target) {
+    if (target === 'log' && roleOf() !== 'Admin') target = 'insights';
     document.querySelectorAll('[data-nr-tab]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-nr-tab') === target);
     });
@@ -757,6 +773,7 @@
     /* Comments load lazily on first open (and refresh on every open), so a
        missing article_comments table can never block dashboard sync. */
     if (target === 'comments' && typeof loadComments === 'function') loadComments();
+    if (target === 'log' && window.RiseAdminLog) window.RiseAdminLog.loadLog(true);
   }
 
   document.querySelectorAll('[data-nr-tab]').forEach(function (btn) {
@@ -2139,6 +2156,11 @@
             throw delErr;
           }
           nr.deleteTeamMember(id);
+          if (window.RiseAdminLog && tm) {
+            window.RiseAdminLog.logAction('Removed team member: ' + tm.name +
+              (tm.role ? ' (' + tm.role + ')' : ''), 'team', id, tm.name,
+              { email: tm.email || '', role: tm.role || '' });
+          }
           renderAll();
         });
       });
@@ -2643,6 +2665,18 @@
         throw new Error('Nothing was changed. Your role may not allow this, or the comment no longer exists.');
       }
       commentsEditingId = null;
+      if (window.RiseAdminLog) {
+        var moderated = (commentsCache || []).find(function (x) { return String(x.id) === String(id); });
+        var verb = method === 'DELETE' ? 'Deleted comment'
+          : (body && body.status === 'hidden') ? 'Hid comment'
+          : (body && body.status === 'visible') ? 'Showed comment'
+          : 'Edited comment';
+        window.RiseAdminLog.logAction(
+          verb + (moderated && moderated.name ? ' by ' + moderated.name : '') +
+            (moderated && moderated.target_title ? ' on: ' + moderated.target_title : ''),
+          'comment', id, moderated ? moderated.target_title : null,
+          { commenter: moderated ? moderated.name : '', target_type: moderated ? moderated.target_type : '' });
+      }
       if (typeof sb.announceContentChange === 'function') sb.announceContentChange();
       commentsBusy = false;
       await loadComments();
@@ -3846,6 +3880,12 @@
               ? 'Team member saved & login invite sent to ' + emailVal + '!' + alertTxt
               : 'Team member saved & synced!' + alertTxt;
         if (msgEl) msgEl.textContent = statusNote;
+        if (window.RiseAdminLog) {
+          window.RiseAdminLog.logAction(
+            (editId ? 'Updated team member: ' : 'Added team member: ') + nameVal + ' (' + roleVal + ')',
+            'team', savedMember.id || editId || null, nameVal,
+            { email: emailVal, role: roleVal });
+        }
         resetTeamFormMode();
         renderAll();
       } catch (err) {
@@ -3877,6 +3917,10 @@
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = 'therisebd-subscribers.csv';
       a.click();
+      if (window.RiseAdminLog) {
+        window.RiseAdminLog.logAction('Exported subscriber list (' + subs.length + ' subscribers)',
+          'subscriber', null, null, { count: subs.length });
+      }
     }));
   }
 
@@ -3957,6 +4001,9 @@
       a.click();
       var m = document.getElementById('nr-settings-util-msg');
       if (m) m.textContent = 'Full Newsroom backup downloaded!';
+      if (window.RiseAdminLog) {
+        window.RiseAdminLog.logAction('Downloaded full Newsroom backup', 'backup', null, null, {});
+      }
     });
   }
 
@@ -3989,6 +4036,9 @@
     syncMaintenanceForm();
     if (typeof syncPopupForm === 'function') syncPopupForm(true);
     if (m) m.textContent = 'Cloud data synced successfully!';
+    if (window.RiseAdminLog) {
+      window.RiseAdminLog.logAction('Force Sync (reloaded fresh data from database)', 'sync', null, null, {});
+    }
     return true;
   }
   if (forceSyncBtn) {
