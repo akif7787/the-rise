@@ -76,6 +76,8 @@ module.exports = async (req, res) => {
         location: text(p.location, 200, true), experience: text(p.experience, 5000, true),
         social_link: optional(p.social, 500), why_join: text(p.why, 10000, true),
         photo_name: optional(p.photoName, 250), photo_note: optional(p.photoNote, 500),
+        cv_link: optional(p.cvLink, 1000), cv_name: optional(p.cvName, 250),
+        cv_note: optional(p.cvNote, 500),
         status: 'new' };
     } else if (input.kind === 'inquiry') {
       table = 'ad_inquiries'; data = { id, name: text(p.name, 200, true), company: optional(p.company, 500), slot: optional(p.slot, 200), message: text(p.message, 20000, true) };
@@ -94,8 +96,13 @@ module.exports = async (req, res) => {
       if (data.name.length < 2) throw httpError(400, 'Please enter your name.');
       if (data.comment.length < 2) throw httpError(400, 'Please write a slightly longer comment.');
     } else {
-      table = 'newsletter_subscribers'; const topics = Array.isArray(p.topics) && p.topics.length ? p.topics : ['Latest Stories'];
-      if (topics.length > 4 || topics.some(t => !['Latest Stories','Youth Stars','Tech Recap','Op-Ed'].includes(t))) throw httpError(400, 'Invalid newsletter topics.');
+      table = 'newsletter_subscribers';
+      /* Topics are 'All Topics' plus the dashboard category names (they
+         change when categories are renamed), so validate shape, not a
+         fixed list — the old whitelist rejected every default signup. */
+      const rawTopics = Array.isArray(p.topics) && p.topics.length ? p.topics : ['All Topics'];
+      const topics = [...new Set(rawTopics.map(t => typeof t === 'string' ? t.trim() : '').filter(Boolean))];
+      if (!topics.length || topics.length > 16 || topics.some(t => t.length > 80)) throw httpError(400, 'Invalid newsletter topics.');
       data = { id, email: email(p.email), source: optional(p.source, 200), topics };
     }
     const existing = await request('/rest/v1/' + table + '?select=id&' + (input.kind === 'newsletter' ? 'email=eq.' + encodeURIComponent(data.email) : 'id=eq.' + id), { service: true });
@@ -104,29 +111,66 @@ module.exports = async (req, res) => {
        comment insert path left once anon insert is revoked (syncfix). */
     if (input.kind === 'comment') await validateCommentTarget(data);
     const files = input.files || [];
-    if (!Array.isArray(files) || files.length > 4 || (!['article','nomination','ambassador'].includes(input.kind) && files.length) || (input.kind === 'ambassador' && files.length > 1)) throw httpError(400, 'Up to four submission images are allowed.');
-    let total = 0; const attachments = [];
+    /* Files: article/nomination images; ambassador/volunteer photo + CV;
+       job applications (inquiry kind, CAREER: slot) photo + CV. A CV file
+       (purpose 'cv') may be PDF/Word/image up to 5 MB; images stay 2 MB
+       combined. Type is sniffed from magic bytes, never trusted. */
+    const isCareer = input.kind === 'inquiry' && /^CAREER:/.test(String(data.slot || ''));
+    if (!Array.isArray(files) || files.length > 5 ||
+        (!['article','nomination','ambassador'].includes(input.kind) && !isCareer && files.length) ||
+        (['ambassador'].includes(input.kind) || isCareer) && files.length > 2 ||
+        files.filter(f => f && f.purpose === 'cv').length > 1)
+      throw httpError(400, 'Too many files were attached.');
+    let imageTotal = 0; const attachments = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      if (typeof f.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(f.data)) throw httpError(400, 'Invalid image data.');
-      const bytes = Buffer.from(f.data, 'base64'); total += bytes.length;
-      if (!bytes.length || total > 2 * 1024 * 1024) throw httpError(400, 'The combined image size must be at most 2 MB.');
-      const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg' : bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png' : bytes.subarray(0,6).toString().match(/^GIF8[79]a$/) ? 'image/gif' : bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP' ? 'image/webp' : '';
-      if (!type) throw httpError(400, 'Only JPG, PNG, GIF and WebP images are supported.');
+      if (typeof f.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(f.data)) throw httpError(400, 'Invalid file data.');
+      const bytes = Buffer.from(f.data, 'base64');
+      if (!bytes.length) throw httpError(400, 'An attached file was empty.');
+      const isCv = f.purpose === 'cv';
+      if (isCv && bytes.length > 5 * 1024 * 1024) throw httpError(400, 'The CV / Portfolio file must be at most 5 MB. Please share it by link, or attach it by Email or WhatsApp.');
+      if (!isCv) { imageTotal += bytes.length; if (imageTotal > 2 * 1024 * 1024) throw httpError(400, 'The combined image size must be at most 2 MB.'); }
+      const head = bytes.subarray(0, 8);
+      const type = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg'
+        : head.equals(Buffer.from([137,80,78,71,13,10,26,10])) ? 'image/png'
+        : bytes.subarray(0,6).toString().match(/^GIF8[79]a$/) ? 'image/gif'
+        : bytes.subarray(0,4).toString() === 'RIFF' && bytes.subarray(8,12).toString() === 'WEBP' ? 'image/webp'
+        : isCv && bytes.subarray(0,5).toString() === '%PDF-' ? 'application/pdf'
+        : isCv && head.equals(Buffer.from([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])) ? 'application/msword'
+        : isCv && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04 ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        : '';
+      if (!type) throw httpError(400, isCv
+        ? 'The CV / Portfolio file must be a PDF, Word document or image. Please share other files by link, Email or WhatsApp.'
+        : 'Only JPG, PNG, GIF and WebP images are supported.');
       const objectPath = id + '/' + createHash('sha256').update(bytes).digest('hex');
       await request('/storage/v1/object/submission-files/' + objectPath, { service: true, method: 'POST', headers: { 'Content-Type': type, 'x-upsert': 'true' }, body: bytes });
-      uploaded.push(objectPath); attachments.push({ path: objectPath, name: text(f.name, 250, true), purpose: f.purpose === 'proof' ? 'proof' : 'photo', type });
+      uploaded.push(objectPath);
+      attachments.push({ path: objectPath, name: text(f.name, 250, true),
+        purpose: isCv ? 'cv' : f.purpose === 'proof' ? 'proof' : 'photo', type });
     }
-    if (['article','nomination','ambassador'].includes(input.kind)) data.attachments = attachments;
+    if (['article','nomination','ambassador'].includes(input.kind) || isCareer) data.attachments = attachments;
     const insertRow = () => request('/rest/v1/' + table + '?on_conflict=' + (input.kind === 'newsletter' ? 'email' : 'id'), { service: true, method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify(data) });
     try { await insertRow(); } catch (err) {
-      /* Occupation column arrives with migrations/20261217_ambassador_occupation.sql.
-         Until it runs, keep the application (and the occupation text) instead
-         of failing: retry without the column, occupation noted in experience. */
-      if (input.kind !== 'ambassador' || data.occupation === undefined ||
-          !/occupation|PGRST204|schema cache/i.test(String((err && err.message) || ''))) throw err;
-      if (data.occupation) data.experience = ('Current occupation / status: ' + data.occupation + '\n\n' + (data.experience || '')).slice(0, 5000);
-      delete data.occupation;
+      /* Occupation column: migrations/20261217_ambassador_occupation.sql.
+         CV columns: migrations/20261218_application_cv.sql. Until they run,
+         keep the application instead of failing: retry without the missing
+         columns, with the values noted at the top of experience so the
+         dashboard still shows them. (The CV file itself is already in the
+         private bucket via attachments, which exists since 20261216.) */
+      const msg = String((err && err.message) || '');
+      if (input.kind !== 'ambassador' || !/occupation|cv_link|cv_name|cv_note|PGRST204|schema cache/i.test(msg)) throw err;
+      const notes = [];
+      if (data.occupation !== undefined && /occupation|PGRST204|schema cache/i.test(msg)) {
+        if (data.occupation) notes.push('Current occupation / status: ' + data.occupation);
+        delete data.occupation;
+      }
+      if (data.cv_link !== undefined && /cv_link|cv_name|cv_note|PGRST204|schema cache/i.test(msg)) {
+        if (data.cv_link) notes.push('CV / Portfolio link: ' + data.cv_link);
+        if (data.cv_name) notes.push('CV / Portfolio file: ' + data.cv_name + (data.cv_note ? ' — ' + data.cv_note : ''));
+        delete data.cv_link; delete data.cv_name; delete data.cv_note;
+      }
+      if (!notes.length && data.occupation === undefined && data.cv_link === undefined) throw err;
+      if (notes.length) data.experience = (notes.join('\n') + '\n\n' + (data.experience || '')).slice(0, 5000);
       await insertRow();
     }
     let notificationSent = false;

@@ -20,18 +20,28 @@
     }
     var fileInputs = payload.files || [];
     if (!Array.isArray(fileInputs)) throw new Error('This form could not be sent. Please reload the page and try again.');
-    var total = fileInputs.reduce(function (n, f) { return n + ((f && f.file && f.file.size) || 0); }, 0);
-    if (fileInputs.length > 4 || total > 2 * 1024 * 1024) {
-      throw new Error('Choose up to four images, at most 2 MB combined.');
+    /* Images (photo/proof): 2 MB combined, as before. One CV / Portfolio
+       file (purpose 'cv'): up to 5 MB. Anything else is refused here so
+       the form can honestly offer Email/WhatsApp instead. */
+    var imageTotal = 0, cvCount = 0;
+    fileInputs.forEach(function (f) {
+      var size = (f && f.file && f.file.size) || 0;
+      if (f && f.purpose === 'cv') {
+        cvCount += 1;
+        if (size > 5 * 1024 * 1024) throw new Error('Your CV / Portfolio file is larger than 5 MB. Please share it by link, or attach it by Email or WhatsApp.');
+      } else imageTotal += size;
+    });
+    if (fileInputs.length > 5 || cvCount > 1 || imageTotal > 2 * 1024 * 1024) {
+      throw new Error('Choose up to four images, at most 2 MB combined, plus one CV / Portfolio file up to 5 MB.');
     }
     var files = await Promise.all(fileInputs.map(function (entry) {
       return new Promise(function (resolve, reject) {
-        if (!entry || !entry.file) { reject(new Error('Could not read this image.')); return; }
+        if (!entry || !entry.file) { reject(new Error('Could not read this file.')); return; }
         var reader = new FileReader();
-        reader.onerror = function () { reject(new Error('Could not read this image.')); };
+        reader.onerror = function () { reject(new Error('Could not read this file.')); };
         reader.onload = function () {
           var parts = String(reader.result || '').split(',');
-          if (parts.length < 2 || !parts[1]) { reject(new Error('Could not read this image.')); return; }
+          if (parts.length < 2 || !parts[1]) { reject(new Error('Could not read this file.')); return; }
           resolve({ name: entry.file.name, purpose: entry.purpose, data: parts.slice(1).join(',') });
         };
         reader.readAsDataURL(entry.file);

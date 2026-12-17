@@ -4978,56 +4978,56 @@ body.ambassador-page .amb-rule-term{margin:16px 0 0;padding:14px 16px;border-rad
 body.ambassador-page .amb-interview-note{margin:0 0 20px;padding:13px 16px;border-radius:12px;line-height:1.6;background:#FFF7F0;border:1px solid rgba(255,77,26,.3);color:#5C2A16}
 /* Ambassador review popup — smart modal (20261217-ambpopup1) */
 body.amb-review-open{overflow:hidden}
-body.ambassador-page .amb-review{position:fixed;inset:0;z-index:1400;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:var(--sans)}
-body.ambassador-page .amb-review[hidden]{display:none}
-body.ambassador-page .amb-review-backdrop{position:absolute;inset:0;background:rgba(23,19,16,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .25s ease}
-body.ambassador-page .amb-review.is-open .amb-review-backdrop{opacity:1}
-body.ambassador-page .amb-review-card{position:relative;display:flex;flex-direction:column;width:min(640px,100%);max-height:min(90vh,900px);box-sizing:border-box;border-radius:24px;background:#fff;box-shadow:0 32px 90px rgba(23,19,16,.4);overflow:hidden;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .28s ease,transform .28s cubic-bezier(.22,1,.36,1)}
-body.ambassador-page .amb-review.is-open .amb-review-card{opacity:1;transform:none}
-body.ambassador-page .amb-review-head{position:relative;display:flex;gap:16px;align-items:flex-start;padding:26px 28px 20px;background:linear-gradient(135deg,#FFF3EC,#FFE7D9);border-bottom:1px solid rgba(255,77,26,.18)}
-body.ambassador-page .amb-review-icon{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:16px;background:#FF4D1A;color:#fff;box-shadow:0 10px 24px rgba(255,77,26,.35)}
-body.ambassador-page .amb-review-icon svg{width:28px;height:28px}
-body.ambassador-page .amb-review-head-text{min-width:0;padding-right:36px}
-body.ambassador-page .amb-review-eyebrow{margin:2px 0 4px;font-size:11.5px;font-weight:800;letter-spacing:.14em;color:#D9380E}
-body.ambassador-page .amb-review-card h3{margin:0 0 6px;font-size:27px;line-height:1.2;letter-spacing:-.01em;color:#171310}
-body.ambassador-page .amb-review-sub{margin:0;line-height:1.6;color:rgba(23,19,16,.72);font-size:15px}
-body.ambassador-page .amb-review-close{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(23,19,16,.14);background:rgba(255,255,255,.85);color:#171310;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,transform .15s ease}
-body.ambassador-page .amb-review-close:hover{background:#fff;transform:rotate(90deg)}
-body.ambassador-page .amb-review-body{overflow-y:auto;padding:20px 28px 8px;overscroll-behavior:contain}
-body.ambassador-page .amb-review-photo{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:12px 14px;border-radius:16px;background:#FFF7F0;border:1px solid rgba(255,77,26,.22)}
-body.ambassador-page .amb-review-photo[hidden]{display:none}
-body.ambassador-page .amb-review-photo img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #FF4D1A}
-body.ambassador-page .amb-review-photo strong{display:block;font-size:14.5px;color:#171310}
-body.ambassador-page .amb-review-photo span{display:block;font-size:13px;color:rgba(23,19,16,.62);overflow-wrap:anywhere}
-body.ambassador-page .amb-review-list{margin:0;padding:4px 18px;border-radius:16px;background:#FFFDFB;border:1px solid rgba(23,19,16,.09)}
-body.ambassador-page .amb-review-list>div{display:grid;grid-template-columns:190px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid rgba(23,19,16,.07)}
-body.ambassador-page .amb-review-list>div:last-child{border-bottom:0}
-body.ambassador-page .amb-review-list dt{font-size:13px;font-weight:700;letter-spacing:.02em;color:rgba(23,19,16,.55);padding-top:2px}
-body.ambassador-page .amb-review-list dd{margin:0;font-size:15px;font-weight:600;line-height:1.55;color:#171310;overflow-wrap:anywhere;white-space:pre-wrap}
-body.ambassador-page .amb-review-note{display:flex;gap:10px;margin:16px 0 8px;padding:14px 16px;border-radius:14px;background:rgba(255,77,26,.07);border:1px solid rgba(255,77,26,.2);line-height:1.6;font-size:14.5px;color:#5C2A16}
-body.ambassador-page .amb-review-actions{position:sticky;bottom:0;display:flex;gap:12px;padding:16px 28px 22px;background:linear-gradient(to top,#fff 78%,rgba(255,255,255,0));border-top:1px solid rgba(23,19,16,.07)}
-body.ambassador-page .amb-review-actions button{min-height:54px;border-radius:99px;font:inherit;font-size:15.5px;font-weight:700;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
-body.ambassador-page .amb-review-edit-btn{flex:1 1 0;background:#fff;color:#171310;border:1.5px solid rgba(23,19,16,.25)}
-body.ambassador-page .amb-review-edit-btn:hover{border-color:#FF4D1A;color:#D9380E}
-body.ambassador-page .amb-review-confirm-btn{flex:1.5 1 0;background:#FF4D1A;color:#fff;border:1.5px solid #FF4D1A;box-shadow:0 12px 28px rgba(255,77,26,.32)}
-body.ambassador-page .amb-review-confirm-btn:hover{background:#E63E0E;transform:translateY(-1px)}
-body.ambassador-page .amb-review-actions button[disabled]{opacity:.6;cursor:wait;transform:none}
-body.ambassador-page .amb-review button:focus-visible{outline:3px solid rgba(255,77,26,.45);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){body.ambassador-page .amb-review-card,body.ambassador-page .amb-review-backdrop,body.ambassador-page .amb-review-close{transition:none}}
+.amb-review{position:fixed;inset:0;z-index:1400;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;font-family:var(--sans)}
+.amb-review[hidden]{display:none}
+.amb-review-backdrop{position:absolute;inset:0;background:rgba(23,19,16,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transition:opacity .25s ease}
+.amb-review.is-open .amb-review-backdrop{opacity:1}
+.amb-review-card{position:relative;display:flex;flex-direction:column;width:min(640px,100%);max-height:min(90vh,900px);box-sizing:border-box;border-radius:24px;background:#fff;box-shadow:0 32px 90px rgba(23,19,16,.4);overflow:hidden;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .28s ease,transform .28s cubic-bezier(.22,1,.36,1)}
+.amb-review.is-open .amb-review-card{opacity:1;transform:none}
+.amb-review-head{position:relative;display:flex;gap:16px;align-items:flex-start;padding:26px 28px 20px;background:linear-gradient(135deg,#FFF3EC,#FFE7D9);border-bottom:1px solid rgba(255,77,26,.18)}
+.amb-review-icon{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:16px;background:#FF4D1A;color:#fff;box-shadow:0 10px 24px rgba(255,77,26,.35)}
+.amb-review-icon svg{width:28px;height:28px}
+.amb-review-head-text{min-width:0;padding-right:36px}
+.amb-review-eyebrow{margin:2px 0 4px;font-size:11.5px;font-weight:800;letter-spacing:.14em;color:#D9380E}
+.amb-review-card h3{margin:0 0 6px;font-size:27px;line-height:1.2;letter-spacing:-.01em;color:#171310}
+.amb-review-sub{margin:0;line-height:1.6;color:rgba(23,19,16,.72);font-size:15px}
+.amb-review-close{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(23,19,16,.14);background:rgba(255,255,255,.85);color:#171310;font-size:15px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s ease,transform .15s ease}
+.amb-review-close:hover{background:#fff;transform:rotate(90deg)}
+.amb-review-body{overflow-y:auto;padding:20px 28px 8px;overscroll-behavior:contain}
+.amb-review-photo{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:12px 14px;border-radius:16px;background:#FFF7F0;border:1px solid rgba(255,77,26,.22)}
+.amb-review-photo[hidden]{display:none}
+.amb-review-photo img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #FF4D1A}
+.amb-review-photo strong{display:block;font-size:14.5px;color:#171310}
+.amb-review-photo span{display:block;font-size:13px;color:rgba(23,19,16,.62);overflow-wrap:anywhere}
+.amb-review-list{margin:0;padding:4px 18px;border-radius:16px;background:#FFFDFB;border:1px solid rgba(23,19,16,.09)}
+.amb-review-list>div{display:grid;grid-template-columns:190px 1fr;gap:14px;padding:11px 0;border-bottom:1px solid rgba(23,19,16,.07)}
+.amb-review-list>div:last-child{border-bottom:0}
+.amb-review-list dt{font-size:13px;font-weight:700;letter-spacing:.02em;color:rgba(23,19,16,.55);padding-top:2px}
+.amb-review-list dd{margin:0;font-size:15px;font-weight:600;line-height:1.55;color:#171310;overflow-wrap:anywhere;white-space:pre-wrap}
+.amb-review-note{display:flex;gap:10px;margin:16px 0 8px;padding:14px 16px;border-radius:14px;background:rgba(255,77,26,.07);border:1px solid rgba(255,77,26,.2);line-height:1.6;font-size:14.5px;color:#5C2A16}
+.amb-review-actions{position:sticky;bottom:0;display:flex;gap:12px;padding:16px 28px 22px;background:linear-gradient(to top,#fff 78%,rgba(255,255,255,0));border-top:1px solid rgba(23,19,16,.07)}
+.amb-review-actions button{min-height:54px;border-radius:99px;font:inherit;font-size:15.5px;font-weight:700;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.amb-review-edit-btn{flex:1 1 0;background:#fff;color:#171310;border:1.5px solid rgba(23,19,16,.25)}
+.amb-review-edit-btn:hover{border-color:#FF4D1A;color:#D9380E}
+.amb-review-confirm-btn{flex:1.5 1 0;background:#FF4D1A;color:#fff;border:1.5px solid #FF4D1A;box-shadow:0 12px 28px rgba(255,77,26,.32)}
+.amb-review-confirm-btn:hover{background:#E63E0E;transform:translateY(-1px)}
+.amb-review-actions button[disabled]{opacity:.6;cursor:wait;transform:none}
+.amb-review button:focus-visible{outline:3px solid rgba(255,77,26,.45);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.amb-review-card,.amb-review-backdrop,.amb-review-close{transition:none}}
 @media (max-width:980px){body.ambassador-page .amb-benefit-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:860px){body.ambassador-page .amb-rules-grid{grid-template-columns:1fr}}
 @media (max-width:640px){
   body.ambassador-page .amb-benefit-grid{grid-template-columns:1fr}
   body.ambassador-page .amb-benefit-card,body.ambassador-page .amb-rule-card{padding:20px}
-  body.ambassador-page .amb-review{padding:0;align-items:flex-end}
-  body.ambassador-page .amb-review-card{width:100%;max-height:94dvh;border-radius:24px 24px 0 0;transform:translateY(40px)}
-  body.ambassador-page .amb-review.is-open .amb-review-card{transform:none}
-  body.ambassador-page .amb-review-head{padding:22px 20px 16px}
-  body.ambassador-page .amb-review-card h3{font-size:23px}
-  body.ambassador-page .amb-review-body{padding:16px 20px 4px}
-  body.ambassador-page .amb-review-list{padding:2px 14px}
-  body.ambassador-page .amb-review-list>div{grid-template-columns:1fr;gap:2px;padding:9px 0}
-  body.ambassador-page .amb-review-actions{padding:14px 20px calc(18px + env(safe-area-inset-bottom))}
+  .amb-review{padding:0;align-items:flex-end}
+  .amb-review-card{width:100%;max-height:94dvh;border-radius:24px 24px 0 0;transform:translateY(40px)}
+  .amb-review.is-open .amb-review-card{transform:none}
+  .amb-review-head{padding:22px 20px 16px}
+  .amb-review-card h3{font-size:23px}
+  .amb-review-body{padding:16px 20px 4px}
+  .amb-review-list{padding:2px 14px}
+  .amb-review-list>div{grid-template-columns:1fr;gap:2px;padding:9px 0}
+  .amb-review-actions{padding:14px 20px calc(18px + env(safe-area-inset-bottom))}
 }
 
 
@@ -5069,10 +5069,11 @@ body.ambassador-page .standards-grid{grid-template-columns:repeat(3,minmax(0,1fr
 @media(max-width:1024px){.circular-grid,body.ambassador-page .standards-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.circular-grid,body.ambassador-page .standards-grid{grid-template-columns:1fr}}
 .job-card{background:#fff;border:1px solid #eef0f3;border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:0;height:100%;box-shadow:0 18px 40px rgba(16,24,40,.08);font-family:var(--sans,Inter,system-ui,sans-serif);color:#111827}
-.job-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
-.job-card-logo{width:52px;height:52px;border-radius:50%;border:1px solid #e5e7eb;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;font-weight:800;font-size:20px;color:#f04e23}
-.job-card-logo img{width:100%;height:100%;object-fit:contain;padding:6px;box-sizing:border-box}
-.job-save-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5e7eb;background:#fff;color:#374151;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s,color .15s,border-color .15s}
+.job-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.job-card-actions{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex:0 0 auto}
+.job-card-logo{width:52px;height:52px;border-radius:50%;border:none;background:#ff5120;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;font-weight:800;font-size:20px;color:#fff}
+.job-card-logo img{width:100%;height:100%;object-fit:cover;padding:0;display:block}
+.job-save-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;box-sizing:border-box;border:1px solid #e5e7eb;background:#fff;color:#374151;border-radius:999px;padding:0 12px;font-size:12px;font-weight:600;line-height:1;cursor:pointer;font-family:inherit;transition:background .15s,color .15s,border-color .15s}
 .job-save-btn svg{width:12px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
 .job-save-btn:hover{border-color:#111827;color:#111827}
 .job-save-btn.saved{background:#e5e7eb;border-color:#e5e7eb;color:#111827}
@@ -5224,7 +5225,7 @@ body.ambassador-page #amb-study-help{margin:0 0 14px}
 .rise-result-actions a{flex:none;width:100%;height:56px;min-height:56px;margin:0!important;
   padding:0 20px;font-size:15px;font-weight:700;line-height:1.2;box-sizing:border-box}
 /* Review popup Edit / Confirm exactly equal */
-body.ambassador-page .amb-review-actions button{flex:1 1 0!important;height:54px;padding:0 16px;box-sizing:border-box}
+.amb-review-actions button{flex:1 1 0!important;height:54px;padding:0 16px;box-sizing:border-box}
 /* Hero + sidebar button pairs: same height/padding/font */
 body.ambassador-page .hero-actions .button{height:52px;min-height:52px;padding:0 26px;font-size:14.5px;margin:0;box-sizing:border-box}
 body.ambassador-page .nom-side-card .button{display:flex;align-items:center;justify-content:center;width:100%;
@@ -5265,9 +5266,9 @@ body.ambassador-page .amb-benefits .section-heading,
 body.ambassador-page .amb-benefits .section-heading>div,
 body.ambassador-page .amb-benefits .section-heading h2{transform:none!important;position:static!important;left:auto!important}
 
-/* ===== Circular detail modal (20261217-jobform1) ===== */
+/* ===== Circular detail modal ===== */
 .job-card{position:relative;cursor:pointer}
-.job-card-badge{position:absolute;top:14px;right:86px;background:#fff1e8;color:#f04e23;border:1px solid #ffd9c7;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700}
+.job-card-badge{display:inline-flex;align-items:center;justify-content:center;height:32px;box-sizing:border-box;background:#fff1e8;color:#f04e23;border:1px solid #ffd9c7;border-radius:999px;padding:0 12px;font-size:11px;font-weight:700;line-height:1;white-space:nowrap}
 .job-card-badge.is-closed{background:#f3f4f6;color:#6b7280;border-color:#e5e7eb}
 body.circ-detail-open{overflow:hidden}
 .circ-detail-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(17,24,39,.55);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto}
@@ -5292,3 +5293,292 @@ html[data-theme="dark"] .circ-detail-meta div{background:#1a1e27;border-color:#2
 html[data-theme="dark"] .circ-detail-sec h4{color:#f9fafb}
 html[data-theme="dark"] .circ-detail-sec p,html[data-theme="dark"] .circ-detail-list{color:#c7cdd9}
 @media(max-width:640px){.circ-detail-card{padding:22px 18px;border-radius:18px}.circ-detail-card h3{font-size:22px}.circ-detail-meta{grid-template-columns:1fr 1fr}.circ-detail-foot{justify-content:stretch}.circ-detail-apply{width:100%}}
+
+/* ===== Careers structure fix (20261217-careersfix1) ===== */
+/* Filter chips: All / Jobs / Volunteer / Campus Ambassador */
+.circ-filter-row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 24px}
+.circ-filter-chip{height:44px;min-height:44px;padding:0 20px;border-radius:99px;cursor:pointer;
+  border:1.5px solid rgba(23,19,16,.18);background:#fff;color:#171310;
+  font:inherit;font-size:14.5px;font-weight:650;line-height:1;box-sizing:border-box;
+  transition:background .15s ease,color .15s ease,border-color .15s ease}
+.circ-filter-chip:hover{border-color:#FF4D1A;color:#D9380E}
+.circ-filter-chip.is-active{background:#FF4D1A;border-color:#FF4D1A;color:#fff}
+.circ-filter-chip:focus-visible{outline:3px solid rgba(255,77,26,.45);outline-offset:2px}
+.circ-empty{margin:4px 0 0;padding:20px 22px;border-radius:16px;line-height:1.6;
+  background:#FFF7F0;border:1px solid rgba(255,77,26,.25);color:#5C2A16}
+/* Category pill on every card: clear at a glance */
+.job-pill-cat{font-weight:800!important;letter-spacing:.02em}
+.job-pill-cat-job{background:#FFF1E8!important;color:#D9380E!important;border:1px solid #FFD9C7}
+.job-pill-cat-internship{background:#EEF2FF!important;color:#3730A3!important;border:1px solid #C7D2FE}
+.job-pill-cat-volunteer{background:#ECFDF5!important;color:#047857!important;border:1px solid #A7F3D0}
+.job-pill-cat-ambassador{background:#F5F3FF!important;color:#6D28D9!important;border:1px solid #DDD6FE}
+#circulars-grid .circular-card[hidden]{display:none!important}
+#circulars-grid{align-items:stretch}
+#circulars-grid .job-card{height:100%;box-sizing:border-box}
+body.careers-page .section-heading{text-align:left}
+body.careers-page .section-heading h2,body.careers-page .section-heading .eyebrow{text-align:left;margin-inline:0}
+/* Detail popup scroll: card itself scrolls (wheel + touch), page locked */
+.circ-detail-backdrop{overflow:hidden;overscroll-behavior:contain;align-items:center;padding:24px 14px}
+.circ-detail-card{max-height:calc(100dvh - 48px);overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-gutter:stable}
+.amb-review-body{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+/* Careers form alignment: same system as ambassador form */
+body.careers-page .nom-form label{margin:20px 0 8px;line-height:1.4}
+body.careers-page .nom-row-2 label{margin-top:20px}
+body.careers-page .nom-form>.nom-row-2:first-of-type label{margin-top:4px}
+body.careers-page .nom-form input,body.careers-page .nom-form select{
+  height:52px;min-height:52px;margin:0;padding:0 16px;font-size:14.5px;line-height:1.4;box-sizing:border-box}
+body.careers-page .nom-form textarea{margin:0;padding:14px 16px;font-size:14.5px;line-height:1.55;box-sizing:border-box}
+body.careers-page .nom-form input[type="file"]{height:52px;padding:12px 14px;line-height:1.4;
+  background:#FFF7F0;border:1.5px dashed rgba(255,77,26,.45);cursor:pointer}
+body.careers-page .nom-form select{appearance:none;-webkit-appearance:none;-moz-appearance:none;
+  padding-right:46px;cursor:pointer;text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23D9380E' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 18px center;background-size:14px 14px}
+body.careers-page .nom-form select:focus{background-position:right 18px center}
+body.careers-page .amb-field-help{margin:8px 0 0}
+body.careers-page #car-study-help{margin:12px 0 0}
+body.careers-page .nom-form button[type="submit"]{height:54px;min-height:54px;margin:24px 0 0;
+  padding:0 30px;font-size:15px;box-sizing:border-box}
+body.careers-page .hero-actions .button{height:52px;min-height:52px;padding:0 26px;font-size:14.5px;
+  margin:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center}
+body.careers-page .nom-side-card .button{display:flex;align-items:center;justify-content:center;width:100%;
+  height:52px;min-height:52px;padding:0 20px;font-size:14.5px;margin:6px 0 0;box-sizing:border-box;text-align:center}
+body.careers-page .nom-direct-links a{display:flex;align-items:center;justify-content:center;height:52px;
+  min-height:52px;padding:0 16px;font-size:14px;margin:0;box-sizing:border-box}
+.amb-review-actions button{flex:1 1 0!important;height:54px;padding:0 16px;box-sizing:border-box}
+.careers-hub-grid{align-items:stretch}
+.careers-hub-card{height:100%}
+@media (max-width:640px){
+  .circ-filter-row{gap:8px}
+  .circ-filter-chip{flex:1 1 auto;padding:0 12px;font-size:13.5px}
+  body.careers-page .nom-form{padding:20px 16px}
+  body.careers-page .nom-form label{margin-top:18px}
+  body.careers-page .nom-form>.nom-row-2:first-of-type label{margin-top:4px}
+  body.careers-page .nom-form button[type="submit"]{width:100%}
+  body.careers-page .hero-actions .button{flex:1 1 100%;width:100%}
+  .circ-detail-backdrop{padding:12px 10px;align-items:flex-end}
+  .circ-detail-card{max-height:calc(100dvh - 24px)}
+}
+body.careers-page .nom-row-2:has(>#car-opening-wrap[hidden]){grid-template-columns:1fr}
+
+/* Homepage hiring strip (below hero) + colorful campus circular card */
+.home-hiring{padding-top:34px;padding-bottom:8px}
+.home-hiring-head{align-items:flex-end}
+.home-hiring-dot{color:#FF4D1A}
+.home-hiring-all{font-weight:700;color:#E0350A;text-decoration:none;white-space:nowrap}
+.home-hiring-all:hover{text-decoration:underline}
+.home-hiring-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:20px}
+.home-hiring-grid .job-card{position:relative;overflow:hidden;border-top:5px solid #FF4D1A;background:linear-gradient(180deg,#FFF7F1 0%,#FFFFFF 46%)}
+.home-hiring-grid .job-card[data-category="ambassador"]{border-top-color:#7C3AED;background:linear-gradient(180deg,#F5F0FF 0%,#FFFFFF 46%)}
+.home-hiring-grid .job-card[data-category="volunteer"]{border-top-color:#059669;background:linear-gradient(180deg,#ECFDF5 0%,#FFFFFF 46%)}
+.home-hiring-grid .job-card[data-category="internship"]{border-top-color:#2563EB;background:linear-gradient(180deg,#EFF6FF 0%,#FFFFFF 46%)}
+.home-hiring-grid .job-apply-btn{background:linear-gradient(135deg,#FF6A2B,#E0350A);color:#fff;border:0}
+@media (max-width:1100px){.home-hiring-grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:760px){
+  .home-hiring-grid{display:grid;grid-auto-flow:column;grid-auto-columns:82%;grid-template-columns:none;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px;-webkit-overflow-scrolling:touch}
+  .home-hiring-grid .job-card{scroll-snap-align:start}
+}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful:not([hidden]){
+  background:linear-gradient(150deg,#7C3AED 0%,#C026D3 52%,#FF4D1A 115%)!important;
+  border:0!important;color:#fff!important;box-shadow:0 20px 44px rgba(124,58,237,.32)}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful.is-volunteer:not([hidden]){
+  background:linear-gradient(150deg,#047857 0%,#059669 48%,#FF7A1A 120%)!important;box-shadow:0 20px 44px rgba(5,150,105,.30)}
+.home-dispatch-campus-pill{align-self:flex-start;background:rgba(255,255,255,.22);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:4px 12px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful h3{color:#fff!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-label,
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-campus-description{color:rgba(255,255,255,.92)!important}
+.home-dispatch-campus-meta{color:#FFE9D6;font-size:12.5px;font-weight:700;margin:8px 0 0}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-join{
+  background:#fff!important;color:#C22E08!important;border-radius:999px;padding:11px 20px;font-weight:800;text-decoration:none;display:inline-block;margin-top:auto;align-self:flex-start}
+
+/* Latest Articles header: heading left, arrows + All Articles right;
+   category pills one swipeable row directly under the heading. */
+html body #main #home-news-dispatch .home-dispatch-section-head{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:16px!important;border-bottom:0!important;padding-bottom:0!important;margin-bottom:14px!important}
+html body #main #home-news-dispatch .home-dispatch-controls{
+  margin-left:auto!important;flex-wrap:nowrap!important;justify-content:flex-end!important}
+html body #main #home-news-dispatch .home-dispatch-filters{
+  display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
+  gap:8px!important;padding:2px 2px 12px!important;margin-bottom:14px!important;
+  border-bottom:1px solid rgba(17,17,20,.08);scroll-snap-type:x proximity;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;cursor:grab}
+html body #main #home-news-dispatch .home-dispatch-filters::-webkit-scrollbar{display:none}
+html body #main #home-news-dispatch .home-dispatch-filter-btn{flex:0 0 auto!important;white-space:nowrap!important;scroll-snap-align:start}
+@media (max-width:780px){
+  html body #main #home-news-dispatch .home-dispatch-section-head{flex-direction:row!important;align-items:center!important}
+  html body #main #home-news-dispatch .home-dispatch-controls{width:auto!important}
+  html body #main #home-news-dispatch .home-dispatch-filters{width:100%!important;max-width:100%!important}
+}
+/* Campus circular card: brand orange/black, strong contrast, readable. */
+html body #main #home-news-dispatch .home-dispatch-campus-colorful:not([hidden]){
+  background:linear-gradient(155deg,#C22E08 0%,#E0350A 45%,#FF7A1A 100%)!important;
+  box-shadow:0 20px 44px rgba(224,53,10,.35)!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful.is-volunteer:not([hidden]){
+  background:linear-gradient(155deg,#111114 0%,#3A1408 55%,#E0350A 115%)!important;
+  box-shadow:0 20px 44px rgba(17,17,20,.35)!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-campus-pill{
+  background:#111114!important;border-color:#111114!important;color:#fff!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-campus-icon{color:#FFE9D6!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-label{color:#FFE9D6!important;font-weight:800!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-campus-description{color:#fff!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-campus-meta{color:#fff!important}
+html body #main #home-news-dispatch .home-dispatch-campus-colorful .home-dispatch-join{
+  background:#111114!important;color:#fff!important}
+
+/* ===== Homepage hiring repair (20261218-badgealign1) =====
+   Boxed section aligned exactly like Latest Articles; brand orange only;
+   readable campus card even if an older script renders it. */
+html body #main #home-hiring{
+  background:#FFFFFF!important;border:1.5px solid #F0D9CC!important;border-radius:28px!important;
+  padding:40px 48px 44px!important;margin-block:36px!important;
+  box-shadow:0 18px 44px rgba(224,53,10,.07)!important;transform:none!important;overflow:hidden}
+html body #main #home-hiring .home-hiring-head{
+  display:flex!important;align-items:flex-end!important;justify-content:space-between!important;
+  gap:20px!important;margin:0 0 24px!important;padding:0 0 18px!important;
+  border-bottom:1px solid rgba(17,17,20,.09)!important;text-align:left!important}
+html body #main #home-hiring .home-hiring-head>div{text-align:left!important;margin:0!important}
+html body #main #home-hiring .eyebrow{
+  margin:0 0 8px!important;padding:0!important;text-align:left!important;
+  font-family:var(--sans)!important;font-size:12px!important;font-weight:800!important;
+  letter-spacing:.16em!important;color:#C92905!important}
+html body #main #home-hiring #home-hiring-title{
+  margin:0!important;padding:0!important;text-align:left!important;
+  font-family:var(--sans)!important;font-size:clamp(34px,4vw,48px)!important;
+  font-weight:700!important;line-height:1.05!important;letter-spacing:-.02em!important;
+  text-transform:none!important;color:#111114!important;transform:none!important}
+html body #main #home-hiring .home-hiring-all{
+  margin:0 0 6px!important;white-space:nowrap!important;font-weight:700!important;color:#E0350A!important}
+html body #main #home-hiring .home-hiring-grid{
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  gap:18px!important;margin:0!important;padding:0!important;align-items:stretch!important}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child){
+  grid-template-columns:minmax(0,620px)!important}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:nth-child(2):last-child){
+  grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:nth-child(3):last-child){
+  grid-template-columns:repeat(3,minmax(0,1fr))!important}
+html body #main #home-hiring .home-hiring-grid .job-card{
+  position:relative!important;height:auto!important;min-height:0!important;overflow:hidden!important;
+  border:1px solid #F0D9CC!important;border-top:5px solid #FF4D1A!important;border-radius:24px!important;
+  background:linear-gradient(180deg,#FFF7F1 0%,#FFFFFF 46%)!important;
+  padding:22px!important;transform:none!important;box-sizing:border-box!important}
+html body #main #home-hiring .home-hiring-grid .job-card[data-category]{
+  border-top-color:#FF4D1A!important;background:linear-gradient(180deg,#FFF7F1 0%,#FFFFFF 46%)!important}
+html body #main #home-hiring .job-pill-cat{
+  background:#FFE9DC!important;border:1px solid #FFD3B8!important;color:#B92C05!important}
+html body #main #home-hiring .job-card-actions{
+  display:inline-flex!important;align-items:center!important;gap:8px!important;margin-left:auto!important}
+html body #main #home-hiring .job-card-badge{
+  position:static!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  height:32px!important;box-sizing:border-box!important;
+  background:#FFF1E6!important;border:1px solid #FFD3B8!important;color:#C22E08!important;
+  border-radius:999px!important;padding:0 12px!important;font-size:11px!important;
+  font-weight:800!important;line-height:1!important;white-space:nowrap!important}
+html body #main #home-hiring .job-save-btn{
+  height:32px!important;box-sizing:border-box!important;border-radius:999px!important;padding:0 12px!important;line-height:1!important}
+html body #main #home-hiring .job-card-desc{-webkit-line-clamp:4!important}
+html body #main #home-hiring .job-apply-btn{
+  background:linear-gradient(135deg,#FF6A2B,#E0350A)!important;color:#fff!important;border:0!important}
+/* Latest Articles campus/hiring card: orange, readable, black button —
+   applies with or without the colorful class (older cached script). */
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]){
+  background:linear-gradient(155deg,#C22E08 0%,#E0350A 45%,#FF7A1A 100%)!important;
+  border:0!important;border-radius:24px!important;color:#fff!important;
+  box-shadow:0 20px 44px rgba(224,53,10,.35)!important;padding:24px!important}
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) h3,
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-label,
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-campus-description,
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-campus-meta{
+  color:#fff!important}
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-label{
+  color:#FFE9D6!important;font-weight:800!important;letter-spacing:.06em!important}
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-join{
+  background:#111114!important;color:#fff!important;border:0!important;border-radius:999px!important;
+  padding:12px 22px!important;font-weight:800!important;text-decoration:none!important;
+  display:inline-block!important;margin-top:auto!important;align-self:flex-start!important}
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) .home-dispatch-campus-pill{
+  background:#111114!important;border-color:#111114!important;color:#fff!important}
+/* Category pills: one swipeable row under the heading, never wrapping. */
+html body #main #home-news-dispatch .home-dispatch-filters{
+  display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;
+  scrollbar-width:none!important;-webkit-overflow-scrolling:touch!important}
+html body #main #home-news-dispatch .home-dispatch-filters::-webkit-scrollbar{display:none!important}
+html body #main #home-news-dispatch .home-dispatch-filter-btn{flex:0 0 auto!important;white-space:nowrap!important}
+@media (max-width:1100px){
+  html body #main #home-hiring .home-hiring-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child){grid-template-columns:minmax(0,620px)!important}
+}
+@media (max-width:760px){
+  html body #main #home-hiring{padding:26px 20px 28px!important;border-radius:22px!important;margin-block:24px!important}
+  html body #main #home-hiring .home-hiring-head{flex-wrap:wrap!important;align-items:flex-start!important}
+  html body #main #home-hiring #home-hiring-title{font-size:34px!important}
+  html body #main #home-hiring .home-hiring-grid{
+    display:grid!important;grid-auto-flow:column!important;grid-auto-columns:88%!important;
+    grid-template-columns:none!important;overflow-x:auto!important;scroll-snap-type:x mandatory!important;
+    padding-bottom:8px!important;-webkit-overflow-scrolling:touch!important}
+  html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child){
+    grid-auto-flow:row!important;grid-auto-columns:auto!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important}
+  html body #main #home-hiring .home-hiring-grid .job-card{scroll-snap-align:start!important}
+}
+
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child){grid-template-columns:minmax(0,1fr)!important}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child) .job-card{padding:28px!important}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child) .job-card h3{font-size:24px!important;max-width:760px}
+html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child) .job-card-desc{max-width:820px;font-size:15px!important}
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]) h3{text-align:left!important;justify-content:flex-start!important}
+html body #main #home-news-dispatch .home-dispatch-campus-icon{margin-right:8px!important;vertical-align:-3px}
+@media (max-width:760px){html body #main #home-hiring .home-hiring-grid:has(>.job-card:only-child) .job-card{padding:22px!important}}
+
+/* ===== Latest Articles hiring card spacing + gradient (20261218-badgealign1) ===== */
+html body #main #home-news-dispatch .home-dispatch-campus:not([hidden]){
+  background:
+    radial-gradient(120% 70% at 85% 0%,rgba(255,196,110,.55) 0%,rgba(255,196,110,0) 55%),
+    linear-gradient(165deg,#8F1D04 0%,#C22E08 32%,#F04E23 64%,#FF8A1E 88%,#FFB03A 115%)!important;
+  justify-content:flex-start!important;gap:0!important;padding:26px!important;text-align:left!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-campus-pill{
+  align-self:flex-start!important;margin:0 0 20px!important;padding:7px 14px!important;line-height:1!important}
+html body #main #home-news-dispatch .home-dispatch-campus h3{
+  margin:0!important;padding:0!important;text-align:left!important;justify-content:flex-start!important;
+  line-height:1.28!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-campus-icon{display:none!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-label{margin:16px 0 0!important;text-align:left!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-campus-description{margin:12px 0 0!important;text-align:left!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-campus-meta{margin:16px 0 0!important;text-align:left!important}
+html body #main #home-news-dispatch .home-dispatch-campus .home-dispatch-join{margin-top:auto!important}
+
+/* ===== CV / Portfolio field (20261218-cvfield1) ===== */
+.cv-field{margin:0}
+.cv-field .cv-field-help{margin:0 0 8px}
+body.ambassador-page .nom-form .cv-field>label:first-child,
+body.careers-page .nom-form .cv-field>label:first-child{margin-top:20px}
+body.ambassador-page .nom-form .cv-link-label,
+body.careers-page .nom-form .cv-link-label{margin-top:16px}
+.cv-file-chip{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;
+  border-radius:12px;background:#FFF7F0;border:1px solid rgba(255,77,26,.35);box-sizing:border-box}
+.cv-file-chip[hidden]{display:none}
+.cv-file-chip.is-warning{background:#FFFDF5;border-color:rgba(217,119,6,.5)}
+.cv-file-icon{flex:0 0 auto;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:10px;background:#fff;border:1px solid rgba(255,77,26,.3);color:#D9380E}
+.cv-file-icon svg{width:21px;height:21px}
+.cv-file-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cv-file-meta strong{font-size:13.5px;line-height:1.4;color:#171310;overflow-wrap:anywhere}
+.cv-file-meta small{font-size:12px;line-height:1.4;color:rgba(23,19,16,.6)}
+.cv-file-remove{flex:0 0 auto;height:38px;padding:0 16px;border-radius:99px;cursor:pointer;
+  border:1.5px solid rgba(255,77,26,.5);background:#fff;color:#D9380E;
+  font:inherit;font-size:13px;font-weight:700;line-height:1;box-sizing:border-box}
+.cv-file-remove:hover{background:#FF4D1A;border-color:#FF4D1A;color:#fff}
+.cv-file-remove:focus-visible{outline:3px solid rgba(255,77,26,.45);outline-offset:2px}
+.cv-file-msg{margin:0;font-size:13px;line-height:1.55}
+.cv-file-msg:not(:empty){margin-top:9px;padding:10px 12px;border-radius:10px}
+.cv-file-msg.is-ok{color:#7A2E0E;background:rgba(255,77,26,.08);border:1px solid rgba(255,77,26,.25)}
+.cv-file-msg.is-warning{color:#7C4A03;background:#FFFBEB;border:1px solid rgba(217,119,6,.4)}
+@media (max-width:640px){
+  .cv-file-chip{flex-wrap:nowrap;gap:10px;padding:10px}
+  .cv-file-icon{width:34px;height:34px}
+  .cv-file-remove{width:auto;height:38px;padding:0 12px}
+}
+/* Photo preview stays hidden until a photo is chosen (flex was overriding
+   the hidden attribute, leaving an empty box in both application forms) */
+.amb-photo-preview[hidden]{display:none!important}

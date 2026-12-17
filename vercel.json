@@ -16,6 +16,96 @@
   },
   "routes": [
     {
+      "src": "/index.html",
+      "dest": "/",
+      "status": 301
+    },
+    {
+      "src": "/about.html",
+      "dest": "/about",
+      "status": 301
+    },
+    {
+      "src": "/advertise.html",
+      "dest": "/advertise",
+      "status": 301
+    },
+    {
+      "src": "/ambassador.html",
+      "dest": "/ambassador",
+      "status": 301
+    },
+    {
+      "src": "/articles.html",
+      "dest": "/articles",
+      "status": 301
+    },
+    {
+      "src": "/author.html",
+      "dest": "/author",
+      "status": 301
+    },
+    {
+      "src": "/careers.html",
+      "dest": "/careers",
+      "status": 301
+    },
+    {
+      "src": "/categories.html",
+      "dest": "/categories",
+      "status": 301
+    },
+    {
+      "src": "/contact.html",
+      "dest": "/contact",
+      "status": 301
+    },
+    {
+      "src": "/epaper.html",
+      "dest": "/epaper",
+      "status": 301
+    },
+    {
+      "src": "/nominate.html",
+      "dest": "/nominate",
+      "status": 301
+    },
+    {
+      "src": "/privacy.html",
+      "dest": "/privacy",
+      "status": 301
+    },
+    {
+      "src": "/spotlights.html",
+      "dest": "/spotlights",
+      "status": 301
+    },
+    {
+      "src": "/standards.html",
+      "dest": "/standards",
+      "status": 301
+    },
+    {
+      "src": "/submit-article.html",
+      "dest": "/submit-article",
+      "status": 301
+    },
+    {
+      "src": "/terms.html",
+      "dest": "/terms",
+      "status": 301
+    },
+    {
+      "src": "/newsroom-secret.html",
+      "dest": "/newsroom-secret",
+      "status": 301
+    },
+    {
+      "src": "/404.html",
+      "dest": "/404",
+      "status": 301
+    },
+    {
       "src": "^/news-sitemap\\.xml$",
       "dest": "/api/news-sitemap"
     },
@@ -53,6 +143,10 @@
     },
     {
       "handle": "filesystem"
+    },
+    {
+      "src": "^/author/([a-zA-Z0-9_-]+)$",
+      "dest": "/author.html?id=$1"
     },
     {
       "src": "^/([a-zA-Z0-9_-]+)$",

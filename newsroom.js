@@ -508,7 +508,8 @@
           state.adsQueue = adRows.map(function (r) {
             return {
               id: r.id, status: r.status, name: r.name, company: r.company,
-              slot: r.slot, message: r.message, submittedAt: r.submitted_at
+              slot: r.slot, message: r.message, attachments: r.attachments || [],
+              submittedAt: r.submitted_at
             };
           });
         }
@@ -1404,7 +1405,7 @@
                 '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-art="' + esc(item.id) + '">Accept &amp; Publish</button>' +
                 '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' +
                 delBtn;
-          return '<div class="nr-q-card"><div><strong>' + esc(item.headline) + '</strong><p class="nr-sub-caption">By ' + esc(item.author) + ' · ' + esc(item.topic) + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
+          return '<div class="nr-q-card"><div><strong>' + esc(item.headline) + '</strong><p class="nr-sub-caption">By ' + esc(item.author) + (item.affiliation ? ' (' + esc(item.affiliation) + ')' : '') + ' · ' + esc(item.topic) + (item.city ? ' · ' + esc(item.city) : '') + (item.submittedAt ? ' · ' + esc(fmtDate(item.submittedAt)) : '') + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
         }).join('');
         qBox.querySelectorAll('[data-review-art]').forEach(function (b) {
           b.addEventListener('click', guarded(function () { openSubmissionReview('article', b.getAttribute('data-review-art')); }));
@@ -1656,7 +1657,7 @@
               : revBtn +
                 '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-accept-nom="' + esc(item.id) + '">Accept &amp; Publish</button>' +
                 '<span class="nr-pill-soft">' + esc(item.status.toUpperCase()) + '</span>' + delBtn;
-          return '<div class="nr-q-card"><div><strong>' + esc(item.name) + '</strong><p class="nr-sub-caption">' + esc(item.achievement) + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
+          return '<div class="nr-q-card"><div><strong>' + esc(item.name) + '</strong><p class="nr-sub-caption">' + esc(item.achievement) + (item.headline ? '<br><strong>Headline:</strong> ' + esc(item.headline) : '') + (item.category ? ' · ' + esc(item.category) : '') + (item.submittedAt ? ' · ' + esc(fmtDate(item.submittedAt)) : '') + '</p></div><div class="nr-row-actions">' + actions + '</div></div>';
         }).join('');
         qBox.querySelectorAll('[data-review-nom]').forEach(function (b) {
           b.addEventListener('click', guarded(function () { openSubmissionReview('nomination', b.getAttribute('data-review-nom')); }));
@@ -2028,7 +2029,11 @@
       return sl.indexOf('CAREER:') !== 0 && sl.indexOf('AMBASSADOR:') !== 0 && sl !== 'General Contact Message';
     });
     box.innerHTML = adInquiriesOnly.length ? adInquiriesOnly.map(function (item) {
-      return '<div class="nr-q-card"><div><strong>' + esc(item.company || item.name) + '</strong> <span class="nr-pill-soft">' + esc(item.slot) + '</span><p class="nr-sub-caption">' + esc(item.message) + '</p></div>' +
+      return '<div class="nr-q-card" style="flex-wrap:wrap;align-items:flex-start"><div style="flex:1;min-width:260px"><strong>' + esc(item.name) + '</strong>' +
+        (item.company ? ' <span class="nr-pill-soft">' + esc(item.company) + '</span>' : '') +
+        ' <span class="nr-pill-soft">' + esc(item.slot) + '</span>' +
+        (item.submittedAt ? '<p class="nr-sub-caption" style="margin:4px 0"><strong>Sent:</strong> ' + esc(fmtDate(item.submittedAt)) + '</p>' : '') +
+        '<p class="nr-sub-caption" style="white-space:pre-wrap">' + esc(item.message) + '</p></div>' +
         '<select data-ad-status="' + esc(item.id) + '">' +
         ['new', 'contacted', 'active'].map(function (st) { return '<option value="' + st + '"' + (item.status === st ? ' selected' : '') + '>' + st.toUpperCase() + '</option>'; }).join('') +
         '</select></div>';
@@ -2320,17 +2325,20 @@
     return {
       email: parsed['Email Address'] || '',
       whatsapp: parsed['WhatsApp Number'] || '',
-      city: parsed['City / Country'] || parsed['City / District'] || '',
+      city: parsed['City / Current Location'] || parsed['City / Country'] || parsed['City / District'] || '',
       occupation: parsed['Current Occupation / Status'] || '',
       inst: parsed['University / College / Workplace'] || '',
       department: parsed['Department / Subject'] || '',
       semester: parsed['Current Semester / Year'] || '',
       cgpa: parsed['CGPA'] || '',
       location: parsed['Current Location'] || '',
-      experience: parsed['Club / Campus Ambassador Experience'] || '',
+      experience: parsed['Club / Campus Ambassador Experience'] || parsed['Experience'] || '',
       photo: parsed['Photo'] || '',
-      portfolio: parsed['Portfolio / CV / LinkedIn'] || parsed['LinkedIn / Facebook Profile'] || '',
-      note: parsed['Short Pitch'] || parsed['Motivation & Impact Plan'] || item.message || '',
+      portfolio: parsed['CV / Portfolio Link'] || parsed['Portfolio / CV / LinkedIn'] || parsed['LinkedIn / Facebook Profile'] || '',
+      cvFile: parsed['CV / Portfolio File'] || '',
+      applyingFor: parsed['Applying For'] || '',
+      opening: parsed['Specific Opening'] || '',
+      note: parsed['Cover Note / Motivation'] || parsed['Short Pitch'] || parsed['Motivation & Impact Plan'] || item.message || '',
       roleOrTrack: String(item.slot || '').replace(/^(CAREER:|AMBASSADOR:)/, '')
     };
   }
@@ -2351,13 +2359,30 @@
     if (!box) return;
     box.innerHTML = items.length ? items.map(function (item) {
       var info = parseApplicantDetails(item);
-      var metaParts = [info.email, info.whatsapp, info.city, info.inst].filter(Boolean).join(' · ');
       var statusLabel = item.status === 'contacted' ? 'INTERVIEW SENT' : (item.status === 'active' ? 'ACCEPTED' : 'NEW');
-      return '<div class="nr-q-card" style="flex-wrap:wrap">' +
-        '<div style="flex:1;min-width:240px"><strong>' + esc(item.name) + '</strong> <span class="nr-pill-soft">' + esc(info.roleOrTrack) + '</span> <span class="nr-trend ' + (item.status === 'active' ? 'up' : 'warn') + '">' + esc(statusLabel) + '</span>' +
-        '<p class="nr-sub-caption" style="margin:4px 0">' + esc(metaParts || item.company) + '</p>' +
-        (info.portfolio ? '<p class="nr-sub-caption"><a href="' + esc(RiseSafeUrl(info.portfolio)) + '" target="_blank" rel="noopener">View Portfolio / Profile ↗</a></p>' : '') +
-        '<p class="nr-sub-caption">' + esc(info.note) + '</p></div>' +
+      var appFields = [
+        ['Email', info.email], ['WhatsApp / Phone', info.whatsapp],
+        ['City / Current Location', info.city],
+        ['Current Occupation / Status', info.occupation],
+        ['University / College / Workplace', info.inst],
+        ['Department / Subject', info.department],
+        ['Semester / Year', info.semester], ['CGPA', info.cgpa],
+        ['Experience', info.experience],
+        ['CV / Portfolio File', info.cvFile],
+        ['Photo', info.photo],
+        ['Cover Note / Motivation', info.note],
+        ['Applied', item.submittedAt ? fmtDate(item.submittedAt) : '']
+      ].filter(function (f) { return f[1] && f[1] !== 'N/A' && f[1] !== '—'; });
+      return '<div class="nr-q-card" style="flex-wrap:wrap;align-items:flex-start">' +
+        '<div style="flex:1;min-width:260px"><strong>' + esc(item.name) + '</strong> <span class="nr-pill-soft">' + esc(info.roleOrTrack) + '</span> <span class="nr-trend ' + (item.status === 'active' ? 'up' : 'warn') + '">' + esc(statusLabel) + '</span>' +
+        appFields.map(function (f) {
+          return '<p class="nr-sub-caption" style="margin:4px 0"><strong>' + esc(f[0]) + ':</strong> ' + esc(f[1]) + '</p>';
+        }).join('') +
+        (info.portfolio && info.portfolio !== 'N/A' ? '<p class="nr-sub-caption"><strong>CV / Portfolio Link:</strong> <a href="' + esc(RiseSafeUrl(info.portfolio)) + '" target="_blank" rel="noopener noreferrer">' + esc(info.portfolio) + ' ↗</a></p>' : '') +
+        (item.attachments && item.attachments.length && canManageAmbassadors()
+          ? '<p class="nr-sub-caption"><button type="button" class="nr-btn nr-btn-ghost nr-sm" data-job-files="' + esc(item.id) + '">View uploaded photo / CV (' + item.attachments.length + ')</button> <span data-job-file-links="' + esc(item.id) + '"></span></p>'
+          : '') +
+        '</div>' +
         '<div class="nr-row-actions">' +
         '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-iv-app="' + esc(item.id) + '">📅 Interview &amp; Email</button>' +
         '<select data-app-status="' + esc(item.id) + '">' +
@@ -2375,6 +2400,38 @@
         var item = (nr.load().adsQueue || []).find(function (x) { return x.id === id; });
         if (item) openInterviewModal(item, parseApplicantDetails(item));
       }));
+    });
+    box.querySelectorAll('[data-job-files]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var id = b.getAttribute('data-job-files');
+        var slot = box.querySelector('[data-job-file-links="' + id + '"]');
+        b.disabled = true;
+        try {
+          var tok = await sbReady().getAccessToken();
+          var response = await fetch('/api/submission-files', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+            body: JSON.stringify({ kind: 'inquiry', id: id })
+          });
+          var result = await response.json();
+          if (!response.ok || !result.ok) throw new Error(result.error || 'Could not load the files.');
+          if (slot) {
+            slot.replaceChildren();
+            (result.files || []).forEach(function (file) {
+              if (!/^https:\/\//.test(String(file.url || ''))) return;
+              var link = document.createElement('a');
+              link.href = file.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+              link.className = 'nr-btn nr-btn-ghost nr-sm';
+              link.textContent = (file.purpose === 'cv' ? 'Open CV / Portfolio: ' : 'Open photo: ') + (file.name || 'file');
+              slot.append(link);
+            });
+          }
+          b.hidden = true;
+        } catch (err) {
+          b.disabled = false;
+          b.textContent = 'Files could not load — retry';
+        }
+      });
     });
     box.querySelectorAll('[data-app-status]').forEach(function (s) {
       s.addEventListener('change', guarded(function () {
@@ -2440,7 +2497,9 @@
       semester: r.semester || '', cgpa: r.cgpa || '', location: r.location || '',
       experience: r.experience || '', social: r.social_link || '',
       why: r.why_join || '', photoName: r.photo_name || '',
-      photoNote: r.photo_note || '', attachments: r.attachments || [],
+      photoNote: r.photo_note || '', cvLink: r.cv_link || '',
+      cvName: r.cv_name || '', cvNote: r.cv_note || '',
+      attachments: r.attachments || [],
       status: AMB_STATUSES.some(function (x) { return x[0] === r.status; }) ? r.status : 'new',
       submittedAt: r.submitted_at || ''
     };
@@ -2458,6 +2517,7 @@
           cgpa: info.cgpa, location: info.location,
           experience: info.experience, social: info.portfolio,
           why: info.note, photoName: info.photo, photoNote: '',
+          cvLink: info.portfolio, cvName: '', cvNote: info.cvFile,
           attachments: [],
           status: item.status === 'active' ? 'selected'
             : item.status === 'contacted' ? 'interview' : 'new',
@@ -2556,6 +2616,7 @@
         ['Current Location', a.location],
         ['Club / Ambassador Experience', a.experience],
         ['Why join The Rise', a.why],
+        ['CV / Portfolio File', a.cvName ? (a.cvName + (a.cvNote ? ' — ' + a.cvNote : '')) : (a.cvNote || '')],
         ['Photo', a.photoName ? (a.photoName + (a.photoNote ? ' — ' + a.photoNote : '')) : 'N/A'],
         ['Applied', a.submittedAt ? fmtDate(a.submittedAt) : '']
       ].filter(function (f) { return f[1]; });
@@ -2567,13 +2628,14 @@
         fields.map(function (f) {
           return '<p class="nr-sub-caption" style="margin:4px 0"><strong>' + esc(f[0]) + ':</strong> ' + esc(f[1]) + '</p>';
         }).join('') +
-        (a.social ? '<p class="nr-sub-caption"><a href="' + esc(RiseSafeUrl(a.social)) + '" target="_blank" rel="noopener noreferrer">Facebook / LinkedIn profile ↗</a></p>' : '') +
+        (a.social ? '<p class="nr-sub-caption"><strong>Facebook / LinkedIn:</strong> <a href="' + esc(RiseSafeUrl(a.social)) + '" target="_blank" rel="noopener noreferrer">' + esc(a.social) + ' ↗</a></p>' : '') +
+        (a.cvLink && a.cvLink !== a.social ? '<p class="nr-sub-caption"><strong>CV / Portfolio Link:</strong> <a href="' + esc(RiseSafeUrl(a.cvLink)) + '" target="_blank" rel="noopener noreferrer">' + esc(a.cvLink) + ' ↗</a></p>' : '') +
         '<div class="nr-row-actions" style="margin-top:8px;flex-wrap:wrap">' +
         (a.email ? '<a class="nr-btn nr-btn-ghost nr-sm" href="mailto:' + esc(a.email) + '?subject=' + encodeURIComponent('The Rise — Campus Ambassador / Volunteer application') + '">✉ Email</a>' : '') +
         (waHref ? '<a class="nr-btn nr-btn-ghost nr-sm" href="' + esc(waHref) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') +
         '<button type="button" class="nr-btn nr-btn-primary nr-sm" data-amb-iv="' + esc(a.id) + '" data-amb-source="' + esc(a.source) + '">📅 Interview &amp; Email</button>' +
         (a.attachments && a.attachments.length
-          ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-amb-photo="' + esc(a.id) + '">View uploaded photo</button><span data-amb-photo-links="' + esc(a.id) + '"></span>'
+          ? '<button type="button" class="nr-btn nr-btn-ghost nr-sm" data-amb-photo="' + esc(a.id) + '">View uploaded photo / CV (' + a.attachments.length + ')</button><span data-amb-photo-links="' + esc(a.id) + '"></span>'
           : '') +
         '</div></div>' +
         '<div class="nr-row-actions">' +
@@ -2665,13 +2727,13 @@
               var link = document.createElement('a');
               link.href = file.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
               link.className = 'nr-btn nr-btn-ghost nr-sm';
-              link.textContent = 'Open photo: ' + (file.name || 'photo');
+              link.textContent = (file.purpose === 'cv' ? 'Open CV / Portfolio: ' : 'Open photo: ') + (file.name || 'file');
               slot.append(link);
             });
           }
           b.hidden = true;
         } catch (err) {
-          ambMsg('Photo could not load: ' + ((err && err.message) || 'please try again.'));
+          ambMsg('Files could not load: ' + ((err && err.message) || 'please try again.'));
           b.disabled = false;
         }
       });
@@ -5424,9 +5486,17 @@
     document.getElementById('nr-sr-kind').value = kind;
     afterCommit(function () { document.getElementById('nr-sr-badge').textContent = kind === 'article' ? 'ARTICLE SUBMISSION' : 'SPOTLIGHT NOMINATION'; });
     afterCommit(function () { document.getElementById('nr-sr-title').textContent = kind === 'article' ? 'Review & Edit Article' : 'Review & Edit Spotlight'; });
-    afterCommit(function () { document.getElementById('nr-sr-meta').textContent = kind === 'article'
-      ? ('By ' + (item.author || '') + ' · ' + (item.email || '') + ' · ' + (item.whatsapp || ''))
-      : ('Contact: ' + (item.email || '') + ' · ' + (item.whatsapp || '') + ' · ' + (item.address || '')); });
+    afterCommit(function () {
+      var att = (item.attachments || []).map(function (f) { return (f.purpose || 'photo') + ': ' + (f.name || 'file'); }).join(', ');
+      document.getElementById('nr-sr-meta').textContent = kind === 'article'
+        ? ['By ' + (item.author || ''), item.affiliation, item.email, item.whatsapp, item.city,
+           item.topic, item.submittedAt ? fmtDate(item.submittedAt) : '', att ? 'Files: ' + att : '']
+            .filter(Boolean).join(' · ')
+        : ['Contact: ' + (item.email || ''), item.whatsapp, item.address, item.category,
+           item.headline ? 'Headline: ' + item.headline : '',
+           item.submittedAt ? fmtDate(item.submittedAt) : '', att ? 'Files: ' + att : '']
+            .filter(Boolean).join(' · ');
+    });
     document.getElementById('nr-sr-headline').value = kind === 'article' ? (item.headline || '') : (item.name || '');
     document.getElementById('nr-sr-dek').value = kind === 'article' ? (item.dek || '') : (item.achievement || '');
     document.getElementById('nr-sr-cat').value = kind === 'article' ? (item.topic || '') : (item.category || '');
@@ -5444,7 +5514,7 @@
     var oldFiles = modal.querySelector('.nr-submission-files'); if (oldFiles) oldFiles.remove();
     if (item.attachments && item.attachments.length) {
       var box = document.createElement('div'); box.className = 'nr-submission-files';
-      var button = document.createElement('button'); button.type = 'button'; button.className = 'nr-btn'; button.textContent = 'View uploaded images (' + item.attachments.length + ')';
+      var button = document.createElement('button'); button.type = 'button'; button.className = 'nr-btn'; button.textContent = 'View uploaded files (' + item.attachments.length + ')';
       button.onclick = async function () {
         button.disabled = true;
         try { var token = await sbReady().getAccessToken(); var response = await fetch('/api/submission-files', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ kind: kind, id: id }) }); var result = await response.json(); if (!response.ok) throw new Error(result.error); box.replaceChildren(); result.files.forEach(function (file) { var link = document.createElement('a'); link.href = file.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = file.purpose + ': ' + file.name; box.append(link); }); }

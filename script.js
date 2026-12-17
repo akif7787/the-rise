@@ -107,6 +107,61 @@ function RiseDeadlineExpired(value) {
   return deadline < today;
 }
 function RiseIsLiveHost() { return /(^|\.)therisebd\.com$/i.test(location.hostname); }
+/* Clean URLs (20261218-cvfield1): markup keeps .html hrefs so file:// and
+   localhost testing keep working; on therisebd.com only, internal links
+   are rewritten to clean paths (/careers, /ambassador, ...) keeping the
+   query string and hash, and the address bar is cleaned the same way.
+   vercel.json 301-redirects old .html URLs to the clean ones. */
+function RiseCleanPath(pathname, search, hash) {
+  var m = String(pathname || '').match(/^\/(?:([a-z0-9_-]+)\.html)?$/i);
+  if (!m) return null;
+  var page = (m[1] || 'index').toLowerCase();
+  var q = search || '';
+  if ((page === 'article' || page === 'story')) {
+    var slug = new URLSearchParams(q).get('slug');
+    if (slug) return '/' + page + '/' + encodeURIComponent(slug.toLowerCase()) + (hash || '');
+  }
+  return (page === 'index' ? '/' : '/' + page) + q + (hash || '');
+}
+function RisePageUrl(pageWithQuery) {
+  /* For JS navigations: clean on the live host, .html everywhere else. */
+  if (!RiseIsLiveHost()) return pageWithQuery;
+  try {
+    var u = new URL(pageWithQuery, location.href);
+    return RiseCleanPath(u.pathname, u.search, u.hash) || pageWithQuery;
+  } catch (_) { return pageWithQuery; }
+}
+(function riseCleanUrls() {
+  if (!RiseIsLiveHost()) return;
+  function cleanHref(a) {
+    var raw = a.getAttribute('href');
+    if (!raw || raw.charAt(0) === '#') return;
+    var u;
+    try { u = new URL(raw, location.href); } catch (_) { return; }
+    if (!/(^|\.)therisebd\.com$/i.test(u.hostname)) return;
+    var clean = RiseCleanPath(u.pathname, u.search, u.hash);
+    if (clean && clean !== u.pathname + u.search + u.hash) a.setAttribute('href', clean);
+  }
+  function cleanAll(root) {
+    (root || document).querySelectorAll('a[href]').forEach(cleanHref);
+  }
+  function init() {
+    var clean = RiseCleanPath(location.pathname, location.search, location.hash);
+    if (clean && clean !== location.pathname + location.search + location.hash) {
+      try { history.replaceState(null, '', clean); } catch (_) {}
+    }
+    cleanAll(document);
+    if ('MutationObserver' in window) {
+      var queued = false;
+      new MutationObserver(function () {
+        if (queued) return; queued = true;
+        requestAnimationFrame(function () { queued = false; cleanAll(document); });
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
 function RiseArticleUrl(article) {
   var slug = RiseArticleSlug(article);
   return RiseIsLiveHost() ? '/article/' + slug : 'article.html?slug=' + encodeURIComponent(slug);
@@ -443,7 +498,7 @@ function textElement(tag, text, className) {
 
 function scrollToId(id) {
   const target = select(id);
-  if (!target) { if (id === "#stories") location.href = "spotlights.html?category=" + encodeURIComponent(activeCategory) + "#stories"; return; }
+  if (!target) { if (id === "#stories") location.href = RisePageUrl("spotlights.html?category=" + encodeURIComponent(activeCategory) + "#stories"); return; }
   if (window.__lenis) { window.__lenis.scrollTo(target); } else { target.scrollIntoView(); }
 }
 
@@ -702,7 +757,7 @@ if (storyGrid) {
 } else if (categoryButtons.length) {
   categoryButtons.forEach((button) => button.addEventListener('click', () => {
     const cat = button.dataset.filter || '';
-    window.location.href = cat ? `categories.html?cat=${encodeURIComponent(cat)}` : 'categories.html';
+    window.location.href = RisePageUrl(cat ? `categories.html?cat=${encodeURIComponent(cat)}` : 'categories.html');
   }));
 }
 
@@ -850,7 +905,7 @@ if (siteMenu) {
     });
     const submitMenuSearch = () => {
       const query = menuSearch.value.trim();
-      if (!storyGrid && !select('#news-search')) { location.href = 'spotlights.html?q=' + encodeURIComponent(query); return; }
+      if (!storyGrid && !select('#news-search')) { location.href = RisePageUrl('spotlights.html?q=' + encodeURIComponent(query)); return; }
       const newsSearchEl = select('#news-search');
       if (newsSearchEl) {
         newsSearchEl.value = query;
@@ -915,7 +970,7 @@ if (mobileSidebar) {
     });
     const submitMobileSidebarSearch = () => {
       const query = mobileSidebarSearch.value.trim();
-      if (!storyGrid && !select('#news-search')) { location.href = 'spotlights.html?q=' + encodeURIComponent(query); return; }
+      if (!storyGrid && !select('#news-search')) { location.href = RisePageUrl('spotlights.html?q=' + encodeURIComponent(query)); return; }
       const newsSearchEl = select('#news-search');
       if (newsSearchEl) {
         newsSearchEl.value = query;
@@ -1925,20 +1980,152 @@ function buildEditorialTrustNote() {
 
 /* Careers & Campus Ambassador / Volunteer forms (careers.html & ambassador.html) */
 (function () {
-  var roleSelect = document.getElementById('car-role');
-  document.querySelectorAll('.apply-role-btn[data-role]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (roleSelect && btn.dataset.role) {
-        roleSelect.value = btn.dataset.role;
-      }
-      var target = document.getElementById('apply');
-      if (target) {
-        if (window.__lenis) { window.__lenis.scrollTo(target, { offset: -20 }); }
-        else { target.scrollIntoView({ behavior: 'smooth' }); }
-      }
-      var nameEl = document.getElementById('car-name');
-      if (nameEl) nameEl.focus({ preventScroll: true });
+  /* Shared scroll: Lenis-aware, always to the named section (never page top). */
+  function scrollToEl(el) {
+    if (!el) return;
+    if (window.__lenis) { window.__lenis.scrollTo(el, { offset: -16 }); }
+    else { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  window.RiseScrollToEl = scrollToEl;
+
+  /* One category system for every circular, whichever dashboard list it
+     came from: Job / Internship / Volunteer / Campus Ambassador.
+     Internship sits under the Jobs filter and the Job application type. */
+  function circCategory(item, source) {
+    var c = String((item && item.category) || '').toLowerCase();
+    var t = String((item && item.type) || '').toLowerCase();
+    var title = String((item && item.title) || '').toLowerCase();
+    if (c.indexOf('intern') !== -1 || t === 'internship') return 'internship';
+    if (c.indexOf('volunteer') !== -1) return 'volunteer';
+    if (c.indexOf('ambassador') !== -1) return 'ambassador';
+    if (c.indexOf('job') !== -1) return 'job';
+    if (source === 'amb') return title.indexOf('volunteer') !== -1 ? 'volunteer' : 'ambassador';
+    return 'job';
+  }
+  function circGroup(cat) { return cat === 'volunteer' ? 'volunteer' : cat === 'ambassador' ? 'ambassador' : 'job'; }
+  function circCatLabel(cat) {
+    return { job: 'Job', internship: 'Internship', volunteer: 'Volunteer', ambassador: 'Campus Ambassador' }[cat] || 'Job';
+  }
+  window.RiseCircCategory = circCategory;
+  window.RiseCircGroup = circGroup;
+  window.RiseCircCatLabel = circCatLabel;
+
+  /* Current Openings filter chips (All default) + the three hub cards. */
+  function setCircFilter(f) {
+    document.querySelectorAll('[data-circ-filter]').forEach(function (chip) {
+      var on = chip.getAttribute('data-circ-filter') === f;
+      chip.classList.toggle('is-active', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    var visible = 0;
+    document.querySelectorAll('#circulars-grid .circular-card').forEach(function (card) {
+      var cat = card.getAttribute('data-category') || 'job';
+      var show = f === 'all' || cat === f || (f === 'job' && cat === 'internship');
+      card.hidden = !show;
+      if (show) visible++;
+    });
+    var empty = document.getElementById('circulars-empty');
+    if (empty) empty.hidden = visible !== 0;
+  }
+  window.RiseSetCircFilter = setCircFilter;
+  document.addEventListener('click', function (e) {
+    var chip = e.target.closest && e.target.closest('[data-circ-filter]');
+    if (chip) { setCircFilter(chip.getAttribute('data-circ-filter')); return; }
+    var link = e.target.closest && e.target.closest('[data-circ-filter-link]');
+    if (link) setCircFilter(link.getAttribute('data-circ-filter-link'));
+  });
+
+  /* Careers form: specific-opening dropdown follows the chosen type.
+     Static defaults match the static cards; cloud circulars replace them. */
+  var careersOpenings = [
+    { title: 'Editorial & Research Writer', cat: 'job' },
+    { title: 'Social Media & Community Manager', cat: 'job' },
+    { title: 'Visual Designer & Web Fellow', cat: 'job' },
+    { title: 'Community & Editorial Volunteer', cat: 'volunteer' },
+    { title: 'Campus Ambassador', cat: 'ambassador' }
+  ];
+  function refreshOpeningOptions() {
+    var sel = document.getElementById('car-role');
+    if (!sel) return;
+    var typeEl = document.getElementById('car-apply-type');
+    var type = typeEl ? typeEl.value : 'job';
+    var list = careersOpenings.filter(function (o) { return circGroup(o.cat) === type; });
+    var prev = sel.value;
+    sel.replaceChildren(new Option(list.length ? 'Choose a specific opening' : 'Open application',
+      list.length ? '' : 'Open application'));
+    list.forEach(function (o) { sel.appendChild(new Option(o.title, o.title)); });
+    /* Keep a preselected opening (e.g. from homepage Apply link) even
+       before cloud circulars replace the static defaults. */
+    if (prev && prev !== 'Open application' && !list.some(function (o) { return o.title === prev; })) {
+      sel.appendChild(new Option(prev, prev));
+    }
+    if (list.length) {
+      sel.appendChild(new Option('Open application', 'Open application'));
+      sel.value = Array.from(sel.options).some(function (o) { return o.value === prev; }) && prev ? prev : '';
+    } else { sel.value = 'Open application'; }
+    var wrap = document.getElementById('car-opening-wrap');
+    if (wrap) wrap.hidden = !list.length;
+  }
+  window.RiseCareersSetOpenings = function (list, force) {
+    if (Array.isArray(list) && (list.length || force)) careersOpenings = list;
+    refreshOpeningOptions();
+  };
+
+  /* Apply preselect: set type + opening, then smooth-scroll TO THE FORM. */
+  function preselectCareer(type, title) {
+    var typeEl = document.getElementById('car-apply-type');
+    if (typeEl && type) {
+      typeEl.value = type;
+      typeEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    refreshOpeningOptions();
+    var sel = document.getElementById('car-role');
+    if (sel && title) {
+      if (!Array.from(sel.options).some(function (o) { return o.value === title; })) {
+        sel.appendChild(new Option(title, title));
+        var wrap = document.getElementById('car-opening-wrap');
+        if (wrap) wrap.hidden = false;
+      }
+      sel.value = title;
+    }
+    scrollToEl(document.getElementById('apply'));
+    var nameEl = document.getElementById('car-name');
+    if (nameEl) setTimeout(function () { nameEl.focus({ preventScroll: true }); }, 650);
+  }
+  window.RisePreselectCareer = preselectCareer;
+  /* Homepage hiring cards link here with ?apply=<type>&opening=<title>:
+     preselect that role/opening in the combined form on arrival. */
+  (function () {
+    function applyFromUrl() {
+      if (!document.getElementById('car-apply-type')) return;
+      var q = new URLSearchParams(location.search);
+      var applyType = q.get('apply');
+      if (applyType && ['job', 'volunteer', 'ambassador'].indexOf(applyType) !== -1) {
+        preselectCareer(applyType, q.get('opening') || '');
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyFromUrl);
+    else applyFromUrl();
+  })();
+  function preselectAmbassador(trackTitle) {
+    var sel = document.getElementById('amb-track');
+    if (sel && trackTitle) {
+      if (!Array.from(sel.options).some(function (o) { return o.value === trackTitle; })) {
+        sel.appendChild(new Option(trackTitle, trackTitle));
+      }
+      sel.value = trackTitle;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    scrollToEl(document.getElementById('amb-apply'));
+    var nameEl = document.getElementById('amb-name');
+    if (nameEl) setTimeout(function () { nameEl.focus({ preventScroll: true }); }, 650);
+  }
+  window.RisePreselectAmbassador = preselectAmbassador;
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.apply-role-btn[data-role]');
+    if (btn) { preselectCareer(btn.getAttribute('data-apply-type') || 'job', btn.getAttribute('data-role')); return; }
+    var amb = e.target.closest && e.target.closest('[data-amb-track]');
+    if (amb) { e.preventDefault(); preselectAmbassador(amb.getAttribute('data-amb-track')); }
   });
 
   /* Ambassador helpers (pure, also used by tests): structured payload for
@@ -1950,14 +2137,46 @@ function buildEditorialTrustNote() {
     if (t.indexOf('volunteer') !== -1) return 'volunteer';
     return 'ambassador';
   }
+  /* CV / Portfolio (20261218-cvfield1): optional for Volunteer / Campus
+     Ambassador, one of file-or-link required for Job. File rides the same
+     private submission-files pipeline as the photo (purpose 'cv'). */
+  var CV_MAX_BYTES = 5 * 1024 * 1024;
+  function cvFileProblem(file) {
+    if (!file) return '';
+    var okType = /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|png|webp|gif))$/.test(file.type || '') ||
+      /\.(pdf|doc|docx|jpe?g|png|webp|gif)$/i.test(file.name || '');
+    if (!okType) return 'type';
+    if (file.size > CV_MAX_BYTES) return 'size';
+    return '';
+  }
+  function cvFormatSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+  /* Loose link check: a missing scheme gets https://; only http/https with
+     a real host pass. Returns '' for empty, null for invalid. */
+  function normalizeCvLink(raw) {
+    var v = String(raw || '').trim();
+    if (!v) return '';
+    if (/\s/.test(v)) return null;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = 'https://' + v;
+    try {
+      var u = new URL(v);
+      if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.hostname.indexOf('.') === -1) return null;
+      return u.href;
+    } catch (_) { return null; }
+  }
   function ambBuildPayload(values, photoName, photoNote) {
     return {
       name: values['Full Name'] || '',
       whatsapp: values['WhatsApp Number'] || '',
       phone: values['WhatsApp Number'] || '',
       email: values['Email Address'] || '',
-      city: values['City / District'] || '',
+      city: values['City / District'] || values['City / Current Location'] || '',
       track: values['Program Track'] || '',
+      applyingFor: values['Applying For'] || '',
+      opening: values['Specific Opening'] || values['Position'] || '',
       trackType: ambTrackType(values['Program Track']),
       occupation: values['Current Occupation / Status'] || '',
       university: values['University / College / Workplace'] || 'N/A',
@@ -1965,16 +2184,19 @@ function buildEditorialTrustNote() {
       department: values['Department / Subject'] || 'N/A',
       semester: values['Current Semester / Year'] || 'N/A',
       cgpa: values['CGPA'] || 'N/A',
-      location: values['Current Location'] || '',
-      experience: values['Club / Campus Ambassador Experience'] || '',
-      social: values['LinkedIn / Facebook Profile'] || '',
-      why: values['Motivation & Impact Plan'] || '',
+      location: values['Current Location'] || values['City / Current Location'] || values['City / District'] || '',
+      experience: values['Club / Campus Ambassador Experience'] || values['Experience'] || '',
+      social: values['LinkedIn / Facebook Profile'] || values['Portfolio / CV / LinkedIn'] || '',
+      why: values['Motivation & Impact Plan'] || values['Cover Note / Motivation'] || '',
       photoName: photoName || '',
-      photoNote: photoNote || ''
+      photoNote: photoNote || '',
+      cvLink: values['CV / Portfolio Link'] || '',
+      cvName: values['CV / Portfolio File Name'] || '',
+      cvNote: values['CV / Portfolio File Note'] || ''
     };
   }
   function ambVolunteerOnly(track) { return ambTrackType(track) === 'volunteer'; }
-  window.RiseAmbassador = { trackType: ambTrackType, volunteerOnly: ambVolunteerOnly, buildPayload: ambBuildPayload };
+  window.RiseAmbassador = { trackType: ambTrackType, volunteerOnly: ambVolunteerOnly, buildPayload: ambBuildPayload, normalizeCvLink: normalizeCvLink, cvFileProblem: cvFileProblem };
 
   /* Non-student volunteers: study fields become optional, labels adapt.
      Campus Ambassador (and Both) still require university/department/semester. */
@@ -2017,6 +2239,66 @@ function buildEditorialTrustNote() {
     apply();
   })();
 
+  /* Careers combined form: fields change with "What are you applying for?"
+     Job: education + experience + CV/link required, photo optional.
+     Volunteer: occupation required, study fields optional (N/A welcome).
+     Campus Ambassador: university/department/semester/CGPA + location +
+     experience required, photo optional. */
+  (function careerAdapt() {
+    var typeEl = document.getElementById('car-apply-type');
+    if (!typeEl) return;
+    function setField(id, labelId, label, required, placeholder) {
+      var el = document.getElementById(id);
+      var lab = document.getElementById(labelId);
+      if (el) { el.required = !!required; if (placeholder) el.placeholder = placeholder; }
+      if (lab) lab.innerHTML = label + (required
+        ? ' <span class="req">*</span>' : ' <span class="amb-optional">(optional)</span>');
+    }
+    function apply() {
+      var type = typeEl.value;
+      var job = type === 'job', vol = type === 'volunteer', amb = type === 'ambassador';
+      refreshOpeningOptions();
+      var row = document.getElementById('car-study-row');
+      if (row) row.hidden = job;
+      setField('car-inst', 'car-inst-label',
+        amb ? 'University / College / Organization' : 'University / College / Last Institution',
+        !vol, vol ? 'Not studying? Write N/A or your last institution' : 'e.g. BUET, DU, NSU, BRACU');
+      setField('car-department', 'car-department-label', 'Department / Subject',
+        !vol, vol ? 'Not studying? Write N/A or your last subject' : 'e.g. CSE, BBA, English');
+      setField('car-semester', 'car-semester-label', 'Current Semester / Year',
+        amb, vol ? 'Not studying? Write N/A' : 'e.g. 6th semester, 3rd year');
+      setField('car-cgpa', 'car-cgpa-label', 'CGPA',
+        amb, vol ? 'Not studying? Write N/A, or your last CGPA' : 'e.g. 3.50 / 4.00');
+      setField('car-experience', 'car-experience-label',
+        amb ? 'Club / Campus Ambassador Experience' : 'Experience', !vol,
+        amb ? 'Any club, society or campus ambassador work — past or current. If none, write No or N/A.'
+            : 'Relevant work or volunteering experience. If none, write No or N/A.');
+      var cvLab = document.getElementById('car-cv-label');
+      if (cvLab) cvLab.innerHTML = 'CV / Portfolio' + (job
+        ? ' <span class="req">*</span>' : ' <span class="amb-optional">(optional)</span>');
+      var cvHelp = document.getElementById('car-cv-help');
+      if (cvHelp) cvHelp.textContent = job
+        ? 'Upload your CV or portfolio file, paste a link below, or do both — at least one is required for job applications.'
+        : 'Upload your CV or portfolio file, paste a link below, or do both — it helps us know your work better.';
+      var cvLinkLab = document.getElementById('car-portfolio-label');
+      if (cvLinkLab) cvLinkLab.innerHTML = 'Or paste a CV / Portfolio link <span class="amb-optional">(optional)</span>';
+      setField('car-note', 'car-note-label',
+        job ? 'Cover note — why do you want to join The Rise?' : 'Motivation — why do you want to join The Rise?', true,
+        amb ? 'Tell us about your campus clubs, community work, or how you hope to contribute...'
+            : 'Tell us briefly about your skills, relevant work, and availability...');
+      var cityLab = document.getElementById('car-city-label');
+      if (cityLab) cityLab.innerHTML = (amb ? 'Current Location (Area / City)' : 'City / Current Location') +
+        ' <span class="req">*</span>';
+      var help = document.getElementById('car-study-help');
+      if (help) help.textContent = vol
+        ? 'Volunteering but not studying right now? No problem — the study fields below are optional. Leave them blank, write N/A, or give your last institution.'
+        : amb ? 'Campus Ambassador applicants: tell us about your current study below.'
+        : 'Tell us about your education below.';
+    }
+    typeEl.addEventListener('change', apply);
+    apply();
+  })();
+
   function bindApplicationForm(cfg) {
     var form = document.getElementById(cfg.formId);
     if (!form) return;
@@ -2042,16 +2324,16 @@ function buildEditorialTrustNote() {
         if (title) title.textContent = 'We could not save it online.';
         if (text) text.textContent = 'Your application was NOT saved to our dashboard' +
           (failureText ? ' (' + failureText + ')' : '') +
-          '. Please send it now by Email or WhatsApp using the buttons below — attach your photo there if you selected one. Shortlisted applicants will be contacted for a viva / interview, with the Google Meet / video-call link, date and time sent by Email or WhatsApp.';
-      } else if (cfg.review) {
+          '. Please send it now by Email or WhatsApp using the buttons below — attach your photo or CV file there if you selected one. Shortlisted applicants will be contacted for a viva / interview, with the Google Meet / video-call link, date and time sent by Email or WhatsApp.';
+      } else {
         if (badge) badge.textContent = '✓ Application received';
         if (title) title.textContent = 'Application received!';
-        if (text) text.textContent = 'Thank you. Shortlisted applicants will be contacted for a viva / interview — we will send the Google Meet / video-call link with the date and time by Email or WhatsApp. Please keep that time free; we will contact you. You can also send a copy by Email or WhatsApp below, and attach your photo there if it did not upload.';
+        if (text) text.textContent = 'Thank you. Shortlisted applicants will be contacted for a viva / interview — we will send the Google Meet / video-call link with the date and time by Email or WhatsApp. Please keep that time free; we will contact you. You can also send a copy by Email or WhatsApp below, and attach your photo or CV file there if either did not upload.';
       }
       var summaryEl = resEl.querySelector('[data-result-summary]');
       if (summaryEl) {
         summaryEl.replaceChildren();
-        [cfg.subjectField, 'Full Name', 'Email Address', 'WhatsApp Number',
+        [cfg.subjectField, 'Applying For', 'Specific Opening', 'Full Name', 'Email Address', 'WhatsApp Number',
          'Current Occupation / Status',
          'University / College / Workplace', 'Department / Subject'].forEach(function (k) {
           if (!values[k]) return;
@@ -2065,19 +2347,20 @@ function buildEditorialTrustNote() {
       resEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    /* Review popup (ambassador only): "Is everything correct?" Edit returns to the
+    /* Review popup (both application forms): "Is everything correct?" Edit returns to the
        form; only OK / Confirm actually submits to the dashboard. All
        applicant text is inserted with textContent (XSS-safe). */
     function openAmbassadorReview(data) {
-      var box = document.getElementById('amb-review');
-      var list = document.getElementById('amb-review-list');
-      var confirmBtn = document.getElementById('amb-review-confirm');
-      var reviewErr = document.getElementById('amb-review-error');
+      var box = document.getElementById(cfg.reviewPrefix + '-review');
+      var list = document.getElementById(cfg.reviewPrefix + '-review-list');
+      var confirmBtn = document.getElementById(cfg.reviewPrefix + '-review-confirm');
+      var reviewErr = document.getElementById(cfg.reviewPrefix + '-review-error');
       if (!box || !list || !confirmBtn) return false;
       pendingAmbassador = data;
       if (reviewErr) reviewErr.textContent = '';
       list.replaceChildren();
       Object.keys(data.values).forEach(function (k) {
+        if (k === 'CV / Portfolio File Name' || k === 'CV / Portfolio File Note') return;
         var row = document.createElement('div');
         var dt = document.createElement('dt'); dt.textContent = k;
         var dd = document.createElement('dd'); dd.textContent = data.values[k];
@@ -2085,16 +2368,26 @@ function buildEditorialTrustNote() {
         list.append(row);
       });
       /* Photo thumbnail in the popup, if the applicant picked one. */
-      var photoBox = document.getElementById('amb-review-photo');
-      var photoImg = document.getElementById('amb-review-photo-img');
-      var photoName = document.getElementById('amb-review-photo-name');
-      var formImg = document.getElementById('amb-photo-img');
-      var formPreview = document.getElementById('amb-photo-preview');
+      var photoBox = document.getElementById(cfg.reviewPrefix + '-review-photo');
+      var photoImg = document.getElementById(cfg.reviewPrefix + '-review-photo-img');
+      var photoName = document.getElementById(cfg.reviewPrefix + '-review-photo-name');
+      var formImg = document.getElementById(cfg.photoId + '-img');
+      var formPreview = document.getElementById(cfg.photoId + '-preview');
       if (photoBox && photoImg && formImg && formPreview && !formPreview.hidden && formImg.src) {
         photoImg.src = formImg.src;
         if (photoName) photoName.textContent = data.payload && data.payload.photoName ? data.payload.photoName : '';
         photoBox.hidden = false;
       } else if (photoBox) { photoBox.hidden = true; }
+      if (!box.dataset.wheelBound) {
+        box.dataset.wheelBound = '1';
+        box.addEventListener('wheel', function (e) {
+          var body = box.querySelector('.amb-review-body');
+          if (!body || body.scrollHeight <= body.clientHeight) return;
+          var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? body.clientHeight : 1);
+          body.scrollTop = Math.max(0, Math.min(body.scrollHeight - body.clientHeight, body.scrollTop + dy));
+          e.preventDefault(); e.stopPropagation();
+        }, { passive: false, capture: true });
+      }
       confirmBtn.disabled = false;
       confirmBtn.textContent = 'Confirm & Submit →';
       box.hidden = false;
@@ -2106,15 +2399,15 @@ function buildEditorialTrustNote() {
       return true;
     }
     function closeAmbassadorReview() {
-      var box = document.getElementById('amb-review');
+      var box = document.getElementById(cfg.reviewPrefix + '-review');
       if (box) { box.hidden = true; box.classList.remove('is-open'); }
       document.body.classList.remove('amb-review-open');
       pendingAmbassador = null;
     }
     if (cfg.review) {
-      var editBtn = document.getElementById('amb-review-edit');
-      var backdrop = document.querySelector('[data-amb-review-edit]');
-      var confirmBtn2 = document.getElementById('amb-review-confirm');
+      var editBtn = document.getElementById(cfg.reviewPrefix + '-review-edit');
+      var backdrop = document.querySelector('[data-' + cfg.reviewPrefix + '-review-edit]');
+      var confirmBtn2 = document.getElementById(cfg.reviewPrefix + '-review-confirm');
       var backToForm = function () {
         closeAmbassadorReview();
         var first = form.querySelector('input, select, textarea');
@@ -2122,10 +2415,10 @@ function buildEditorialTrustNote() {
       };
       if (editBtn) editBtn.addEventListener('click', backToForm);
       if (backdrop) backdrop.addEventListener('click', backToForm);
-      var closeBtn = document.getElementById('amb-review-close');
+      var closeBtn = document.getElementById(cfg.reviewPrefix + '-review-close');
       if (closeBtn) closeBtn.addEventListener('click', backToForm);
       document.addEventListener('keydown', function (event) {
-        var box = document.getElementById('amb-review');
+        var box = document.getElementById(cfg.reviewPrefix + '-review');
         if (!box || box.hidden) return;
         if (event.key === 'Escape') { backToForm(); return; }
         if (event.key === 'Tab') {
@@ -2140,14 +2433,12 @@ function buildEditorialTrustNote() {
       if (confirmBtn2) confirmBtn2.addEventListener('click', async function () {
         if (!pendingAmbassador || confirmBtn2.disabled) return;
         var data = pendingAmbassador;
-        var reviewErr = document.getElementById('amb-review-error');
+        var reviewErr = document.getElementById(cfg.reviewPrefix + '-review-error');
         confirmBtn2.disabled = true;
         confirmBtn2.textContent = 'Submitting…';
         try {
-          if (!window.RiseNewsroom || typeof window.RiseNewsroom.submitAmbassador !== 'function') {
-            throw new Error('online submission is unavailable right now');
-          }
-          await window.RiseNewsroom.submitAmbassador(data.payload);
+          if (!data.submitFn) throw new Error('online submission is unavailable right now');
+          await data.submitFn();
           closeAmbassadorReview();
           showResult('success', data.values, data.packet, data.subject);
         } catch (err) {
@@ -2170,18 +2461,30 @@ function buildEditorialTrustNote() {
       if (errEl) errEl.textContent = '';
       var values = {};
       var trackEl2 = document.getElementById('amb-track');
-      var volOnly = !!(cfg.review && trackEl2 && ambVolunteerOnly(trackEl2.value));
+      var typeEl2 = document.getElementById('car-apply-type');
+      var careerType = cfg.career && typeEl2 ? typeEl2.value : '';
+      var volOnly = !!((cfg.review && trackEl2 && ambVolunteerOnly(trackEl2.value)) ||
+        careerType === 'volunteer');
       for (var i = 0; i < cfg.fields.length; i++) {
         var f = cfg.fields[i];
         var el = document.getElementById(f.id);
         var val = el ? String(el.value || '').trim() : '';
+        var applies = !f.when || !careerType || f.when.indexOf(careerType) !== -1;
+        if (!applies) { values[f.label] = 'N/A'; continue; }
+        var required = typeof f.required === 'function' ? f.required(careerType) : f.required;
         if (f.study && volOnly && !val) val = 'N/A';
-        if (f.required && !(f.study && volOnly) && !val) {
+        if (required && !(f.study && volOnly) && !val) {
           if (errEl) errEl.textContent = 'Please complete all required fields (' + f.label + '). Write No or N/A if it does not apply.';
-          if (el) el.focus();
+          if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus({ preventScroll: true }); }
           return;
         }
         values[f.label] = val || '—';
+      }
+      if (cfg.career) {
+        values['Applying For'] = { job: 'Job', volunteer: 'Volunteer', ambassador: 'Campus Ambassador' }[careerType] || 'Job';
+        values['Program Track'] = careerType === 'ambassador' ? 'Campus Ambassador'
+          : careerType === 'volunteer' ? 'Community & Editorial Volunteer' : 'Job';
+        values['Position'] = values['Specific Opening'] || 'Open application';
       }
 
       var photoFile = null, photoCanUpload = false;
@@ -2196,38 +2499,90 @@ function buildEditorialTrustNote() {
               : ' (preview only — attach this photo with the Email/WhatsApp message)'))
           : 'N/A';
       }
+      /* CV / Portfolio: file (purpose 'cv') and/or link. An oversize or
+         wrong-type file is NEVER uploaded or faked: the packet and review
+         say plainly to attach it by Email/WhatsApp or share a link. */
+      var cvFile = null, cvCanUpload = false, cvLink = '';
+      if (cfg.cvFileId) {
+        var cvEl = document.getElementById(cfg.cvFileId);
+        cvFile = cvEl && cvEl.files && cvEl.files[0];
+        var cvProblem = cvFileProblem(cvFile);
+        cvCanUpload = !!cvFile && !cvProblem;
+        var cvLinkEl = document.getElementById(cfg.cvLinkId);
+        var cvLinkRaw = cvLinkEl ? String(cvLinkEl.value || '').trim() : '';
+        var cvLinkNorm = normalizeCvLink(cvLinkRaw);
+        if (cvLinkRaw && cvLinkNorm === null) {
+          if (errEl) errEl.textContent = 'That CV / Portfolio link does not look right. Please paste a full link like https://drive.google.com/... — or leave it blank and upload a file instead.';
+          if (cvLinkEl) { cvLinkEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); cvLinkEl.focus({ preventScroll: true }); }
+          return;
+        }
+        cvLink = cvLinkNorm || '';
+        if (cfg.career && careerType === 'job' && !cvLink && !cvCanUpload) {
+          if (errEl) errEl.textContent = cvFile
+            ? 'Your CV file could not be uploaded (see the note under the file). For a job application, please upload a PDF, Word document or image up to 5 MB, or paste a CV / Portfolio link.'
+            : 'Please add your CV / Portfolio for this job application — upload a file or paste a link.';
+          var cvFocus = document.getElementById(cfg.cvFileId);
+          if (cvFocus) { cvFocus.scrollIntoView({ behavior: 'smooth', block: 'center' }); cvFocus.focus({ preventScroll: true }); }
+          return;
+        }
+        values['CV / Portfolio Link'] = cvLink || 'N/A';
+        values['CV / Portfolio File'] = cvFile
+          ? (cvFile.name + ' (' + cvFormatSize(cvFile.size) + ')' + (cvCanUpload
+              ? ' — uploads with the application'
+              : ' — NOT uploaded: please attach this file with the Email/WhatsApp message, or share it by link'))
+          : 'N/A';
+        values['CV / Portfolio File Name'] = cvFile ? cvFile.name : '';
+        values['CV / Portfolio File Note'] = cvFile
+          ? (cvCanUpload ? 'CV / Portfolio file uploads with the application.'
+              : 'CV / Portfolio file was not uploaded (' + (cvProblem === 'size' ? 'over 5 MB' : 'unsupported file type') + ') — applicant was asked to attach it by Email/WhatsApp or share a link.')
+          : 'No CV / Portfolio file selected.';
+      }
       var lines = [cfg.header, '===================================='];
       Object.keys(values).forEach(function (k) {
+        if (k === 'CV / Portfolio File Name' || k === 'CV / Portfolio File Note') return;
         lines.push(k + ': ' + values[k]);
       });
       var packet = lines.join('\n');
       var subject = cfg.subjectPrefix + (values[cfg.subjectField] || 'Application');
 
-      if (cfg.review) {
-        var payload = ambBuildPayload(values,
-          photoFile ? photoFile.name : '',
-          photoFile
-            ? (photoCanUpload ? 'Photo uploads with the application.' : 'Photo was preview only — applicant was asked to attach it by Email/WhatsApp.')
-            : 'No photo selected.');
-        if (photoCanUpload) payload.files = [{ file: photoFile, purpose: 'photo' }];
-        if (!openAmbassadorReview({ values: values, packet: packet, subject: subject, payload: payload })) {
-          if (errEl) errEl.textContent = 'Please reload the page and try again.';
-        }
-        return;
+      /* Same dashboard Recruitment pipeline as before: Job applications go
+         to the CAREER: queue, Volunteer / Campus Ambassador to the
+         ambassador applications table — role + opening recorded either way. */
+      var payload = ambBuildPayload(values,
+        photoFile ? photoFile.name : '',
+        photoFile
+          ? (photoCanUpload ? 'Photo uploads with the application.' : 'Photo was preview only — applicant was asked to attach it by Email/WhatsApp.')
+          : 'No photo selected.');
+      payload.files = [];
+      if (photoCanUpload) payload.files.push({ file: photoFile, purpose: 'photo' });
+      if (cvCanUpload) payload.files.push({ file: cvFile, purpose: 'cv' });
+      if (!payload.files.length) delete payload.files;
+      var submitFn;
+      if (cfg.career && careerType === 'job') {
+        submitFn = function () {
+          if (!window.RiseNewsroom || typeof window.RiseNewsroom.submitAd !== 'function') {
+            throw new Error('online submission is unavailable right now');
+          }
+          var jobPayload = {
+            name: values['Full Name'] || 'Applicant',
+            company: (values['Email Address'] || '') + ' | ' + (values['WhatsApp Number'] || ''),
+            slot: 'CAREER:Job — ' + (values['Specific Opening'] || 'Open application'),
+            message: JSON.stringify(values)
+          };
+          if (payload.files) jobPayload.files = payload.files;
+          return window.RiseNewsroom.submitAd(jobPayload);
+        };
+      } else {
+        submitFn = function () {
+          if (!window.RiseNewsroom || typeof window.RiseNewsroom.submitAmbassador !== 'function') {
+            throw new Error('online submission is unavailable right now');
+          }
+          return window.RiseNewsroom.submitAmbassador(payload);
+        };
       }
-
-      var prefix = 'CAREER:';
-      var slotVal = prefix + (values[cfg.subjectField] || 'General');
-      var applicantName = values['Full Name'] || 'Applicant';
-      var applicantContact = (values['Email Address'] || '') + ' | ' + (values['WhatsApp Number'] || '');
-      var msgJson = JSON.stringify(values);
-      if (!window.RiseNewsroom || typeof window.RiseNewsroom.submitAd !== 'function') {
-        if (errEl) errEl.textContent = 'Application could not be saved right now. Please try again shortly.';
-        return;
+      if (!openAmbassadorReview({ values: values, packet: packet, subject: subject, payload: payload, submitFn: submitFn })) {
+        if (errEl) errEl.textContent = 'Please reload the page and try again.';
       }
-      try { await window.RiseNewsroom.submitAd({ name: applicantName, company: applicantContact, slot: slotVal, message: msgJson }); }
-      catch (err) { if (errEl) errEl.textContent = err.message; return; }
-      showResult('success', values, packet, subject);
     });
   }
 
@@ -2237,17 +2592,29 @@ function buildEditorialTrustNote() {
     resultId: 'car-result',
     mailId: 'car-send-email',
     waId: 'car-send-wa',
-    header: 'THE RISE — CAREERS & JOB APPLICATION',
-    subjectPrefix: 'The Rise Career Application — ',
-    subjectField: 'Position',
+    header: 'THE RISE — APPLICATION (CAREERS PAGE)',
+    subjectPrefix: 'The Rise Application — ',
+    subjectField: 'Specific Opening',
+    photoId: 'car-photo',
+    cvFileId: 'car-cv-file',
+    cvLinkId: 'car-portfolio',
+    review: true,
+    reviewPrefix: 'car',
+    career: true,
     fields: [
+      { id: 'car-apply-type', label: 'Applying For', required: true },
+      { id: 'car-role', label: 'Specific Opening', required: true },
       { id: 'car-name', label: 'Full Name', required: true },
       { id: 'car-whatsapp', label: 'WhatsApp Number', required: true },
       { id: 'car-email', label: 'Email Address', required: true },
-      { id: 'car-city', label: 'City / Country', required: true },
-      { id: 'car-role', label: 'Position', required: true },
-      { id: 'car-portfolio', label: 'Portfolio / CV / LinkedIn', required: false },
-      { id: 'car-note', label: 'Short Pitch', required: true }
+      { id: 'car-city', label: 'City / Current Location', required: true },
+      { id: 'car-occupation', label: 'Current Occupation / Status', required: true },
+      { id: 'car-inst', label: 'University / College / Workplace', required: function (t) { return t !== 'volunteer'; }, study: true },
+      { id: 'car-department', label: 'Department / Subject', required: function (t) { return t !== 'volunteer'; }, study: true },
+      { id: 'car-semester', label: 'Current Semester / Year', required: function (t) { return t === 'ambassador'; }, study: true, when: ['ambassador', 'volunteer'] },
+      { id: 'car-cgpa', label: 'CGPA', required: function (t) { return t === 'ambassador'; }, study: true, when: ['ambassador', 'volunteer'] },
+      { id: 'car-experience', label: 'Experience', required: function (t) { return t !== 'volunteer'; } },
+      { id: 'car-note', label: 'Cover Note / Motivation', required: true }
     ]
   });
 
@@ -2261,7 +2628,10 @@ function buildEditorialTrustNote() {
     subjectPrefix: 'The Rise Community Application — ',
     subjectField: 'Program Track',
     photoId: 'amb-photo',
+    cvFileId: 'amb-cv-file',
+    cvLinkId: 'amb-cv-link',
     review: true,
+    reviewPrefix: 'amb',
     fields: [
       { id: 'amb-name', label: 'Full Name', required: true },
       { id: 'amb-whatsapp', label: 'WhatsApp Number', required: true },
@@ -2290,12 +2660,55 @@ function buildEditorialTrustNote() {
     });
   });
 
-  var ambPhoto = document.getElementById('amb-photo');
+  /* CV / Portfolio file chip: name + size + Remove, honest warning for
+     oversize / wrong type (file stays listed, never silently dropped). */
+  ['amb', 'car'].forEach(function (prefix) {
+    var cvInput = document.getElementById(prefix + '-cv-file');
+    if (!cvInput) return;
+    var chip = document.getElementById(prefix + '-cv-preview');
+    var nameEl = document.getElementById(prefix + '-cv-name');
+    var sizeEl = document.getElementById(prefix + '-cv-size');
+    var msgEl = document.getElementById(prefix + '-cv-msg');
+    var removeBtn = document.getElementById(prefix + '-cv-remove');
+    function renderCvChip() {
+      var file = cvInput.files && cvInput.files[0];
+      if (!file) {
+        if (chip) chip.hidden = true;
+        if (msgEl) { msgEl.textContent = ''; msgEl.className = 'cv-file-msg'; }
+        return;
+      }
+      var problem = cvFileProblem(file);
+      if (nameEl) nameEl.textContent = file.name;
+      if (sizeEl) sizeEl.textContent = cvFormatSize(file.size) + (problem ? '' : ' · ready to upload with your application');
+      if (chip) { chip.hidden = false; chip.classList.toggle('is-warning', !!problem); }
+      if (msgEl) {
+        if (problem === 'size') {
+          msgEl.textContent = 'This file is larger than 5 MB, so it will not upload with the form. Please paste a link to it above, or attach it when you send your application by Email or WhatsApp.';
+          msgEl.className = 'cv-file-msg is-warning';
+        } else if (problem === 'type') {
+          msgEl.textContent = 'This file type cannot upload with the form. Please use a PDF, Word document or image — or paste a link above, or attach the file when you send your application by Email or WhatsApp.';
+          msgEl.className = 'cv-file-msg is-warning';
+        } else {
+          msgEl.textContent = 'Selected. This file will upload with your application when you confirm.';
+          msgEl.className = 'cv-file-msg is-ok';
+        }
+      }
+    }
+    cvInput.addEventListener('change', renderCvChip);
+    if (removeBtn) removeBtn.addEventListener('click', function () {
+      cvInput.value = '';
+      renderCvChip();
+      cvInput.focus({ preventScroll: true });
+    });
+  });
+
+  ['amb-photo', 'car-photo'].forEach(function (photoId) {
+  var ambPhoto = document.getElementById(photoId);
   if (ambPhoto) {
     ambPhoto.addEventListener('change', function () {
-      var box = document.getElementById('amb-photo-preview');
-      var img = document.getElementById('amb-photo-img');
-      var nameEl = document.getElementById('amb-photo-name');
+      var box = document.getElementById(photoId + '-preview');
+      var img = document.getElementById(photoId + '-img');
+      var nameEl = document.getElementById(photoId + '-name');
       var file = ambPhoto.files && ambPhoto.files[0];
       if (!box || !img) return;
       if (!file) { box.hidden = true; return; }
@@ -2307,6 +2720,7 @@ function buildEditorialTrustNote() {
       box.hidden = false;
     });
   }
+  });
 })();
 
 /* Advertise enquiry form (advertise.html): saved for the Newsroom team,
@@ -2336,11 +2750,14 @@ function buildEditorialTrustNote() {
     if (submitBtn) { submitBtn.disabled = true; submitBtn.setAttribute('aria-busy', 'true'); }
     if (statusEl) statusEl.textContent = 'Saving your enquiry…';
     try {
+      var contactLines = [];
+      if (val('ad-email')) contactLines.push('Contact email: ' + val('ad-email'));
+      if (val('ad-phone')) contactLines.push('WhatsApp / phone: ' + val('ad-phone'));
       var result = await window.RiseNewsroom.submitAd({
         name: val('ad-name'),
         company: val('ad-company'),
         slot: 'ADVERTISE: ' + (val('ad-slot') || 'General'),
-        message: val('ad-message')
+        message: contactLines.concat(val('ad-message') ? ['', val('ad-message')] : []).join('\n')
       });
       if (statusEl) statusEl.textContent = (result && result.warning) || 'Thanks! Your enquiry has been saved for the Newsroom team.';
       form.reset();
@@ -2565,11 +2982,30 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
         btn.addEventListener('click', () => {
           activeTopicFilter = (topicName === 'All' || activeTopicFilter.toLowerCase() === topicName.toLowerCase()) ? '' : topicName;
           render();
-          const box = document.getElementById('home-dispatch-filters');
-          const act = box && box.querySelector('.home-dispatch-filter-btn.active');
-          if (act && act.scrollIntoView) act.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
         });
         filtersBox.append(btn);
+      });
+    }
+
+    if (filtersBox) {
+      if (!filtersBox.dataset.dragBound) {
+        filtersBox.dataset.dragBound = '1';
+        let fDown = false, fStartX = 0, fScroll = 0, fMoved = false;
+        filtersBox.addEventListener('pointerdown', e => {
+          if (e.pointerType === 'mouse') { fDown = true; fMoved = false; fStartX = e.pageX; fScroll = filtersBox.scrollLeft; }
+        });
+        filtersBox.addEventListener('pointermove', e => {
+          if (!fDown) return;
+          const dx = e.pageX - fStartX;
+          if (Math.abs(dx) > 6) fMoved = true;
+          if (fMoved) filtersBox.scrollLeft = fScroll - dx;
+        });
+        ['pointerup','pointercancel','pointerleave'].forEach(ev => filtersBox.addEventListener(ev, () => { fDown = false; }));
+        filtersBox.addEventListener('click', e => { if (fMoved) { e.preventDefault(); e.stopPropagation(); fMoved = false; } }, true);
+      }
+      const actPill = filtersBox.querySelector('.home-dispatch-filter-btn.active');
+      if (actPill) requestAnimationFrame(() => {
+        filtersBox.scrollTo({ left: actPill.offsetLeft - (filtersBox.clientWidth - actPill.offsetWidth) / 2, behavior: 'smooth' });
       });
     }
 
@@ -2681,13 +3117,19 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     const track = (RiseNewsroom.load().ambassadorCirculars || []).find(t => t && String(t.status || 'Open') === 'Open' && !RiseDeadlineExpired(t.deadline));
     if (track) {
       campus.hidden = false;
+      const trackCat = window.RiseCircCategory ? window.RiseCircCategory(track, 'amb') : 'ambassador';
+      campus.classList.add('home-dispatch-campus-colorful', 'is-' + trackCat);
+      const pill = textElement('span', window.RiseCircCatLabel ? window.RiseCircCatLabel(trackCat) : 'Campus Ambassador', 'home-dispatch-campus-pill');
       const heading = document.createElement('h3');
       const icon = textElement('span', '↗', 'home-dispatch-campus-icon'); icon.setAttribute('aria-hidden', 'true');
       heading.append(icon, document.createTextNode(track.title || 'Campus opportunities'));
-      campus.append(heading, textElement('p', track.campus || 'Campus & community', 'home-dispatch-label'));
+      campus.append(pill, heading, textElement('p', track.campus || track.location || 'Campus & community', 'home-dispatch-label'));
       if (track.description) campus.append(textElement('p', RisePlainText(track.description, 200), 'home-dispatch-campus-description'));
-      const apply = textElement('a', 'Join now →', 'home-dispatch-join');
-      apply.href = 'ambassador.html?track=' + encodeURIComponent(track.id || '') + '#amb-apply'; campus.append(apply);
+      const trackMeta = [track.vacancies ? track.vacancies + (track.vacancies == 1 ? ' vacancy' : ' vacancies') : '', track.deadline ? 'Apply by ' + track.deadline : ''].filter(Boolean).join(' · ');
+      if (trackMeta) campus.append(textElement('p', trackMeta, 'home-dispatch-campus-meta'));
+      const apply = textElement('a', 'Apply now →', 'home-dispatch-join');
+      apply.href = RisePageUrl('careers.html?apply=' + encodeURIComponent(window.RiseCircGroup ? window.RiseCircGroup(trackCat) : 'ambassador') + '&opening=' + encodeURIComponent(track.title || '') + '#apply');
+      campus.append(apply);
     }
   }
 })(function () {});
@@ -5070,7 +5512,7 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       var catSel = document.getElementById('art-cat-select');
       if (catSel) {
         catSel.addEventListener('change', function () {
-          if (catSel.value) window.location.href = 'articles.html?category=' + encodeURIComponent(catSel.value);
+          if (catSel.value) window.location.href = RisePageUrl('articles.html?category=' + encodeURIComponent(catSel.value));
         });
       }
     }
@@ -5609,17 +6051,22 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     var org = o.org || 'The Rise';
     var logoHtml;
     if (o.logo) logoHtml = '<img src="' + esc(o.logo) + '" alt="" loading="lazy">';
-    else if (org === 'The Rise') logoHtml = '<img src="logo-mark.png?v=20261217-jobform1" alt="" loading="lazy">';
+    else if (org === 'The Rise') logoHtml = '<img src="favicon-orange.png?v=20261218-cvfield1" alt="" loading="lazy">';
     else logoHtml = esc(org.trim().charAt(0).toUpperCase() || 'R');
     var ago = o.ago !== undefined ? o.ago : daysAgo(o.item || {});
-    var pills = (o.pills || []).filter(Boolean).slice(0, 4).map(function (p) {
+    var pills = (o.pills || []).filter(Boolean).slice(0, 3).map(function (p) {
       return '<span class="job-pill">' + esc(p) + '</span>';
     }).join('');
-    return '<article class="job-card circular-card"' + (o.detailId ? ' data-circular-id="' + esc(o.detailId) + '" tabindex="0" role="button" aria-label="View details: ' + esc(o.title || '') + '"' : '') + '>' +
-      (o.badge ? '<span class="job-card-badge' + (o.badge === 'Closed' ? ' is-closed' : '') + '">' + esc(o.badge) + '</span>' : '') +
+    if (o.category) {
+      pills = '<span class="job-pill job-pill-cat job-pill-cat-' + esc(o.category) + '">' +
+        esc(window.RiseCircCatLabel ? window.RiseCircCatLabel(o.category) : o.category) + '</span>' + pills;
+    }
+    return '<article class="job-card circular-card"' + (o.category ? ' data-category="' + esc(o.category) + '"' : '') + (o.detailId ? ' data-circular-id="' + esc(o.detailId) + '" tabindex="0" role="button" aria-label="View details: ' + esc(o.title || '') + '"' : '') + '>' +
       '<div class="job-card-top"><span class="job-card-logo" aria-hidden="true">' + logoHtml + '</span>' +
+      '<span class="job-card-actions">' +
+      (o.badge ? '<span class="job-card-badge' + (o.badge === 'Closed' ? ' is-closed' : '') + '">' + esc(o.badge) + '</span>' : '') +
       '<button type="button" class="job-save-btn" data-save-id="' + esc(o.id || o.title || '') + '" data-save-title="' + esc(o.title || '') + '" aria-pressed="false">' +
-      '<span class="job-save-label">Save</span><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.5 1h9v12L6 9.6 1.5 13z"/></svg></button></div>' +
+      '<span class="job-save-label">Save</span><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M1.5 1h9v12L6 9.6 1.5 13z"/></svg></button></span></div>' +
       '<div class="job-card-org">' + esc(org) + (ago ? ' <span class="job-card-ago">' + esc(ago) + '</span>' : '') + '</div>' +
       '<h3>' + esc(o.title || '') + '</h3>' +
       (pills ? '<div class="job-card-pills">' + pills + '</div>' : '') +
@@ -5662,7 +6109,8 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     var entry = window.RiseCircularRegistry[String(id)];
     if (!entry) return;
     var item = entry.item, closed = window.RiseCircularClosed(item);
-    var old = document.getElementById('circ-detail-modal'); if (old) old.remove();
+    var old = document.getElementById('circ-detail-modal');
+    if (old) { var oc = old.querySelector('.circ-detail-close'); if (oc) oc.click(); else old.remove(); }
     var meta = [
       ['Category', item.category], ['Department', item.department],
       ['Location', item.location || item.campus], ['Work mode', item.workMode],
@@ -5679,7 +6127,8 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
     else applyHtml = '<button type="button" class="job-apply-btn circ-detail-apply" data-circ-apply>Apply now</button>';
     var wrap = document.createElement('div');
     wrap.id = 'circ-detail-modal'; wrap.className = 'circ-detail-backdrop';
-    wrap.innerHTML = '<div class="circ-detail-card" role="dialog" aria-modal="true" aria-label="' + esc(item.title || 'Circular details') + '">' +
+    wrap.setAttribute('data-lenis-prevent', '');
+    wrap.innerHTML = '<div class="circ-detail-card" data-lenis-prevent role="dialog" aria-modal="true" aria-label="' + esc(item.title || 'Circular details') + '">' +
       '<button type="button" class="circ-detail-close" aria-label="Close details">✕</button>' +
       '<p class="circ-detail-org">The Rise' + (item.featured ? ' · Featured' : '') + (closed ? ' · Closed' : '') + '</p>' +
       '<h3>' + esc(item.title || '') + '</h3>' +
@@ -5693,7 +6142,28 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       '<div class="circ-detail-foot">' + applyHtml + '</div></div>';
     document.body.appendChild(wrap);
     document.body.classList.add('circ-detail-open');
-    function close() { wrap.remove(); document.body.classList.remove('circ-detail-open'); document.removeEventListener('keydown', onKey); }
+    /* Lock the page (stops Lenis) so the wheel/touch scrolls the popup
+       card itself, not the page behind it. */
+    if (window.riseLockPageScroll) window.riseLockPageScroll();
+    var closedOnce = false;
+    function close() {
+      if (closedOnce) return; closedOnce = true;
+      wrap.remove(); document.body.classList.remove('circ-detail-open');
+      document.removeEventListener('keydown', onKey);
+      if (window.riseUnlockPageScroll) window.riseUnlockPageScroll();
+    }
+    /* Laptop/desktop mouse wheel: Lenis smooth-wheel used to swallow it.
+       Capture-phase handler scrolls the card directly and keeps the
+       event away from Lenis. Touch uses native card scrolling. */
+    wrap.addEventListener('wheel', function (e) {
+      var card = wrap.querySelector('.circ-detail-card');
+      if (!card) return;
+      var max = card.scrollHeight - card.clientHeight;
+      e.preventDefault(); e.stopPropagation();
+      if (max <= 0) return;
+      var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? card.clientHeight : 1);
+      card.scrollTop = Math.max(0, Math.min(max, card.scrollTop + dy));
+    }, { passive: false, capture: true });
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
     wrap.addEventListener('click', function (e) { if (e.target === wrap || e.target.closest('.circ-detail-close')) close(); });
@@ -5764,32 +6234,101 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
       if (typeof stories !== 'undefined') { nr.hydrateStories(stories); ensureSeedSpotlights(); }
       if (typeof newsAuthors !== 'undefined') nr.hydrateAuthors(newsAuthors);
       pruneDeletedFromDom();
+      if (path === 'index.html' || path === '' || path === '/') {
+        /* Hero-adjacent hiring strip: latest open circulars, combined
+           Job/Volunteer/Campus Ambassador/Internship, featured + newest
+           first, max 4. Hidden completely when nothing is open. */
+        var hireSection = document.getElementById('home-hiring');
+        var hireGrid = document.getElementById('home-hiring-grid');
+        if (hireSection && hireGrid) {
+          var seenHire = {};
+          var hireCirc = []
+            .concat((st.jobCirculars || []).map(function (j) { return { item: j, source: 'job' }; }))
+            .concat((st.ambassadorCirculars || []).map(function (j) { return { item: j, source: 'amb' }; }))
+            .filter(function (e) {
+              if (!e.item || String(e.item.status || 'Open') === 'Draft') return false;
+              if (window.RiseCircularClosed(e.item)) return false;
+              var key = String(e.item.id || e.item.title || '');
+              if (!key || seenHire[key]) return false;
+              seenHire[key] = true; return true;
+            })
+            .sort(function (x, y) {
+              var ts = function (it) {
+                var raw = it.createdAt || it.postedAt || it.date;
+                var t = raw ? Date.parse(raw) : NaN;
+                if (isNaN(t) && it.id) { var m = String(it.id).match(/(\d{12,})/); if (m) t = parseInt(m[1], 10); }
+                return isNaN(t) ? 0 : t;
+              };
+              return ((y.item.featured ? 1 : 0) - (x.item.featured ? 1 : 0)) || (ts(y.item) - ts(x.item));
+            })
+            .slice(0, 4);
+          hireSection.hidden = !hireCirc.length;
+          hireGrid.innerHTML = hireCirc.map(function (e) {
+            var job = e.item;
+            var cat = window.RiseCircCategory(job, e.source);
+            var loc = job.location || job.campus || '';
+            var mode = job.workMode || (/remote/i.test(loc) ? 'Remote' : (/hybrid/i.test(loc) ? 'Hybrid' : (/office|dhaka/i.test(loc) ? 'In office' : '')));
+            var pay = window.RiseCircularPay(job);
+            var sub = [pay ? loc : '', job.vacancies ? job.vacancies + (job.vacancies == 1 ? ' vacancy' : ' vacancies') : '', job.deadline ? 'Apply by ' + job.deadline : ''].filter(Boolean).join(' · ');
+            window.RiseCircularRegistry[String(job.id || job.title)] = { item: job, onApply: function () {
+              location.href = RisePageUrl('careers.html?apply=' + encodeURIComponent(window.RiseCircGroup(cat)) + '&opening=' + encodeURIComponent(job.title || '') + '#apply');
+            } };
+            return window.RiseJobCardHTML({
+              id: job.id || job.title, detailId: job.id || job.title, item: job, title: job.title || '',
+              category: cat,
+              org: job.organization || job.org || 'The Rise', logo: job.logo || '',
+              badge: job.featured ? 'Featured' : '',
+              pills: [job.type || '', mode, job.department || ''],
+              desc: job.description || '',
+              pay: pay || loc || '',
+              sub: sub,
+              applyHtml: '<button class="job-apply-btn" type="button" aria-label="View details and apply for ' + window.RiseEscape(job.title || '').replace(/"/g, '&quot;') + '">Apply now</button>'
+            });
+          }).join('');
+          if (window.RiseSyncJobSaves) window.RiseSyncJobSaves(hireGrid);
+        }
+      }
       if (path === 'careers.html' && st.cloudLoaded.site_settings) {
         var cGrid = document.querySelector('#circulars .circular-grid');
-        var roleSel = document.getElementById('car-role');
-        var allJobs = (st.jobCirculars || []).filter(function (job) { return job && String(job.status || 'Open') !== 'Draft'; })
-          .sort(function (a, b) { return ((b.featured ? 1 : 0) - (a.featured ? 1 : 0)) || ((window.RiseCircularClosed(a) ? 1 : 0) - (window.RiseCircularClosed(b) ? 1 : 0)); });
-        var openJobs = allJobs.filter(function (job) { return !window.RiseCircularClosed(job); });
-        if (cGrid && !allJobs.length) {
+        /* ONE combined list: job circulars + ambassador/volunteer calls,
+           every category (Job, Internship, Volunteer, Campus Ambassador)
+           in a single grid — no separate duplicate lists. */
+        var seenCirc = {};
+        var allCirc = []
+          .concat((st.jobCirculars || []).map(function (j) { return { item: j, source: 'job' }; }))
+          .concat((st.ambassadorCirculars || []).map(function (j) { return { item: j, source: 'amb' }; }))
+          .filter(function (e) {
+            if (!e.item || String(e.item.status || 'Open') === 'Draft') return false;
+            var key = String(e.item.id || e.item.title || '');
+            if (!key || seenCirc[key]) return false;
+            seenCirc[key] = true; return true;
+          })
+          .sort(function (x, y) {
+            return ((y.item.featured ? 1 : 0) - (x.item.featured ? 1 : 0)) ||
+              ((window.RiseCircularClosed(x.item) ? 1 : 0) - (window.RiseCircularClosed(y.item) ? 1 : 0));
+          });
+        var openCirc = allCirc.filter(function (e) { return !window.RiseCircularClosed(e.item); });
+        if (cGrid && !allCirc.length) {
           cGrid.innerHTML = '<article class="circular-card"><h3>No open roles right now</h3><p>There are no current openings. You can still send an open application below.</p></article>';
         }
-        if (cGrid && allJobs.length) {
-          cGrid.innerHTML = allJobs.map(function (job) {
-            var loc = job.location || '';
+        if (cGrid && allCirc.length) {
+          cGrid.innerHTML = allCirc.map(function (e) {
+            var job = e.item;
+            var cat = window.RiseCircCategory(job, e.source);
+            var loc = job.location || job.campus || '';
             var mode = job.workMode || (/remote/i.test(loc) ? 'Remote' : (/hybrid/i.test(loc) ? 'Hybrid' : (/office|dhaka/i.test(loc) ? 'In office' : '')));
             var closed = window.RiseCircularClosed(job);
             var pay = window.RiseCircularPay(job);
             var sub = [pay ? loc : '', job.vacancies ? job.vacancies + (job.vacancies == 1 ? ' vacancy' : ' vacancies') : '', job.deadline ? 'Apply by ' + job.deadline : ''].filter(Boolean).join(' · ');
             window.RiseCircularRegistry[String(job.id || job.title)] = { item: job, onApply: function () {
-              if (roleSel) roleSel.value = job.title || '';
-              var ap = document.getElementById('apply');
-              if (ap) ap.scrollIntoView({ behavior: 'smooth' });
+              if (window.RisePreselectCareer) window.RisePreselectCareer(window.RiseCircGroup(cat), job.title || '');
             } };
             return window.RiseJobCardHTML({
               id: job.id || job.title, detailId: job.id || job.title, item: job, title: job.title || '',
+              category: cat,
               org: job.organization || job.org || 'The Rise', logo: job.logo || '',
               badge: closed ? 'Closed' : (job.featured ? 'Featured' : ''),
-              pills: [job.category || '', job.type || '', mode, job.department || ''],
+              pills: [job.type || '', mode, job.department || ''],
               desc: job.description || '',
               pay: pay || loc || '',
               sub: sub,
@@ -5798,17 +6337,14 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
           }).join('');
           if (window.RiseSyncJobSaves) window.RiseSyncJobSaves(cGrid);
         }
-        if (roleSel) {
-          var previousRole = roleSel.value; roleSel.replaceChildren(new Option('Choose a role', ''), new Option('Open application', 'Open application'));
-          openJobs.forEach(function (job) {
-            if (!Array.from(roleSel.options).some(function (o) { return o.value === job.title; })) {
-              var opt = document.createElement('option');
-              opt.value = job.title;
-              opt.textContent = job.title;
-              roleSel.appendChild(opt);
-            }
-          });
-          if (Array.from(roleSel.options).some(function (o) { return o.value === previousRole; })) roleSel.value = previousRole;
+        if (window.RiseCareersSetOpenings) {
+          window.RiseCareersSetOpenings(openCirc.map(function (e) {
+            return { title: e.item.title || '', cat: window.RiseCircCategory(e.item, e.source) };
+          }), true);
+        }
+        if (window.RiseSetCircFilter) {
+          var activeChip = document.querySelector('[data-circ-filter].is-active');
+          window.RiseSetCircFilter(activeChip ? activeChip.getAttribute('data-circ-filter') : 'all');
         }
       }
       if (path === 'ambassador.html' && st.cloudLoaded.site_settings) {
@@ -5827,13 +6363,14 @@ if (window.RiseNewsroom) window.RiseNewsroom.hydrateArticles(newsArticles);
             var pay = window.RiseCircularPay(tr) || 'Volunteer';
             var sub = [tr.location || tr.campus || '', tr.vacancies ? tr.vacancies + (tr.vacancies == 1 ? ' vacancy' : ' vacancies') : '', tr.deadline ? 'Apply by ' + tr.deadline : ''].filter(Boolean).join(' · ');
             window.RiseCircularRegistry[String(tr.id || tr.title)] = { item: tr, onApply: function () {
-              location.href = 'ambassador.html?track=' + encodeURIComponent(tr.id || '') + '#amb-apply';
+              if (window.RisePreselectAmbassador) window.RisePreselectAmbassador(tr.title || '');
             } };
             return window.RiseJobCardHTML({
               id: tr.id || tr.title, detailId: tr.id || tr.title, item: tr, title: tr.title || '',
+              category: window.RiseCircCategory(tr, 'amb'),
               org: tr.organization || tr.org || 'The Rise', logo: tr.logo || '',
               badge: closed ? 'Closed' : (tr.featured ? 'Featured' : ''),
-              pills: [tr.category || (isVol ? 'Volunteer' : 'Campus Ambassador'), tr.type || '', tr.workMode || 'Remote', tr.department || ''],
+              pills: [tr.type || '', tr.workMode || 'Remote', tr.department || ''],
               desc: tr.description || '',
               pay: pay,
               sub: sub,
